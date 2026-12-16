@@ -1,0 +1,102 @@
+"""Fetch vocabulary JSON and commit metadata from OpenJLPT."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+
+DEFAULT_REF = "main"
+JSDELIVR_URL_TEMPLATE = "https://cdn.jsdelivr.net/gh/evanclan/OpenJLPT@{ref}/data/json/vocab/{level}.json"
+GITHUB_COMMIT_URL_TEMPLATE = "https://api.github.com/repos/evanclan/OpenJLPT/commits/{ref}"
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    """Result metadata from fetching OpenJLPT datasets."""
+
+    openjlpt_ref: str
+    levels: list[str]
+    raw_files: dict[str, Path]
+    metadata_path: Path
+
+
+def _resolve_commit_ref(client: httpx.Client, ref: str) -> str | None:
+    try:
+        resp = client.get(
+            GITHUB_COMMIT_URL_TEMPLATE.format(ref=ref),
+            headers={"Accept": "application/vnd.github+json"},
+            timeout=15.0,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            sha = payload.get("sha")
+            if isinstance(sha, str) and sha:
+                return sha
+    except httpx.HTTPError:
+        return None
+    return None
+
+
+def fetch_openjlpt(
+    levels: Sequence[str],
+    data_dir: Path,
+    ref: str = DEFAULT_REF,
+    client: httpx.Client | None = None,
+) -> FetchResult:
+    """Fetch OpenJLPT JSON files for the given JLPT levels and write UTF-8 files + metadata."""
+    normalized_levels = [lvl.strip().upper() for lvl in levels if lvl.strip()]
+    if not normalized_levels:
+        raise ValueError("At least one JLPT level must be specified")
+
+    raw_dir = data_dir / "raw"
+    raw_dir.mkdir(parents=True, exist_ok=True)
+
+    own_client = client is None
+    http = client or httpx.Client(timeout=30.0)
+    try:
+        commit_sha = _resolve_commit_ref(http, ref)
+        raw_files: dict[str, Path] = {}
+        etags: list[str] = []
+
+        for level in normalized_levels:
+            url = JSDELIVR_URL_TEMPLATE.format(ref=ref, level=level.lower())
+            resp = http.get(url)
+            resp.raise_for_status()
+            payload = resp.json()
+            etag = resp.headers.get("etag", "").strip('"')
+            if etag:
+                etags.append(etag)
+
+            out_path = raw_dir / f"{level.lower()}.json"
+            out_path.write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            raw_files[level] = out_path
+
+        resolved_ref = commit_sha or (f"{ref}:{etags[0]}" if etags else ref)
+        metadata = {
+            "openjlpt_ref": resolved_ref,
+            "requested_ref": ref,
+            "levels": normalized_levels,
+            "fetched_at": datetime.now(UTC).isoformat(),
+        }
+        metadata_path = raw_dir / "metadata.json"
+        metadata_path.write_text(
+            json.dumps(metadata, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return FetchResult(
+            openjlpt_ref=resolved_ref,
+            levels=normalized_levels,
+            raw_files=raw_files,
+            metadata_path=metadata_path,
+        )
+    finally:
+        if own_client:
+            http.close()

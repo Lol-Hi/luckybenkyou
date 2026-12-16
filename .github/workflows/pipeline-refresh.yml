@@ -1,11 +1,5 @@
 name: Monthly Data Pipeline Refresh
 
-# Scheduled monthly refresh + manual trigger.
-# Full flow (implemented in WP3):
-#   1. build-and-stage: fetch OpenJLPT, expand & validate templates, upload artifact,
-#      load into Supabase staging via Supavisor session pooler, post diff summary.
-#   2. promote: gated by GitHub Environment approval; atomically promotes staging -> live.
-
 on:
   schedule:
     - cron: "0 3 1 * *"
@@ -17,9 +11,85 @@ on:
         default: "N5"
 
 jobs:
-  placeholder:
+  build-and-stage:
     runs-on: ubuntu-latest
+    outputs:
+      version_id: ${{ steps.meta.outputs.version_id }}
+
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder (implemented in WP3)
-        run: echo "WP3 will implement build-and-stage, artifact upload, diff summary, and approval-gated promotion."
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          working-directory: data-pipeline
+
+      - name: Install dependencies
+        working-directory: data-pipeline
+        run: uv sync --frozen --no-dev
+
+      - name: Compute run metadata
+        id: meta
+        run: |
+          echo "version_id=refresh-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          echo "levels=${{ github.event.inputs.levels || 'N5' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch OpenJLPT vocabulary
+        working-directory: data-pipeline
+        run: uv run pipeline fetch --levels "${{ steps.meta.outputs.levels }}"
+
+      - name: Build and validate dataset
+        working-directory: data-pipeline
+        run: |
+          uv run pipeline build --levels "${{ steps.meta.outputs.levels }}"
+          uv run pipeline validate
+
+      - name: Upload built dataset artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dataset-${{ steps.meta.outputs.version_id }}
+          path: |
+            data-pipeline/data/vocab.json
+            data-pipeline/data/filled_grammar.json
+            data-pipeline/data/manifest.json
+          retention-days: 30
+
+      - name: Load dataset into Supabase staging
+        working-directory: data-pipeline
+        env:
+          PIPELINE_DB_URL: ${{ secrets.PIPELINE_DB_URL }}
+        run: uv run pipeline load --version-id "${{ steps.meta.outputs.version_id }}"
+
+      - name: Publish diff summary
+        working-directory: data-pipeline
+        env:
+          PIPELINE_DB_URL: ${{ secrets.PIPELINE_DB_URL }}
+        run: |
+          uv run pipeline diff \
+            --version-id "${{ steps.meta.outputs.version_id }}" \
+            --output "$GITHUB_STEP_SUMMARY"
+
+  promote:
+    needs: build-and-stage
+    runs-on: ubuntu-latest
+    environment: production-data
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          working-directory: data-pipeline
+
+      - name: Install dependencies
+        working-directory: data-pipeline
+        run: uv sync --frozen --no-dev
+
+      - name: Atomically promote staging dataset to live
+        working-directory: data-pipeline
+        env:
+          PIPELINE_DB_URL: ${{ secrets.PIPELINE_DB_URL }}
+        run: uv run pipeline promote --version-id "${{ needs.build-and-stage.outputs.version_id }}"

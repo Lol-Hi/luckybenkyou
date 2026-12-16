@@ -1,0 +1,432 @@
+"""Load built datasets into Postgres content.* staging, compute diffs, and promote."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, LiteralString
+
+import psycopg
+from psycopg import sql
+from psycopg.types.json import Jsonb
+
+from luckybenkyou_pipeline.models.vocab import NounRecord, VerbRecord
+from luckybenkyou_pipeline.process.build import BuildArtifact
+
+CONTENT_TABLES: tuple[str, ...] = (
+    "vocab",
+    "grammar_templates",
+    "grammar_forms",
+    "candidate_pools",
+    "pool_members",
+    "grammar_slots",
+    "slot_grammar_candidates",
+)
+
+
+@dataclass(frozen=True)
+class VersionSnapshot:
+    """Summary counts and key IDs for one dataset_version row."""
+
+    version_id: str
+    status: str
+    openjlpt_ref: str | None
+    templates_hash: str | None
+    spec_hash: str | None
+    counts: dict[str, int]
+    vocab_ids: set[str]
+    template_ids: set[str]
+    form_ids: set[str]
+    pool_ids: set[str]
+
+
+def default_version_id() -> str:
+    """Generate a unique UTC timestamped dataset version identifier."""
+    return f"v-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
+
+
+def _copy_rows(
+    cur: psycopg.Cursor[Any],
+    statement: LiteralString,
+    rows: Sequence[tuple[Any, ...]],
+) -> None:
+    if not rows:
+        return
+    with cur.copy(statement) as copy:
+        for row in rows:
+            copy.write_row(row)
+
+
+def load_to_staging(
+    db_url: str,
+    artifact: BuildArtifact,
+    version_id: str | None = None,
+) -> str:
+    """Insert a staging dataset_version and bulk-load all content tables via COPY."""
+    target_version = version_id or default_version_id()
+    summary = artifact.manifest()["summary"]
+
+    vocab_rows = [
+        (
+            target_version,
+            v.id,
+            v.openjlpt_id,
+            v.jmdict_id,
+            v.word,
+            v.reading,
+            v.romaji,
+            v.meanings,
+            v.role,
+            v.conj_class,
+            v.jlpt_level,
+            list(v.noun_subtypes) if isinstance(v, NounRecord) else None,
+            v.is_transitive if isinstance(v, VerbRecord) else None,
+            v.is_intransitive if isinstance(v, VerbRecord) else None,
+        )
+        for v in artifact.vocab
+    ]
+
+    template_rows = [
+        (
+            target_version,
+            t.id,
+            t.written,
+            t.jlpt_level,
+            list(t.topics),
+            t.description,
+            Jsonb(artifact.raw_templates[t.id]) if t.id in artifact.raw_templates else None,
+        )
+        for t in artifact.filled.templates
+    ]
+
+    form_rows = [
+        (
+            target_version,
+            f.id,
+            f.template_id,
+            f.written,
+            f.result.role,
+            f.result.head,
+            Jsonb(f.result.features.model_dump(exclude_none=True)),
+        )
+        for f in artifact.filled.forms
+    ]
+
+    pool_rows = [
+        (
+            target_version,
+            p.id,
+            p.role,
+            Jsonb(p.constraints),
+        )
+        for p in artifact.filled.pools.values()
+    ]
+
+    pool_member_rows = [
+        (target_version, p.id, vid)
+        for p in artifact.filled.pools.values()
+        for vid in p.vocab_ids
+    ]
+
+    slot_rows: list[tuple[Any, ...]] = []
+    candidate_rows: list[tuple[Any, ...]] = []
+    for form in artifact.filled.forms:
+        for pos, slot in enumerate(form.slots):
+            slot_rows.append(
+                (
+                    target_version,
+                    form.id,
+                    pos,
+                    slot.id,
+                    slot.role,
+                    slot.surface,
+                    slot.reading,
+                    slot.lexeme_id,
+                    Jsonb(slot.lexeme.model_dump()) if slot.lexeme is not None else None,
+                    slot.pool,
+                    slot.alias,
+                    Jsonb(slot.features.model_dump(exclude_none=True))
+                    if slot.features is not None
+                    else None,
+                    slot.bundle_id,
+                    list(slot.quiz),
+                    list(slot.excluded_distractors)
+                    if slot.excluded_distractors is not None
+                    else None,
+                )
+            )
+            for cand_id in slot.grammar_candidates or []:
+                candidate_rows.append((target_version, form.id, pos, cand_id))
+
+    with psycopg.connect(db_url) as conn, conn.transaction(), conn.cursor() as cur:
+        existing = cur.execute(
+            "SELECT status FROM content.dataset_versions WHERE id = %s FOR UPDATE",
+            (target_version,),
+        ).fetchone()
+        if existing is not None:
+            status = str(existing[0])
+            if status != "staging":
+                raise ValueError(
+                    f"Dataset version {target_version!r} already exists with status={status!r}"
+                )
+            cur.execute(
+                "DELETE FROM content.dataset_versions WHERE id = %s",
+                (target_version,),
+            )
+
+        cur.execute(
+            """
+            INSERT INTO content.dataset_versions (
+                id, status, openjlpt_ref, templates_hash, spec_hash, summary
+            ) VALUES (%s, 'staging', %s, %s, %s, %s)
+            """,
+            (
+                target_version,
+                artifact.openjlpt_ref,
+                artifact.templates_hash,
+                artifact.spec_hash,
+                Jsonb(summary),
+            ),
+        )
+
+        _copy_rows(
+            cur,
+            """
+            COPY content.vocab (
+                dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji,
+                meanings, role, conj_class, jlpt_level, noun_subtypes,
+                is_transitive, is_intransitive
+            ) FROM STDIN
+            """,
+            vocab_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.grammar_templates (
+                dataset_version, id, written, jlpt_level, topics, description, source
+            ) FROM STDIN
+            """,
+            template_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.grammar_forms (
+                dataset_version, id, template_id, written,
+                result_role, result_head_slot, result_features
+            ) FROM STDIN
+            """,
+            form_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.candidate_pools (
+                dataset_version, id, role, constraints
+            ) FROM STDIN
+            """,
+            pool_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.pool_members (
+                dataset_version, pool_id, vocab_id
+            ) FROM STDIN
+            """,
+            pool_member_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.grammar_slots (
+                dataset_version, form_id, position, slot_id, role, surface, reading,
+                lexeme_id, lexeme_inline, pool_id, alias, features, bundle_id,
+                quiz_types, excluded_distractors
+            ) FROM STDIN
+            """,
+            slot_rows,
+        )
+        _copy_rows(
+            cur,
+            """
+            COPY content.slot_grammar_candidates (
+                dataset_version, form_id, position, candidate_form_id
+            ) FROM STDIN
+            """,
+            candidate_rows,
+        )
+
+        expected_counts = {
+            "vocab": len(vocab_rows),
+            "grammar_templates": len(template_rows),
+            "grammar_forms": len(form_rows),
+            "candidate_pools": len(pool_rows),
+            "pool_members": len(pool_member_rows),
+            "grammar_slots": len(slot_rows),
+            "slot_grammar_candidates": len(candidate_rows),
+        }
+        for table_name, expected in expected_counts.items():
+            query = sql.SQL("SELECT count(*) FROM content.{tbl} WHERE dataset_version = %s").format(
+                tbl=sql.Identifier(table_name)
+            )
+            row = cur.execute(query, (target_version,)).fetchone()
+            actual = int(row[0]) if row else 0
+            if actual != expected:
+                raise RuntimeError(
+                    f"Loaded row count mismatch for content.{table_name}: "
+                    f"expected {expected}, got {actual}"
+                )
+
+    return target_version
+
+
+def _fetch_version_snapshot(conn: psycopg.Connection[Any], version_id: str) -> VersionSnapshot:
+    meta = conn.execute(
+        """
+        SELECT id, status, openjlpt_ref, templates_hash, spec_hash
+        FROM content.dataset_versions
+        WHERE id = %s
+        """,
+        (version_id,),
+    ).fetchone()
+    if meta is None:
+        raise ValueError(f"Dataset version {version_id!r} not found")
+
+    counts: dict[str, int] = {}
+    for tbl in CONTENT_TABLES:
+        query = sql.SQL("SELECT count(*) FROM content.{tbl} WHERE dataset_version = %s").format(
+            tbl=sql.Identifier(tbl)
+        )
+        row = conn.execute(query, (version_id,)).fetchone()
+        counts[tbl] = int(row[0]) if row else 0
+
+    vocab_ids = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT id FROM content.vocab WHERE dataset_version = %s", (version_id,)
+        ).fetchall()
+    }
+    template_ids = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT id FROM content.grammar_templates WHERE dataset_version = %s",
+            (version_id,),
+        ).fetchall()
+    }
+    form_ids = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT id FROM content.grammar_forms WHERE dataset_version = %s",
+            (version_id,),
+        ).fetchall()
+    }
+    pool_ids = {
+        str(r[0])
+        for r in conn.execute(
+            "SELECT id FROM content.candidate_pools WHERE dataset_version = %s",
+            (version_id,),
+        ).fetchall()
+    }
+
+    return VersionSnapshot(
+        version_id=str(meta[0]),
+        status=str(meta[1]),
+        openjlpt_ref=str(meta[2]) if meta[2] is not None else None,
+        templates_hash=str(meta[3]) if meta[3] is not None else None,
+        spec_hash=str(meta[4]) if meta[4] is not None else None,
+        counts=counts,
+        vocab_ids=vocab_ids,
+        template_ids=template_ids,
+        form_ids=form_ids,
+        pool_ids=pool_ids,
+    )
+
+
+def _format_id_diff(label: str, staging_ids: set[str], live_ids: set[str]) -> list[str]:
+    added = sorted(staging_ids - live_ids)
+    removed = sorted(live_ids - staging_ids)
+    lines = [f"- **{label}**: +{len(added)} / -{len(removed)}"]
+    if added:
+        preview = ", ".join(f"`{item}`" for item in added[:10])
+        suffix = f" (+{len(added) - 10} more)" if len(added) > 10 else ""
+        lines.append(f"  - Added: {preview}{suffix}")
+    if removed:
+        preview = ", ".join(f"`{item}`" for item in removed[:10])
+        suffix = f" (+{len(removed) - 10} more)" if len(removed) > 10 else ""
+        lines.append(f"  - Removed: {preview}{suffix}")
+    return lines
+
+
+def format_diff_markdown(
+    staging: VersionSnapshot,
+    live: VersionSnapshot | None,
+) -> str:
+    """Format a Markdown comparison between a staging dataset version and the live version."""
+    live_label = live.version_id if live is not None else "none"
+    lines = [
+        "## Dataset Version Diff",
+        "",
+        f"- **Staging:** `{staging.version_id}` (openjlpt_ref: `{staging.openjlpt_ref}`)",
+        f"- **Live:** `{live_label}`"
+        + (f" (openjlpt_ref: `{live.openjlpt_ref}`)" if live is not None else ""),
+        "",
+        "| Table | Live | Staging | Delta |",
+        "|---|---:|---:|---:|",
+    ]
+
+    for tbl in CONTENT_TABLES:
+        live_count = live.counts.get(tbl, 0) if live is not None else 0
+        stg_count = staging.counts.get(tbl, 0)
+        delta = stg_count - live_count
+        delta_str = f"+{delta}" if delta > 0 else str(delta)
+        lines.append(f"| `{tbl}` | {live_count} | {stg_count} | {delta_str} |")
+
+    lines.extend(["", "### Key Changes"])
+    live_vocab = live.vocab_ids if live is not None else set()
+    live_templates = live.template_ids if live is not None else set()
+    live_forms = live.form_ids if live is not None else set()
+    live_pools = live.pool_ids if live is not None else set()
+
+    lines.extend(_format_id_diff("Vocab", staging.vocab_ids, live_vocab))
+    lines.extend(_format_id_diff("Templates", staging.template_ids, live_templates))
+    lines.extend(_format_id_diff("Forms", staging.form_ids, live_forms))
+    lines.extend(_format_id_diff("Candidate Pools", staging.pool_ids, live_pools))
+    lines.append("")
+    return "\n".join(lines)
+
+
+def compute_diff_markdown(
+    db_url: str,
+    staging_version_id: str | None = None,
+) -> str:
+    """Query Postgres for staging vs live versions and return a Markdown diff summary."""
+    with psycopg.connect(db_url) as conn:
+        if staging_version_id is None:
+            row = conn.execute(
+                """
+                SELECT id FROM content.dataset_versions
+                WHERE status = 'staging'
+                ORDER BY created_at DESC
+                LIMIT 1
+                """
+            ).fetchone()
+            if row is None:
+                raise ValueError("No staging dataset_version found")
+            staging_version_id = str(row[0])
+
+        staging_snap = _fetch_version_snapshot(conn, staging_version_id)
+        live_row = conn.execute(
+            "SELECT id FROM content.dataset_versions WHERE status = 'live' LIMIT 1"
+        ).fetchone()
+        live_snap = _fetch_version_snapshot(conn, str(live_row[0])) if live_row else None
+
+    return format_diff_markdown(staging=staging_snap, live=live_snap)
+
+
+def promote_version(db_url: str, version_id: str) -> None:
+    """Atomically promote a staging dataset_version to live via content.promote_dataset_version."""
+    with psycopg.connect(db_url) as conn, conn.transaction():
+        conn.execute("SELECT content.promote_dataset_version(%s)", (version_id,))

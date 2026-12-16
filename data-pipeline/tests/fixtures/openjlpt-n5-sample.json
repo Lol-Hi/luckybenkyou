@@ -1,0 +1,272 @@
+[
+  {
+    "id": "ebec658463",
+    "jmdict_id": 1381380,
+    "word": "青",
+    "reading": "あお",
+    "romaji": "ao",
+    "meanings": ["blue"],
+    "pos": ["n"],
+    "level": "N5"
+  },
+  {
+    "id": "2dacb910b2",
+    "jmdict_id": 2013900,
+    "word": "赤",
+    "reading": "あか",
+    "romaji": "aka",
+    "meanings": ["red"],
+    "pos": ["n"],
+    "level": "N5"
+  },
+  {
+    "id": "d727a76b22",
+    "jmdict_id": 1000580,
+    "word": "あれ",
+    "reading": "あれ",
+    "romaji": "are",
+    "meanings": ["that"],
+    "pos": ["pn"],
+    "level": "N5"
+  },
+  {
+    "id": "9f074820b1",
+    "jmdict_id": 1191730,
+    "word": "家",
+    "reading": "いえ",
+    "romaji": "ie",
+    "meanings": ["house"],
+    "pos": ["n"],
+    "level": "N5"
+  },
+  {
+    "id": "sensei0001",
+    "jmdict_id": 1387000,
+    "word": "先生",
+    "reading": "せんせい",
+    "romaji": "sensei",
+    "meanings": ["teacher"],
+    "pos": ["n", "n-suf"],
+    "level": "N5"
+  },
+  {
+    "id": "9d8f862791",
+    "jmdict_id": 1160790,
+    "word": "一",
+    "reading": "いち",
+    "romaji": "ichi",
+    "meanings": ["one"],
+    "pos": ["num"],
+    "level": "N5"
+  },
+  {
+    "id": "321963ed35",
+    "jmdict_id": 1202450,
+    "word": "開ける",
+    "reading": "あける",
+    "romaji": "akeru",
+    "meanings": ["to open"],
+    "pos": ["v1", "vt"],
+    "level": "N5"
+  },
+  {
+    "id": "ada066edfd",
+    "jmdict_id": 1198180,
+    "word": "会う",
+    "reading": "あう",
+    "romaji": "au",
+    "meanings": ["to meet"],
+    "pos": ["v5u", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "3464318c23",
+    "jmdict_id": 1588120,
+    "word": "歌う",
+    "reading": "うたう",
+    "romaji": "utau",
+    "meanings": ["to sing"],
+    "pos": ["v5u", "vt", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "fc3bc1e6f1",
+    "jmdict_id": 1586270,
+    "word": "開く",
+    "reading": "あく",
+    "romaji": "aku",
+    "meanings": ["to open", "to become open"],
+    "pos": ["v5k", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "66e4692df7",
+    "jmdict_id": 1578850,
+    "word": "行く",
+    "reading": "いく",
+    "romaji": "iku",
+    "meanings": ["to go"],
+    "pos": ["v5k-s", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "3c5bb8f223",
+    "jmdict_id": 1174340,
+    "word": "泳ぐ",
+    "reading": "およぐ",
+    "romaji": "oyogu",
+    "meanings": ["to swim"],
+    "pos": ["v5g", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "ce8facdf69",
+    "jmdict_id": 1180470,
+    "word": "押す",
+    "reading": "おす",
+    "romaji": "osu",
+    "meanings": ["to push"],
+    "pos": ["v5s", "vt"],
+    "level": "N5"
+  },
+  {
+    "id": "932afda20b",
+    "jmdict_id": 1597040,
+    "word": "立つ",
+    "reading": "たつ",
+    "romaji": "tatsu",
+    "meanings": ["to stand"],
+    "pos": ["v5t", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "ec6fd2f845",
+    "jmdict_id": 1310730,
+    "word": "死ぬ",
+    "reading": "しぬ",
+    "romaji": "shinu",
+    "meanings": ["to die"],
+    "pos": ["v5n", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "2d55571300",
+    "jmdict_id": 1542160,
+    "word": "遊ぶ",
+    "reading": "あそぶ",
+    "romaji": "asobu",
+    "meanings": ["to play"],
+    "pos": ["v5b", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "d671097071",
+    "jmdict_id": 1334040,
+    "word": "住む",
+    "reading": "すむ",
+    "romaji": "sumu",
+    "meanings": ["to live in"],
+    "pos": ["v5m", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "7a84208708",
+    "jmdict_id": 1546640,
+    "word": "要る",
+    "reading": "いる",
+    "romaji": "iru",
+    "meanings": ["to need"],
+    "pos": ["v5r", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "ac08788418",
+    "jmdict_id": 1296400,
+    "word": "ある",
+    "reading": "ある",
+    "romaji": "aru",
+    "meanings": ["to be", "to have"],
+    "pos": ["v5r-i", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "2e2abd26ca",
+    "jmdict_id": 1547720,
+    "word": "来る",
+    "reading": "くる",
+    "romaji": "kuru",
+    "meanings": ["to come"],
+    "pos": ["vk", "vi"],
+    "level": "N5"
+  },
+  {
+    "id": "cb29ccdd2a",
+    "jmdict_id": 1156800,
+    "word": "勉強",
+    "reading": "べんきょう",
+    "romaji": "benkyou",
+    "meanings": ["study"],
+    "pos": ["n", "vs", "vt"],
+    "level": "N5"
+  },
+  {
+    "id": "c4cdc162d7",
+    "jmdict_id": 1157170,
+    "word": "する",
+    "reading": "する",
+    "romaji": "suru",
+    "meanings": ["to do"],
+    "pos": ["vs-i"],
+    "level": "N5"
+  },
+  {
+    "id": "51a671ec17",
+    "jmdict_id": 1381390,
+    "word": "青い",
+    "reading": "あおい",
+    "romaji": "aoi",
+    "meanings": ["blue"],
+    "pos": ["adj-i"],
+    "level": "N5"
+  },
+  {
+    "id": "e37a087c0f",
+    "jmdict_id": 2820690,
+    "word": "いい",
+    "reading": "いい",
+    "romaji": "ii",
+    "meanings": ["good"],
+    "pos": ["adj-ix"],
+    "level": "N5"
+  },
+  {
+    "id": "eda751e069",
+    "jmdict_id": 1587610,
+    "word": "嫌",
+    "reading": "いや",
+    "romaji": "iya",
+    "meanings": ["unpleasant"],
+    "pos": ["adj-na"],
+    "level": "N5"
+  },
+  {
+    "id": "a3f296ad9a",
+    "jmdict_id": 2845606,
+    "word": "いかが",
+    "reading": "いかが",
+    "romaji": "ikaga",
+    "meanings": ["how"],
+    "pos": ["adv"],
+    "level": "N5"
+  },
+  {
+    "id": "55dbb815ba",
+    "jmdict_id": 1597350,
+    "word": "だんだん",
+    "reading": "だんだん",
+    "romaji": "dandan",
+    "meanings": ["gradually"],
+    "pos": ["adv-to"],
+    "level": "N5"
+  }
+]

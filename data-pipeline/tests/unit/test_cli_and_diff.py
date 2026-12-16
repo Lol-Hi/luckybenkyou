@@ -1,0 +1,108 @@
+import json
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from luckybenkyou_pipeline.cli import app
+from luckybenkyou_pipeline.load.postgres import VersionSnapshot, format_diff_markdown
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+PIPELINE_ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_PATH = PIPELINE_ROOT / "tests/fixtures/openjlpt-n5-sample.json"
+
+
+def test_format_diff_markdown_renders_counts_and_deltas() -> None:
+    live = VersionSnapshot(
+        version_id="seed-v1",
+        status="live",
+        openjlpt_ref="openjlpt-n5-seed",
+        templates_hash="seed-t",
+        spec_hash="1.0.0",
+        counts={
+            "vocab": 10,
+            "grammar_templates": 2,
+            "grammar_forms": 2,
+            "candidate_pools": 3,
+            "pool_members": 10,
+            "grammar_slots": 7,
+            "slot_grammar_candidates": 2,
+        },
+        vocab_ids={"ebec658463:noun", "old:noun"},
+        template_ids={"n1-no-n2", "v-hou-ga-ii"},
+        form_ids={"n1-no-n2#n1=bare|n2=bare"},
+        pool_ids={"noun[n]", "noun[n|pn]", "verb[any]"},
+    )
+    staging = VersionSnapshot(
+        version_id="build-test",
+        status="staging",
+        openjlpt_ref="sha-new",
+        templates_hash="new-t",
+        spec_hash="spec-new",
+        counts={
+            "vocab": 28,
+            "grammar_templates": 8,
+            "grammar_forms": 26,
+            "candidate_pools": 5,
+            "pool_members": 31,
+            "grammar_slots": 82,
+            "slot_grammar_candidates": 22,
+        },
+        vocab_ids={"ebec658463:noun", "new:verb"},
+        template_ids={"n1-no-n2", "v-hou-ga-ii", "n1-wa-n2"},
+        form_ids={"n1-no-n2#n1=bare|n2=bare", "n1-wa-n2#n1=bare|n2=bare"},
+        pool_ids={"noun[n]", "noun[n|pn]", "verb[any]", "verb[vt]"},
+    )
+    md = format_diff_markdown(staging=staging, live=live)
+    assert "build-test" in md
+    assert "seed-v1" in md
+    assert "+18" in md
+    assert "n1-wa-n2" in md
+    assert "new:verb" in md
+    assert "old:noun" in md
+
+
+def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    raw_dir.joinpath("n5.json").write_text(
+        FIXTURE_PATH.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    raw_dir.joinpath("metadata.json").write_text(
+        json.dumps({"openjlpt_ref": "fixture-sha", "levels": ["N5"]}),
+        encoding="utf-8",
+    )
+
+    runner = CliRunner()
+    build_res = runner.invoke(
+        app,
+        [
+            "build",
+            "--levels",
+            "N5",
+            "--templates-dir",
+            str(PIPELINE_ROOT / "templates/grammar"),
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--spec-dir",
+            str(REPO_ROOT / "spec"),
+        ],
+    )
+    assert build_res.exit_code == 0, build_res.output
+    assert (tmp_path / "data/vocab.json").is_file()
+    assert (tmp_path / "data/filled_grammar.json").is_file()
+    assert (tmp_path / "data/manifest.json").is_file()
+
+    val_res = runner.invoke(
+        app,
+        [
+            "validate",
+            "--templates-dir",
+            str(PIPELINE_ROOT / "templates/grammar"),
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--spec-dir",
+            str(REPO_ROOT / "spec"),
+        ],
+    )
+    assert val_res.exit_code == 0, val_res.output
