@@ -12,9 +12,38 @@ on:
       - ".github/workflows/ci-db.yml"
 
 jobs:
-  placeholder:
+  verify-migrations:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder (implemented in WP2)
-        run: echo "WP2 will wire Supabase CLI migration verification and role/atomicity checks."
+
+      - name: Verify content schema is excluded from PostgREST api.schemas
+        run: |
+          python3 -c '
+          import tomllib
+          with open("supabase/config.toml", "rb") as f:
+              cfg = tomllib.load(f)
+          schemas = cfg.get("api", {}).get("schemas", [])
+          assert "content" not in schemas, f"content schema must not be exposed in api.schemas: {schemas}"
+          print("Verified api.schemas:", schemas)
+          '
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase database
+        run: supabase start --exclude studio,realtime,storage-api,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor
+
+      - name: Reset database and apply migrations + seed
+        run: supabase db reset
+
+      - name: Run schema, role-permission, and atomic promotion assertions
+        run: |
+          DB_CONTAINER=$(docker ps --filter "name=supabase_db_" --format "{{.Names}}" | head -n 1)
+          test -n "$DB_CONTAINER"
+          docker exec -i "$DB_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/tests/verify_schema.sql
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop
