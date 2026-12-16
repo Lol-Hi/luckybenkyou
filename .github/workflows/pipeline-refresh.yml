@@ -1,0 +1,25 @@
+name: Monthly Data Pipeline Refresh
+
+# Scheduled monthly refresh + manual trigger.
+# Full flow (implemented in WP3):
+#   1. build-and-stage: fetch OpenJLPT, expand & validate templates, upload artifact,
+#      load into Supabase staging via Supavisor session pooler, post diff summary.
+#   2. promote: gated by GitHub Environment approval; atomically promotes staging -> live.
+
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      levels:
+        description: "Comma-separated JLPT levels to process"
+        required: false
+        default: "N5"
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder (implemented in WP3)
+        run: echo "WP3 will implement build-and-stage, artifact upload, diff summary, and approval-gated promotion."

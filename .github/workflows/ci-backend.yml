@@ -1,0 +1,22 @@
+name: CI - Go Backend
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "spec/**"
+      - ".github/workflows/ci-backend.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "spec/**"
+      - ".github/workflows/ci-backend.yml"
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder (implemented in WP4/WP5)
+        run: echo "WP4/WP5 will wire go generate drift checks, golangci-lint, golden conjugation tests, and quiz service tests."
