@@ -8,6 +8,14 @@
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the app's About/Credits view or footer.
   - Update this file and `apps/web/README.md` with exact `pnpm` commands during WP6.
 
+## Commands
+
+- Regenerate API client types: `pnpm --filter @luckybenkyou/api-client gen`
+- Workspace lint / typecheck / unit & integration tests / build: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
+- Dead-code check: `pnpm --filter @luckybenkyou/web run knip`
+- Local dev with MSW mocks: `VITE_USE_MOCKS=true pnpm --filter @luckybenkyou/web dev`
+- Playwright E2E (auto-starts Vite on `127.0.0.1:4173` with `VITE_USE_MOCKS=true`): `pnpm --filter @luckybenkyou/web test:e2e`
+
 ## Skills Guidance
 
 - **Already-installed authorities (use these directly):**
@@ -23,7 +31,7 @@
 ## Dead-Code Purge Plan
 
 Before completing any web feature or refactor:
-1. Establish a green baseline: `pnpm test`, `pnpm typecheck`, and Playwright E2E tests.
-2. Run workspace `pnpm exec knip` (configured to treat `packages/api-client/src/gen/`, Vite configs, and Playwright test files as entrypoints/ignored generated paths).
+1. Establish a green baseline: `pnpm test`, `pnpm typecheck`, and `pnpm --filter @luckybenkyou/web test:e2e`.
+2. Run `pnpm --filter @luckybenkyou/web run knip` (uses `apps/web/knip.json` configured with workspace entrypoints and `.agents/**` ignored).
 3. Remove confirmed unused exports, files, and unused `package.json` dependencies.
-4. Re-run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and Playwright E2E tests.
+4. Re-run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm --filter @luckybenkyou/web test:e2e`.

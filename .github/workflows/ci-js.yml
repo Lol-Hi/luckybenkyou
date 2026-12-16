@@ -6,6 +6,7 @@ on:
       - "apps/**"
       - "packages/**"
       - "package.json"
+      - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "spec/openapi/**"
       - ".github/workflows/ci-js.yml"
@@ -15,14 +16,49 @@ on:
       - "apps/**"
       - "packages/**"
       - "package.json"
+      - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - "spec/openapi/**"
       - ".github/workflows/ci-js.yml"
 
 jobs:
-  placeholder:
+  js-checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Placeholder (implemented in WP6)
-        run: echo "WP6 will wire pnpm lint, typecheck, Vitest, OpenAPI client drift checks, and Playwright."
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check OpenAPI TypeScript client drift
+        run: |
+          pnpm --filter @luckybenkyou/api-client gen
+          git diff --exit-code packages/api-client/src/gen
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit and integration tests
+        run: pnpm test
+
+      - name: Dead-code check (Knip)
+        run: pnpm --filter @luckybenkyou/web run knip
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @luckybenkyou/web exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        run: pnpm --filter @luckybenkyou/web test:e2e
