@@ -1,32 +1,42 @@
 set shell := ["zsh", "-cu"]
 
+export PATH := "/opt/homebrew/bin:" + env("PATH")
+
 default:
 	@just --list
 
-# Install workspace dependencies (will be populated as WP2-WP6 land)
+# Install workspace dependencies across Python, Go, and JS
 setup:
-	@echo "Setup placeholders: uv sync (WP3), go mod download (WP4/WP5), pnpm install (WP6)"
+	cd data-pipeline && uv sync
+	cd backend && go mod download
+	pnpm install
 
 # Validate shared contracts and golden conjugation tables in spec/
 spec-check:
 	python3 spec/scripts/check_spec.py
 
-# Regenerate code from spec/ and db/queries/ (populated in WP4-WP6)
-gen:
-	@echo "Code generation not yet wired (WP4/WP5/WP6)."
-
-# Run all component test suites
-test: spec-check
-	@echo "Component test suites will be wired as WP2-WP6 land."
-
-# Run linters across components
-lint:
-	@echo "Linters will be wired as WP2-WP6 land."
-
-# Reset local Supabase database (populated in WP2)
+# Reset local Supabase database and apply migrations + seed
 db-reset:
-	@echo "Supabase migrations not yet initialized (WP2)."
+	supabase db reset
 
-# Start local development stack (populated in WP5/WP6)
+# Regenerate code from spec/ (Go conjugation rules + TypeScript OpenAPI client)
+gen:
+	cd backend && go generate ./internal/conjugation/...
+	pnpm --filter @luckybenkyou/api-client gen
+
+# Run unit/golden tests across all implemented components
+test: spec-check
+	cd data-pipeline && uv run pytest tests/unit tests/golden
+	cd backend && go test -race ./internal/conjugation/...
+	pnpm test
+
+# Run linters and type checks across all implemented components
+lint:
+	cd data-pipeline && uv run ruff check . && uv run pyright
+	cd backend && go vet ./...
+	pnpm lint
+	pnpm typecheck
+
+# Start local development stack (full API+Web wired in WP5; mocked Web via pnpm --filter @luckybenkyou/web dev)
 dev:
-	@echo "Dev stack will be wired in WP5/WP6."
+	@echo "Full Go API + Web stack will be wired in WP5. To run mocked web now: VITE_USE_MOCKS=true pnpm --filter @luckybenkyou/web dev"
