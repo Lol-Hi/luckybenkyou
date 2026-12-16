@@ -3,34 +3,40 @@
 - **Owned by:** WP4 (`internal/conjugation/` + codegen) and WP5 (all other files under `backend/` + `.github/workflows/ci-backend.yml`).
 - **Reads (do not edit):** `spec/`, `supabase/migrations/`.
 - **Invariants:**
-  - Never hand-edit generated files (`internal/api/gen`, `internal/conjugation/rules_gen.go`, `internal/store`). Always regenerate via `go generate` / `sqlc` / `oapi-codegen`.
+  - Never hand-edit generated files (`internal/api/gen/server.gen.go`, `internal/conjugation/rules_gen.go`, `internal/store/`). Always regenerate via `go generate` / `sqlc` / `oapi-codegen`.
   - Conjugation engine must pass 100% of `spec/conjugation/golden/*.csv`.
   - Reject snapshots containing feature bundles or conjugation classes unsupported by the compiled engine.
-  - Update this file and `backend/README.md` with exact `go test` / `golangci-lint` / `sqlc` commands in WP4/WP5.
+  - Update this file and `backend/README.md` with exact `go test` / `go vet` / `sqlc` / `oapi-codegen` / `deadcode` commands in WP4/WP5.
 
-## Conjugation Commands (WP4)
+## Exact Commands (macOS `/opt/homebrew/bin/go`)
 
-- Regenerate rules from `spec/`: `go generate ./internal/conjugation/...` (uses `gopkg.in/yaml.v3` in `internal/conjugation/cmd/genrules` only; `internal/conjugation` runtime remains stdlib-only).
-- Test & golden CSV verification: `go test -race -v ./internal/conjugation/...`
-- Fuzz & benchmark: `go test -fuzz=FuzzConjugate -fuzztime=5s ./internal/conjugation` and `go test -bench=. ./internal/conjugation/...`
-- Static check: `go vet ./...`
+Run from `backend/`:
+
+- **Regenerate conjugation rules from `spec/`:**
+  `PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go generate ./internal/conjugation/...`
+- **Regenerate OpenAPI server & models from `spec/openapi/quiz-api.v1.yaml`:**
+  `PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go generate ./internal/api/gen/...`
+- **Regenerate `sqlc` store from `db/queries/content.sql` and `../supabase/migrations/`:**
+  `CGO_CFLAGS="-DHAVE_STRCHRNUL=1" PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.28.0 generate`
+- **Unit + OpenAPI contract tests:**
+  `/opt/homebrew/bin/go test -count=1 -race -v ./...`
+- **Full tests including Postgres integration (`seed-v1` + `DB_ROLE=backend_reader`):**
+  `BACKEND_TEST_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres" /opt/homebrew/bin/go test -count=1 -race -v ./...`
+- **Static analysis & binary build:**
+  `/opt/homebrew/bin/go vet ./... && /opt/homebrew/bin/go build ./cmd/api`
+- **Conjugation fuzz & benchmark:**
+  `/opt/homebrew/bin/go test -fuzz=FuzzConjugate -fuzztime=5s ./internal/conjugation && /opt/homebrew/bin/go test -bench=. ./internal/conjugation/...`
 
 ## Skills Guidance
 
 - **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for conjugation rules, generator, blanker, store, and HTTP handler tests.
-- **Recommended Go style skill (select strictly ONE, after inspecting its `SKILL.md`):**
-  - `spf13/go-skills` (compact, modern Go idioms), **or**
-  - `cxuu/golang-skills` (Google/Uber/Effective Go), **or**
-  - A small, curated subset from `eduardo-sl/go-agent-skills` (do **not** load all ~35 skills into context at once).
-  - **Anti-overlap warning:** Never combine multiple Go style packs in the same workspace.
 
 ## Dead-Code Purge Plan
 
 Before completing any backend feature or refactor:
-1. Establish a green baseline: `go test ./...`.
-2. Scan for unreachable functions and unused code:
-   - `go run golang.org/x/tools/cmd/deadcode ./...`
-   - `golangci-lint run` (with `unused` enabled)
-   - **Protect generated & entrypoint code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, and `cmd/api/` from deletions.
+1. Establish a green baseline: `/opt/homebrew/bin/go test -race ./...`.
+2. Scan for unreachable functions from `./cmd/api/...`:
+   - `PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go run golang.org/x/tools/cmd/deadcode@latest ./cmd/api/...`
+   - **Protect generated & test-helper code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, and `cmd/api/` from deletions; inspect only non-generated handwritten packages.
 3. Delete confirmed dead handwritten code only.
-4. Re-run `go test ./...` and `golangci-lint run` to verify a clean pass.
+4. Re-run `/opt/homebrew/bin/go test -race ./...` and `/opt/homebrew/bin/go vet ./...` to verify a clean pass.
