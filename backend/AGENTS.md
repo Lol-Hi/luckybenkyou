@@ -8,6 +8,13 @@
   - Reject snapshots containing feature bundles or conjugation classes unsupported by the compiled engine.
   - Update this file and `backend/README.md` with exact `go test` / `golangci-lint` / `sqlc` commands in WP4/WP5.
 
+## Conjugation Commands (WP4)
+
+- Regenerate rules from `spec/`: `go generate ./internal/conjugation/...` (uses `gopkg.in/yaml.v3` in `internal/conjugation/cmd/genrules` only; `internal/conjugation` runtime remains stdlib-only).
+- Test & golden CSV verification: `go test -race -v ./internal/conjugation/...`
+- Fuzz & benchmark: `go test -fuzz=FuzzConjugate -fuzztime=5s ./internal/conjugation` and `go test -bench=. ./internal/conjugation/...`
+- Static check: `go vet ./...`
+
 ## Skills Guidance
 
 - **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for conjugation rules, generator, blanker, store, and HTTP handler tests.
