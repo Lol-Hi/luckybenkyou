@@ -49,6 +49,7 @@ just spec-check   # available after WP1
 - [Contributing](docs/contributing.md)
 - [Project Setup Plan & Work Packages](docs/plan.md)
 - [Architecture Decision Records](docs/adr/README.md)
+- [Acknowledgements & Attribution](docs/acknowledgements.md)
 
 | Component | Path | Guide |
 |---|---|---|
@@ -60,3 +61,9 @@ just spec-check   # available after WP1
 | Mobile App | [`apps/mobile/`](apps/mobile/README.md) | [AGENTS.md](apps/mobile/AGENTS.md) |
 | API Client Package | [`packages/api-client/`](packages/api-client/README.md) | [AGENTS.md](packages/api-client/AGENTS.md) |
 | Quiz Core Package | [`packages/quiz-core/`](packages/quiz-core/README.md) | [AGENTS.md](packages/quiz-core/AGENTS.md) |
+
+## Acknowledgements
+
+> Contains data from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), which uses JMdict and KANJIDIC2 (EDRDG), Jonathan Waller's JLPT lists, and Tatoeba.
+
+See [docs/acknowledgements.md](docs/acknowledgements.md) for full dataset, upstream source, and MIT agent-skill attributions.

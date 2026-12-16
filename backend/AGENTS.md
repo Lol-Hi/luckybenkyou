@@ -7,3 +7,23 @@
   - Conjugation engine must pass 100% of `spec/conjugation/golden/*.csv`.
   - Reject snapshots containing feature bundles or conjugation classes unsupported by the compiled engine.
   - Update this file and `backend/README.md` with exact `go test` / `golangci-lint` / `sqlc` commands in WP4/WP5.
+
+## Skills Guidance
+
+- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for WP4 golden conjugation rules and WP5 generator/blanker/handler tests.
+- **Recommended Go style skill (select strictly ONE, after inspecting its `SKILL.md`):**
+  - `spf13/go-skills` (compact, modern Go idioms), **or**
+  - `cxuu/golang-skills` (Google/Uber/Effective Go), **or**
+  - A small, curated subset from `eduardo-sl/go-agent-skills` (do **not** load all ~35 skills into context at once).
+  - **Anti-overlap warning:** Never combine multiple Go style packs in the same workspace.
+
+## Dead-Code Purge Plan
+
+Before marking WP4 or WP5 complete:
+1. Establish a green baseline: `go test ./...`.
+2. Scan for unreachable functions and unused code:
+   - `go run golang.org/x/tools/cmd/deadcode ./...`
+   - `golangci-lint run` (with `unused` enabled)
+   - **Protect generated & entrypoint code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, and `cmd/api/` from deletions.
+3. Delete confirmed dead handwritten code only.
+4. Re-run `go test ./...` and `golangci-lint run` to verify a clean pass.
