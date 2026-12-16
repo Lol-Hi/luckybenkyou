@@ -1,0 +1,11 @@
+# Default repository owner
+* @lol-hi
+
+# Component ownership boundaries (see AGENTS.md)
+/spec/ @lol-hi
+/supabase/ @lol-hi
+/data-pipeline/ @lol-hi
+/backend/ @lol-hi
+/apps/ @lol-hi
+/packages/ @lol-hi
+/.github/ @lol-hi

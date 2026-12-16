@@ -1,0 +1,16 @@
+name: DB Migrate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+  workflow_dispatch:
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder (implemented in WP2/WP7)
+        run: echo "WP2/WP7 will wire supabase db push gated by a production approval environment."

@@ -1,0 +1,22 @@
+name: CI - Data Pipeline
+
+on:
+  pull_request:
+    paths:
+      - "data-pipeline/**"
+      - "spec/**"
+      - ".github/workflows/ci-pipeline.yml"
+  push:
+    branches: [main]
+    paths:
+      - "data-pipeline/**"
+      - "spec/**"
+      - ".github/workflows/ci-pipeline.yml"
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder (implemented in WP3)
+        run: echo "WP3 will wire uv, ruff, pyright, pytest, and Postgres integration tests."

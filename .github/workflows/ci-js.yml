@@ -1,0 +1,28 @@
+name: CI - JS Workspace
+
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "spec/openapi/**"
+      - ".github/workflows/ci-js.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "package.json"
+      - "pnpm-workspace.yaml"
+      - "spec/openapi/**"
+      - ".github/workflows/ci-js.yml"
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Placeholder (implemented in WP6)
+        run: echo "WP6 will wire pnpm lint, typecheck, Vitest, OpenAPI client drift checks, and Playwright."
