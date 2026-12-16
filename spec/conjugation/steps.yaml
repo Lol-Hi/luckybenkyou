@@ -1,0 +1,95 @@
+spec_version: "1.0.0"
+
+# Maps (role, shape, feature_bundle) to an ordered list of conjugation steps.
+# Each step transforms (surface, reading, current_class) -> (surface, reading, next_class)
+# using spec/conjugation/rules.yaml.
+
+role_shape_steps:
+  Verb:
+    predicative:
+      - when: {politeness: polite}
+        steps:
+          - always: polite
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+      - when: {politeness: plain}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+
+    attributive:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+
+    te:
+      - when: {polarity: aff}
+        steps:
+          - always: te
+      - when: {polarity: neg}
+        steps:
+          - always: neg
+          - always: te
+
+  Adjective:
+    predicative:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+          - if: {politeness: polite}
+            step: polite
+            else: pred_plain
+
+    attributive:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+          - always: attr
+
+    te:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - always: te
+
+  Noun:
+    bare:
+      - when: {}
+        steps: []
+
+    predicative:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - if: {tense: past}
+            step: past
+          - if: {politeness: polite}
+            step: polite
+            else: pred_plain
+
+    te:
+      - when: {}
+        steps:
+          - if: {polarity: neg}
+            step: neg
+          - always: te
+
+  Adverb:
+    bare:
+      - when: {}
+        steps: []

@@ -1,0 +1,145 @@
+{
+  "spec_version": "1.0.0",
+  "pools": {
+    "noun[n|pn]": {
+      "id": "noun[n|pn]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n", "pn"] },
+      "vocab_ids": ["ebec658463:noun", "2dacb910b2:noun"]
+    },
+    "noun[n]": {
+      "id": "noun[n]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"] },
+      "vocab_ids": ["ebec658463:noun"]
+    },
+    "verb[any]": {
+      "id": "verb[any]",
+      "role": "Verb",
+      "constraints": { "transitivity": "any" },
+      "vocab_ids": ["ada066edfd:verb", "321963ed35:verb"]
+    }
+  },
+  "templates": [
+    {
+      "id": "n1-no-n2",
+      "written": "N1のN2",
+      "jlpt_level": "N5",
+      "topics": ["particles", "noun-modification"],
+      "description": "Noun modification / possession (N1's N2)."
+    },
+    {
+      "id": "v-hou-ga-ii",
+      "written": "Vたほうがいい",
+      "jlpt_level": "N5",
+      "topics": ["advice"],
+      "description": "Giving advice (it is better to do / not do V)."
+    }
+  ],
+  "forms": [
+    {
+      "id": "n1-no-n2#n1=bare|n2=bare",
+      "template_id": "n1-no-n2",
+      "written": "N1(bare)のN2(bare)",
+      "slots": [
+        {
+          "id": "n1",
+          "role": "Noun",
+          "pool": "noun[n|pn]",
+          "features": { "shape": "bare" },
+          "bundle_id": "bare",
+          "alias": "bare",
+          "quiz": [],
+          "grammar_candidates": ["n1-no-n2#n1=bare|n2=bare"]
+        },
+        {
+          "id": "no",
+          "role": "Particle",
+          "surface": "の",
+          "reading": "の",
+          "quiz": ["particle"],
+          "excluded_distractors": []
+        },
+        {
+          "id": "n2",
+          "role": "Noun",
+          "pool": "noun[n]",
+          "features": { "shape": "bare" },
+          "bundle_id": "bare",
+          "alias": "bare",
+          "quiz": [],
+          "grammar_candidates": ["n1-no-n2#n1=bare|n2=bare"]
+        }
+      ],
+      "result": {
+        "role": "Noun",
+        "head": "n2",
+        "features": { "shape": "bare" },
+        "bundle_id": "bare",
+        "constraints": { "valid_subtypes": ["n"] }
+      }
+    },
+    {
+      "id": "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite",
+      "template_id": "v-hou-ga-ii",
+      "written": "V1(ta)ほうがいい(polite)",
+      "slots": [
+        {
+          "id": "v1",
+          "role": "Verb",
+          "pool": "verb[any]",
+          "features": {
+            "shape": "attributive",
+            "tense": "past",
+            "polarity": "aff",
+            "voice": "active"
+          },
+          "bundle_id": "attr.past.aff.active",
+          "alias": "ta",
+          "quiz": ["form"],
+          "grammar_candidates": []
+        },
+        {
+          "id": "hou",
+          "role": "Fixed",
+          "surface": "ほう",
+          "reading": "ほう",
+          "quiz": []
+        },
+        {
+          "id": "ga",
+          "role": "Particle",
+          "surface": "が",
+          "reading": "が",
+          "quiz": ["particle"],
+          "excluded_distractors": []
+        },
+        {
+          "id": "ii",
+          "role": "Fixed",
+          "lexeme_id": "e37a087c0f:adj",
+          "features": {
+            "shape": "predicative",
+            "tense": "nonpast",
+            "polarity": "aff",
+            "politeness": "polite"
+          },
+          "bundle_id": "pred.nonpast.aff.polite",
+          "alias": "polite",
+          "quiz": []
+        }
+      ],
+      "result": {
+        "role": "Adjective",
+        "head": "ii",
+        "features": {
+          "shape": "predicative",
+          "tense": "nonpast",
+          "polarity": "aff",
+          "politeness": "polite"
+        },
+        "bundle_id": "pred.nonpast.aff.polite"
+      }
+    }
+  ]
+}

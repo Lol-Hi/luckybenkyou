@@ -1,0 +1,342 @@
+openapi: "3.0.3"
+info:
+  title: LuckyBenkyou Quiz API
+  version: "1.0.0"
+  description: >
+    REST API for generating and serving Japanese fill-in-the-blank grammar
+    and vocabulary quizzes.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+paths:
+  /v1/health:
+    get:
+      operationId: getHealth
+      summary: Health check
+      tags: [system]
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+                dataset_version: "2026-12-01T03:00:00Z_a1b2c3d"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/meta:
+    get:
+      operationId: getMeta
+      summary: Get available levels, topics, quiz types, and live dataset version
+      tags: [metadata]
+      responses:
+        "200":
+          description: Active quiz metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MetaResponse"
+              example:
+                dataset_version: "2026-12-01T03:00:00Z_a1b2c3d"
+                levels: ["N5"]
+                topics:
+                  - copula
+                  - particles
+                  - transitive-verbs
+                  - adjectives
+                  - advice
+                quiz_types: ["particle", "form"]
+                quiz_modes: ["multiple_choice", "typed"]
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /v1/quizzes:
+    post:
+      operationId: createQuiz
+      summary: Generate a deterministic fill-in-the-blank quiz
+      tags: [quizzes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuizRequest"
+            example:
+              level: N5
+              topics: ["particles", "advice"]
+              quiz_types: ["particle", "form"]
+              mode: multiple_choice
+              count: 2
+              seed: 42
+      responses:
+        "200":
+          description: Generated quiz
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+              example:
+                id: "quiz_42_2026-12-01T03:00:00Z_a1b2c3d"
+                dataset_version: "2026-12-01T03:00:00Z_a1b2c3d"
+                mode: multiple_choice
+                items:
+                  - form_id: "n1-wo-v1#v1=pred.past.aff.polite.active"
+                    seed: 42001
+                    segments:
+                      - text: "水"
+                        ruby: "みず"
+                      - text: "____"
+                        blank_id: "b1"
+                      - text: "飲"
+                        ruby: "の"
+                      - text: "みました"
+                    blanks:
+                      - id: "b1"
+                        type: particle
+                        answer: "を"
+                        answer_kana: "を"
+                        choices:
+                          - surface: "を"
+                            reading: "を"
+                          - surface: "が"
+                            reading: "が"
+                          - surface: "に"
+                            reading: "に"
+                          - surface: "で"
+                            reading: "で"
+                  - form_id: "v-hou-ga-ii#v1=ta|ii=pred.nonpast.aff.polite"
+                    seed: 42002
+                    segments:
+                      - text: "____"
+                        blank_id: "b1"
+                      - text: "ほうがいいです"
+                    blanks:
+                      - id: "b1"
+                        type: form
+                        answer: "寝た"
+                        answer_kana: "ねた"
+                        choices:
+                          - surface: "寝た"
+                            reading: "ねた"
+                          - surface: "寝る"
+                            reading: "ねる"
+                          - surface: "寝ない"
+                            reading: "ねない"
+                          - surface: "寝て"
+                            reading: "ねて"
+                        hint:
+                          dictionary_form: "寝る"
+                          dictionary_reading: "ねる"
+                          target_label: "た-form"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+components:
+  responses:
+    BadRequest:
+      description: Invalid request parameters
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: No matching grammar forms found for the requested filters
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalError:
+      description: Internal server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ServiceUnavailable:
+      description: Content snapshot not loaded or temporarily unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+  schemas:
+    JLPTLevel:
+      type: string
+      enum: [N5, N4, N3, N2, N1]
+
+    QuizType:
+      type: string
+      enum: [particle, form]
+
+    QuizMode:
+      type: string
+      enum: [multiple_choice, typed]
+
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        dataset_version:
+          type: string
+
+    MetaResponse:
+      type: object
+      required: [dataset_version, levels, topics, quiz_types, quiz_modes]
+      properties:
+        dataset_version:
+          type: string
+        levels:
+          type: array
+          items:
+            $ref: "#/components/schemas/JLPTLevel"
+        topics:
+          type: array
+          items:
+            type: string
+        quiz_types:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizType"
+        quiz_modes:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizMode"
+
+    CreateQuizRequest:
+      type: object
+      required: [level, count]
+      properties:
+        level:
+          $ref: "#/components/schemas/JLPTLevel"
+        topics:
+          type: array
+          items:
+            type: string
+        quiz_types:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizType"
+        mode:
+          $ref: "#/components/schemas/QuizMode"
+          default: multiple_choice
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+        seed:
+          type: integer
+          format: int64
+
+    Quiz:
+      type: object
+      required: [id, dataset_version, mode, items]
+      properties:
+        id:
+          type: string
+        dataset_version:
+          type: string
+        mode:
+          $ref: "#/components/schemas/QuizMode"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizItem"
+
+    QuizItem:
+      type: object
+      required: [form_id, seed, segments, blanks]
+      properties:
+        form_id:
+          type: string
+        seed:
+          type: integer
+          format: int64
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Segment"
+        blanks:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Blank"
+
+    Segment:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+        ruby:
+          type: string
+        blank_id:
+          type: string
+
+    Choice:
+      type: object
+      required: [surface, reading]
+      properties:
+        surface:
+          type: string
+        reading:
+          type: string
+
+    BlankHint:
+      type: object
+      required: [dictionary_form, dictionary_reading, target_label]
+      properties:
+        dictionary_form:
+          type: string
+        dictionary_reading:
+          type: string
+        target_label:
+          type: string
+
+    Blank:
+      type: object
+      required: [id, type, answer, answer_kana]
+      properties:
+        id:
+          type: string
+        type:
+          $ref: "#/components/schemas/QuizType"
+        answer:
+          type: string
+        answer_kana:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Choice"
+        hint:
+          $ref: "#/components/schemas/BlankHint"
+
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string

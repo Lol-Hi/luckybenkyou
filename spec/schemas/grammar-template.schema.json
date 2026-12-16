@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luckybenkyou.local/spec/schemas/grammar-template.schema.json",
+  "title": "LuckyBenkyou Grammar Templates",
+  "description": "Hand-authored grammar templates consumed by data-pipeline.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/GrammarTemplate"
+  },
+  "$defs": {
+    "JLPTLevel": {
+      "type": "string",
+      "enum": ["N5", "N4", "N3", "N2", "N1"]
+    },
+    "NounSubtype": {
+      "type": "string",
+      "enum": ["n", "n-pref", "n-suf", "num", "pn"]
+    },
+    "AdjClass": {
+      "type": "string",
+      "enum": ["adj-i", "adj-ix", "adj-na"]
+    },
+    "FormSpec": {
+      "type": "object",
+      "properties": {
+        "form": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Alias or '+'-joined alias combination (mutually exclusive with forms)."
+        },
+        "forms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "List of aliases or '+'-joined combinations (mutually exclusive with form)."
+        },
+        "vary": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "enum": ["tense", "polarity", "politeness", "voice", "desire"]
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              },
+              "minProperties": 1
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        { "required": ["form"], "not": { "required": ["forms"] } },
+        { "required": ["forms"], "not": { "required": ["form"] } }
+      ]
+    },
+    "NounSlot": {
+      "allOf": [
+        { "$ref": "#/$defs/FormSpec" },
+        {
+          "type": "object",
+          "required": ["id", "role", "valid_subtypes"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "role": { "const": "Noun" },
+            "valid_subtypes": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/NounSubtype" },
+              "uniqueItems": true
+            },
+            "form": { "type": "string" },
+            "forms": { "type": "array" },
+            "vary": {},
+            "quiz": {
+              "type": "array",
+              "items": { "const": "form" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "VerbSlot": {
+      "allOf": [
+        { "$ref": "#/$defs/FormSpec" },
+        {
+          "type": "object",
+          "required": ["id", "role", "transitivity"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "role": { "const": "Verb" },
+            "transitivity": {
+              "type": "string",
+              "enum": ["vt", "vi", "any"]
+            },
+            "form": { "type": "string" },
+            "forms": { "type": "array" },
+            "vary": {},
+            "quiz": {
+              "type": "array",
+              "items": { "const": "form" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AdjectiveSlot": {
+      "allOf": [
+        { "$ref": "#/$defs/FormSpec" },
+        {
+          "type": "object",
+          "required": ["id", "role"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "role": { "const": "Adjective" },
+            "adj_classes": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/AdjClass" },
+              "uniqueItems": true
+            },
+            "form": { "type": "string" },
+            "forms": { "type": "array" },
+            "vary": {},
+            "quiz": {
+              "type": "array",
+              "items": { "const": "form" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "AdverbSlot": {
+      "allOf": [
+        { "$ref": "#/$defs/FormSpec" },
+        {
+          "type": "object",
+          "required": ["id", "role"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "role": { "const": "Adverb" },
+            "form": { "type": "string" },
+            "forms": { "type": "array" },
+            "vary": {},
+            "quiz": {
+              "type": "array",
+              "items": { "const": "form" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ParticleSlot": {
+      "type": "object",
+      "required": ["id", "role", "surface"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "role": { "const": "Particle" },
+        "surface": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "quiz": {
+          "type": "array",
+          "items": { "const": "particle" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "FixedSurfaceSlot": {
+      "type": "object",
+      "required": ["id", "role", "surface"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "role": { "const": "Fixed" },
+        "surface": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "FixedLexemeSlot": {
+      "allOf": [
+        { "$ref": "#/$defs/FormSpec" },
+        {
+          "type": "object",
+          "required": ["id", "role", "lexeme"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+            "role": { "const": "Fixed" },
+            "lexeme": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[^:]+:[^:]+$"
+                },
+                {
+                  "type": "object",
+                  "required": ["word", "reading", "conj_class", "role"],
+                  "properties": {
+                    "word": { "type": "string", "minLength": 1 },
+                    "reading": { "type": "string", "minLength": 1 },
+                    "conj_class": { "type": "string", "minLength": 1 },
+                    "role": {
+                      "type": "string",
+                      "enum": ["Noun", "Verb", "Adjective", "Adverb"]
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "form": { "type": "string" },
+            "forms": { "type": "array" },
+            "vary": {},
+            "quiz": {
+              "type": "array",
+              "items": { "const": "form" },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "FixedSlot": {
+      "oneOf": [
+        { "$ref": "#/$defs/FixedSurfaceSlot" },
+        { "$ref": "#/$defs/FixedLexemeSlot" }
+      ]
+    },
+    "Slot": {
+      "oneOf": [
+        { "$ref": "#/$defs/NounSlot" },
+        { "$ref": "#/$defs/VerbSlot" },
+        { "$ref": "#/$defs/AdjectiveSlot" },
+        { "$ref": "#/$defs/AdverbSlot" },
+        { "$ref": "#/$defs/ParticleSlot" },
+        { "$ref": "#/$defs/FixedSlot" }
+      ]
+    },
+    "FollowResult": {
+      "type": "object",
+      "required": ["follows"],
+      "properties": {
+        "follows": { "type": "string", "pattern": "^[a-z0-9_]+$" }
+      },
+      "additionalProperties": false
+    },
+    "ExplicitResult": {
+      "type": "object",
+      "required": ["role", "form"],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["Noun", "Verb", "Adjective", "Adverb"]
+        },
+        "form": { "type": "string", "minLength": 1 },
+        "valid_subtypes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/NounSubtype" },
+          "uniqueItems": true
+        },
+        "transitivity": {
+          "type": "string",
+          "enum": ["vt", "vi", "any"]
+        },
+        "adj_classes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/AdjClass" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "GrammarTemplate": {
+      "type": "object",
+      "required": ["id", "written", "jlpt_level", "topics", "description", "slots", "result"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "written": { "type": "string", "minLength": 1 },
+        "jlpt_level": { "$ref": "#/$defs/JLPTLevel" },
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "description": { "type": "string", "minLength": 1 },
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Slot" }
+        },
+        "result": {
+          "oneOf": [
+            { "$ref": "#/$defs/FollowResult" },
+            { "$ref": "#/$defs/ExplicitResult" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
