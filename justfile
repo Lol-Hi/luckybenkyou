@@ -19,15 +19,17 @@ spec-check:
 db-reset:
 	supabase db reset
 
-# Regenerate code from spec/ (Go conjugation rules + TypeScript OpenAPI client)
+# Regenerate code from spec/ and db/queries/
 gen:
 	cd backend && go generate ./internal/conjugation/...
+	cd backend && go generate ./internal/api/gen/...
+	cd backend && CGO_CFLAGS="-DHAVE_STRCHRNUL=1" go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.28.0 generate
 	pnpm --filter @luckybenkyou/api-client gen
 
 # Run unit/golden tests across all implemented components
 test: spec-check
 	cd data-pipeline && uv run pytest tests/unit tests/golden
-	cd backend && go test -race ./internal/conjugation/...
+	cd backend && go test -race ./...
 	pnpm test
 
 # Run linters and type checks across all implemented components
@@ -37,6 +39,17 @@ lint:
 	pnpm lint
 	pnpm typecheck
 
-# Start local development stack (full API+Web wired in WP5; mocked Web via pnpm --filter @luckybenkyou/web dev)
+# Run the Go quiz API server against local Supabase Postgres
+dev-api:
+	cd backend && BACKEND_DB_URL="${BACKEND_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}" DB_ROLE="${DB_ROLE:-backend_reader}" PORT="${PORT:-8080}" CORS_ALLOWED_ORIGINS="${CORS_ALLOWED_ORIGINS:-http://localhost:5173}" go run ./cmd/api
+
+# Run the React web app against the local Go API
+dev-web:
+	VITE_API_BASE_URL="${VITE_API_BASE_URL:-http://localhost:8080}" pnpm --filter @luckybenkyou/web dev
+
+# Start both the Go quiz API and React web app together (requires running local Supabase)
 dev:
-	@echo "Full Go API + Web stack will be wired in WP5. To run mocked web now: VITE_USE_MOCKS=true pnpm --filter @luckybenkyou/web dev"
+	trap 'kill 0' EXIT; \
+	just dev-api & \
+	just dev-web & \
+	wait
