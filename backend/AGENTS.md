@@ -10,7 +10,7 @@
 
 ## Skills Guidance
 
-- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for WP4 golden conjugation rules and WP5 generator/blanker/handler tests.
+- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for conjugation rules, generator, blanker, store, and HTTP handler tests.
 - **Recommended Go style skill (select strictly ONE, after inspecting its `SKILL.md`):**
   - `spf13/go-skills` (compact, modern Go idioms), **or**
   - `cxuu/golang-skills` (Google/Uber/Effective Go), **or**
@@ -19,7 +19,7 @@
 
 ## Dead-Code Purge Plan
 
-Before marking WP4 or WP5 complete:
+Before completing any backend feature or refactor:
 1. Establish a green baseline: `go test ./...`.
 2. Scan for unreachable functions and unused code:
    - `go run golang.org/x/tools/cmd/deadcode ./...`

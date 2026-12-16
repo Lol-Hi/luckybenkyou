@@ -16,7 +16,7 @@
 
 ## Dead-Code Purge Plan
 
-Before marking WP8 complete:
+Before completing any mobile feature or refactor:
 1. Establish a green baseline: `pnpm test` and `pnpm typecheck`.
 2. Run workspace `pnpm exec knip` with Expo Router `app/` route files configured as entrypoints so file-based screens are not falsely flagged as unused.
 3. Remove confirmed unused components, exports, and dependencies, then re-run `pnpm typecheck` and `pnpm test`.

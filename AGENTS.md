@@ -10,7 +10,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 
 ## Branch & Port Isolation Policy
 
-- Use `git worktree` **only** for self-contained or offline work packages (such as **WP4** conjugation) that do not spin up competing Docker containers or local dev servers.
+- Use `git worktree` **only** for self-contained or offline tasks (such as pure Go conjugation work) that do not spin up competing Docker containers or local dev servers.
 - Never run two local Supabase Docker stacks, Go API servers, or Vite/Metro dev servers concurrently on default ports. Coordinate or tear down local stacks (`supabase stop`) before switching work packages.
 
 ## Folder Ownership Map
@@ -45,7 +45,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 | [`systematic-debugging`](.agents/skills/systematic-debugging/SKILL.md) | Any bug, test failure, or unexpected behavior before attempting fixes |
 | [`verification-before-completion`](.agents/skills/verification-before-completion/SKILL.md) | Always before claiming any task, build, lint, or test suite passes |
 
-*Component-scoped TDD (`test-driven-development`) is checked into `data-pipeline/.agents/skills/` (WP3) and `backend/.agents/skills/` (WP4/WP5) only.*
+*Component-scoped TDD (`test-driven-development`) is checked into `data-pipeline/.agents/skills/` and `backend/.agents/skills/` for deterministic pipeline and backend logic only.*
 
 ## Skill Hygiene & Conflict-Avoidance Policy
 

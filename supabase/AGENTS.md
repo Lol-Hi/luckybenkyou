@@ -18,6 +18,6 @@
 
 ## Dead-Code & Migration Hygiene Plan
 
-Before finalizing WP2:
+Before finishing any schema or migration change:
 1. Review all migrations and seed scripts for orphaned helper functions, unused indexes, or stale staging/temporary tables.
 2. Confirm `supabase db reset` runs cleanly from scratch and all defined roles, schemas, and functions are actively referenced.

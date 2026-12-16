@@ -282,4 +282,4 @@ These techniques are part of systematic debugging and available in this director
 - **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
 - **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
 
-> **LuckyBenkyou note:** Where Phase 4 mentions `superpowers:verification-before-completion`, use `.agents/skills/verification-before-completion/SKILL.md`. Where Phase 4 mentions `superpowers:test-driven-development`, strict TDD is scoped to `data-pipeline/` (WP3) and `backend/` (WP4/WP5); for `supabase/`, `apps/web/`, and `apps/mobile/`, add the appropriate migration, E2E, or contract regression check instead.
+> **LuckyBenkyou note:** Where Phase 4 mentions `superpowers:verification-before-completion`, use `.agents/skills/verification-before-completion/SKILL.md`. Where Phase 4 mentions `superpowers:test-driven-development`, strict TDD is scoped to `data-pipeline/` and `backend/`; for `supabase/`, `apps/web/`, and `apps/mobile/`, add the appropriate migration, E2E, or contract regression check instead.

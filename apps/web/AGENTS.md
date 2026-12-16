@@ -22,7 +22,7 @@
 
 ## Dead-Code Purge Plan
 
-Before marking WP6 complete:
+Before completing any web feature or refactor:
 1. Establish a green baseline: `pnpm test`, `pnpm typecheck`, and Playwright E2E tests.
 2. Run workspace `pnpm exec knip` (configured to treat `packages/api-client/src/gen/`, Vite configs, and Playwright test files as entrypoints/ignored generated paths).
 3. Remove confirmed unused exports, files, and unused `package.json` dependencies.
