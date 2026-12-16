@@ -1,0 +1,126 @@
+package config
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	defaultPort               = "8080"
+	defaultReloadInterval     = 30 * time.Second
+	defaultMaxDepth           = 1
+	defaultCORSAllowedOrigins = "http://localhost:5173"
+	defaultLogLevel           = "info"
+)
+
+// Config holds runtime configuration loaded from environment variables.
+type Config struct {
+	Port               string
+	DatabaseURL        string
+	DBRole             string
+	ReloadInterval     time.Duration
+	MaxDepth           int
+	CORSAllowedOrigins []string
+	LogLevel           slog.Level
+}
+
+// Load reads Config from process environment variables.
+func Load() (Config, error) {
+	return LoadFrom(os.LookupEnv)
+}
+
+// LoadFrom reads Config using the supplied lookup function.
+func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
+	dbURL, ok := lookup("BACKEND_DB_URL")
+	if !ok || strings.TrimSpace(dbURL) == "" {
+		return Config{}, fmt.Errorf("BACKEND_DB_URL is required")
+	}
+
+	port := defaultPort
+	if v, ok := lookup("PORT"); ok && strings.TrimSpace(v) != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil || n <= 0 || n > 65535 {
+			return Config{}, fmt.Errorf("invalid PORT %q", v)
+		}
+		port = strconv.Itoa(n)
+	}
+
+	dbRole := ""
+	if v, ok := lookup("DB_ROLE"); ok {
+		dbRole = strings.TrimSpace(v)
+	}
+
+	reloadInterval := defaultReloadInterval
+	if v, ok := lookup("RELOAD_INTERVAL"); ok && strings.TrimSpace(v) != "" {
+		d, err := time.ParseDuration(strings.TrimSpace(v))
+		if err != nil || d <= 0 {
+			return Config{}, fmt.Errorf("invalid RELOAD_INTERVAL %q", v)
+		}
+		reloadInterval = d
+	}
+
+	maxDepth := defaultMaxDepth
+	if v, ok := lookup("MAX_DEPTH"); ok && strings.TrimSpace(v) != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil || n < 0 {
+			return Config{}, fmt.Errorf("invalid MAX_DEPTH %q", v)
+		}
+		maxDepth = n
+	}
+
+	originsRaw := defaultCORSAllowedOrigins
+	if v, ok := lookup("CORS_ALLOWED_ORIGINS"); ok && strings.TrimSpace(v) != "" {
+		originsRaw = v
+	}
+	origins := parseOrigins(originsRaw)
+
+	levelRaw := defaultLogLevel
+	if v, ok := lookup("LOG_LEVEL"); ok && strings.TrimSpace(v) != "" {
+		levelRaw = strings.TrimSpace(v)
+	}
+	logLevel, err := parseLogLevel(levelRaw)
+	if err != nil {
+		return Config{}, err
+	}
+
+	return Config{
+		Port:               port,
+		DatabaseURL:        strings.TrimSpace(dbURL),
+		DBRole:             dbRole,
+		ReloadInterval:     reloadInterval,
+		MaxDepth:           maxDepth,
+		CORSAllowedOrigins: origins,
+		LogLevel:           logLevel,
+	}, nil
+}
+
+func parseOrigins(raw string) []string {
+	parts := strings.Split(raw, ",")
+	origins := make([]string, 0, len(parts))
+	for _, part := range parts {
+		trimmed := strings.TrimSpace(part)
+		if trimmed != "" {
+			origins = append(origins, trimmed)
+		}
+	}
+	return origins
+}
+
+func parseLogLevel(raw string) (slog.Level, error) {
+	switch strings.ToLower(raw) {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn", "warning":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	default:
+		return slog.LevelInfo, fmt.Errorf("invalid LOG_LEVEL %q", raw)
+	}
+}
