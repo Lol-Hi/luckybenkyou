@@ -1,0 +1,54 @@
+[project]
+name = "luckybenkyou-pipeline"
+version = "0.1.0"
+description = "Data pipeline for LuckyBenkyou vocabulary, grammar templates, and Postgres loading."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27.0",
+    "jsonschema>=4.23.0",
+    "psycopg[binary]>=3.2.0",
+    "pydantic>=2.9.0",
+    "pyyaml>=6.0.2",
+    "typer>=0.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.390",
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+    "vulture>=2.14",
+]
+
+[project.scripts]
+pipeline = "luckybenkyou_pipeline.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/luckybenkyou_pipeline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "integration: tests requiring a running Postgres instance",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+include = ["src", "tests"]
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"

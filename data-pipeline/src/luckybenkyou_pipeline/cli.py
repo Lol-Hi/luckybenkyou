@@ -1,0 +1,299 @@
+"""CLI entrypoint for LuckyBenkyou data pipeline."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+from pydantic import TypeAdapter
+
+from luckybenkyou_pipeline.fetch.openjlpt import DEFAULT_REF, fetch_openjlpt
+from luckybenkyou_pipeline.load.postgres import (
+    compute_diff_markdown,
+    load_to_staging,
+    promote_version,
+)
+from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
+from luckybenkyou_pipeline.models.vocab import VocabRecord
+from luckybenkyou_pipeline.process.build import BuildArtifact, build_dataset
+from luckybenkyou_pipeline.spec import default_spec_dir, load_spec
+from luckybenkyou_pipeline.validate.validator import (
+    load_and_validate_templates,
+    validate_filled_output,
+    validate_vocab,
+)
+
+app = typer.Typer(
+    name="pipeline",
+    help="LuckyBenkyou data pipeline: fetch, build, validate, load, diff, and promote.",
+    no_args_is_help=True,
+)
+
+
+def _default_pipeline_root() -> Path:
+    for candidate in (Path("templates/grammar"), Path("data-pipeline/templates/grammar")):
+        if candidate.is_dir():
+            return candidate.resolve().parents[1]
+    return Path(__file__).resolve().parents[2]
+
+
+def _default_templates_dir() -> Path:
+    return _default_pipeline_root() / "templates/grammar"
+
+
+def _default_data_dir() -> Path:
+    return _default_pipeline_root() / "data"
+
+
+def _parse_levels(levels: str) -> list[str]:
+    parsed = [part.strip().upper() for part in levels.split(",") if part.strip()]
+    if not parsed:
+        raise typer.BadParameter("At least one JLPT level is required (e.g. N5)")
+    return parsed
+
+
+def _require_db_url(db_url: str | None) -> str:
+    resolved = db_url or os.environ.get("PIPELINE_DB_URL")
+    if not resolved:
+        raise typer.BadParameter(
+            "Database URL is required via --db-url or PIPELINE_DB_URL environment variable"
+        )
+    return resolved
+
+
+def _read_raw_vocab_and_ref(data_dir: Path, levels: list[str]) -> tuple[list[dict[str, Any]], str]:
+    raw_dir = data_dir / "raw"
+    entries: list[dict[str, Any]] = []
+    for level in levels:
+        raw_path = raw_dir / f"{level.lower()}.json"
+        if not raw_path.is_file():
+            raise typer.BadParameter(
+                f"Missing raw vocab file {raw_path}; run `pipeline fetch` first"
+            )
+        entries.extend(json.loads(raw_path.read_text(encoding="utf-8")))
+
+    ref = "unknown"
+    meta_path = raw_dir / "metadata.json"
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        ref = str(meta.get("openjlpt_ref", "unknown"))
+    return entries, ref
+
+
+def _write_build_outputs(artifact: BuildArtifact, data_dir: Path) -> None:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    vocab_payload = [v.model_dump() for v in artifact.vocab]
+    (data_dir / "vocab.json").write_text(
+        json.dumps(vocab_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    filled_payload = artifact.filled.model_dump(exclude_none=True)
+    (data_dir / "filled_grammar.json").write_text(
+        json.dumps(filled_payload, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    (data_dir / "manifest.json").write_text(
+        json.dumps(artifact.manifest(), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
+def _load_artifact_from_disk(
+    data_dir: Path,
+    templates_dir: Path,
+    spec_dir: Path,
+) -> BuildArtifact:
+    spec = load_spec(spec_dir)
+    vocab_path = data_dir / "vocab.json"
+    filled_path = data_dir / "filled_grammar.json"
+    manifest_path = data_dir / "manifest.json"
+
+    for required in (vocab_path, filled_path, manifest_path):
+        if not required.is_file():
+            raise typer.BadParameter(f"Missing {required}; run `pipeline build` first")
+
+    vocab = TypeAdapter(list[VocabRecord]).validate_json(vocab_path.read_text(encoding="utf-8"))
+    filled = FilledGrammarOutput.model_validate_json(filled_path.read_text(encoding="utf-8"))
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    levels = sorted({t.jlpt_level for t in filled.templates})
+    _, raw_templates = load_and_validate_templates(templates_dir, spec, levels=levels)
+
+    return BuildArtifact(
+        vocab=vocab,
+        filled=filled,
+        raw_templates=raw_templates,
+        openjlpt_ref=str(manifest.get("openjlpt_ref", "unknown")),
+        templates_hash=str(manifest.get("templates_hash", "")),
+        spec_hash=str(manifest.get("spec_hash", spec.spec_hash)),
+    )
+
+
+@app.command("fetch")
+def cmd_fetch(
+    levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
+    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    ref: Annotated[str, typer.Option("--ref", help="OpenJLPT git ref")] = DEFAULT_REF,
+) -> None:
+    """Fetch OpenJLPT vocabulary JSON and commit metadata."""
+    resolved_data = data_dir or _default_data_dir()
+    result = fetch_openjlpt(levels=_parse_levels(levels), data_dir=resolved_data, ref=ref)
+    typer.echo(
+        f"Fetched {', '.join(result.levels)} "
+        f"(openjlpt_ref={result.openjlpt_ref}) into {resolved_data / 'raw'}"
+    )
+
+
+@app.command("build")
+def cmd_build(
+    levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
+    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
+    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+) -> None:
+    """Normalize vocab, expand templates, compute pools/candidates/siblings, and validate."""
+    parsed_levels = _parse_levels(levels)
+    resolved_templates = templates_dir or _default_templates_dir()
+    resolved_data = data_dir or _default_data_dir()
+    resolved_spec = spec_dir or default_spec_dir()
+
+    spec = load_spec(resolved_spec)
+    raw_entries, openjlpt_ref = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
+    artifact = build_dataset(
+        raw_vocab_entries=raw_entries,
+        templates_dir=resolved_templates,
+        spec=spec,
+        levels=parsed_levels,
+        openjlpt_ref=openjlpt_ref,
+    )
+    _write_build_outputs(artifact, resolved_data)
+    summary = artifact.manifest()["summary"]
+    typer.echo(
+        f"Built dataset: {summary['vocab_count']} vocab, {summary['template_count']} templates, "
+        f"{summary['form_count']} forms, {summary['pool_count']} pools"
+    )
+
+
+@app.command("validate")
+def cmd_validate(
+    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
+    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+) -> None:
+    """Validate all templates and built artifacts (if present) against spec/."""
+    resolved_templates = templates_dir or _default_templates_dir()
+    resolved_data = data_dir or _default_data_dir()
+    resolved_spec = spec_dir or default_spec_dir()
+
+    spec = load_spec(resolved_spec)
+    templates, _ = load_and_validate_templates(resolved_templates, spec)
+
+    vocab_records: list[VocabRecord] | None = None
+    vocab_path = resolved_data / "vocab.json"
+    if vocab_path.is_file():
+        vocab_records = TypeAdapter(list[VocabRecord]).validate_json(
+            vocab_path.read_text(encoding="utf-8")
+        )
+        validate_vocab(vocab_records, spec)
+
+    filled_path = resolved_data / "filled_grammar.json"
+    if filled_path.is_file():
+        filled_data = json.loads(filled_path.read_text(encoding="utf-8"))
+        validate_filled_output(filled_data, spec, vocab=vocab_records)
+
+    typer.echo(f"Validated {len(templates)} templates against {resolved_spec}")
+
+
+@app.command("load")
+def cmd_load(
+    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
+    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
+) -> None:
+    """Load built artifacts into Postgres content.* staging tables."""
+    resolved_db = _require_db_url(db_url)
+    resolved_templates = templates_dir or _default_templates_dir()
+    resolved_data = data_dir or _default_data_dir()
+    resolved_spec = spec_dir or default_spec_dir()
+
+    artifact = _load_artifact_from_disk(resolved_data, resolved_templates, resolved_spec)
+    loaded_id = load_to_staging(resolved_db, artifact, version_id=version_id)
+    typer.echo(loaded_id)
+
+
+@app.command("diff")
+def cmd_diff(
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
+    output: Annotated[Path | None, typer.Option("--output")] = None,
+) -> None:
+    """Compute a Markdown diff summary comparing staging vs live dataset version."""
+    resolved_db = _require_db_url(db_url)
+    markdown = compute_diff_markdown(resolved_db, staging_version_id=version_id)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("a", encoding="utf-8") as f:
+            f.write(markdown + "\n")
+    typer.echo(markdown)
+
+
+@app.command("promote")
+def cmd_promote(
+    version_id: Annotated[str, typer.Option("--version-id")],
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+) -> None:
+    """Atomically promote a staging dataset_version to live."""
+    resolved_db = _require_db_url(db_url)
+    promote_version(resolved_db, version_id)
+    typer.echo(f"Promoted {version_id} to live")
+
+
+@app.command("all")
+def cmd_all(
+    levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
+    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
+    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
+    ref: Annotated[str, typer.Option("--ref")] = DEFAULT_REF,
+    promote: Annotated[bool, typer.Option("--promote")] = False,
+) -> None:
+    """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
+    parsed_levels = _parse_levels(levels)
+    resolved_templates = templates_dir or _default_templates_dir()
+    resolved_data = data_dir or _default_data_dir()
+    resolved_spec = spec_dir or default_spec_dir()
+
+    fetch_result = fetch_openjlpt(levels=parsed_levels, data_dir=resolved_data, ref=ref)
+    spec = load_spec(resolved_spec)
+    raw_entries, _ = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
+    artifact = build_dataset(
+        raw_vocab_entries=raw_entries,
+        templates_dir=resolved_templates,
+        spec=spec,
+        levels=parsed_levels,
+        openjlpt_ref=fetch_result.openjlpt_ref,
+    )
+    _write_build_outputs(artifact, resolved_data)
+
+    resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
+    if resolved_db:
+        loaded_id = load_to_staging(resolved_db, artifact, version_id=version_id)
+        typer.echo(f"Loaded staging version: {loaded_id}")
+        typer.echo(compute_diff_markdown(resolved_db, staging_version_id=loaded_id))
+        if promote:
+            promote_version(resolved_db, loaded_id)
+            typer.echo(f"Promoted {loaded_id} to live")
+    elif promote:
+        raise typer.BadParameter("--promote requires --db-url or PIPELINE_DB_URL")
+
+
+def main() -> None:
+    """Entrypoint for console_scripts."""
+    app()

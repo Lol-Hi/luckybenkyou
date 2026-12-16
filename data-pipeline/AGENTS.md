@@ -3,16 +3,35 @@
 - **Owned by:** WP3 (Data Pipeline), plus `.github/workflows/ci-pipeline.yml` and `.github/workflows/pipeline-refresh.yml`.
 - **Reads (do not edit):** `spec/`, `supabase/migrations/`.
 - **Invariants:**
-  - Never commit generated files under `data-pipeline/data/` (ADR 0009).
-  - Unit and golden tests must never make live HTTP requests; use frozen OpenJLPT fixtures.
-  - Validate every template and output bundle against `spec/forms.yaml` and `spec/schemas/`.
-  - Update this file and `data-pipeline/README.md` with exact `uv` / `pytest` / `ruff` / `pyright` commands during WP3.
+  - Never commit generated files under `data-pipeline/data/` (ADR 0009); keep only `data-pipeline/data/.gitkeep` tracked.
+  - Unit and golden tests must never make live HTTP requests; use frozen OpenJLPT fixtures (`tests/fixtures/openjlpt-n5-sample.json`).
+  - Validate every template and output bundle against `spec/forms.yaml`, `spec/conjugation/rules.yaml`, and `spec/schemas/*.schema.json`.
+  - Use `uv`, `pytest`, `ruff`, `pyright`, and `vulture` as documented below.
+
+## Exact Verification Commands
+
+```bash
+cd data-pipeline
+uv sync
+uv run ruff check .
+uv run ruff check --select F401,F841
+uv run pyright
+uv run vulture src/ --min-confidence 80
+uv run pytest tests/unit tests/golden -v
+PIPELINE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres uv run pytest tests/integration -v
+```
+
+## CLI Entrypoint
+
+```bash
+uv run pipeline fetch|build|validate|load|diff|promote|all --levels N5
+```
 
 ## Skills Guidance
 
 - **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for slot expansion, pool building, matching, sibling detection, and loader logic.
 - **Recommended tooling skill (optional):** `astral-sh/agent-plugins` (`uv` and `ruff` skills **only**).
-  - **Skip `ty`:** This component standardizes on `pyright`; verify any type checker handles Pydantic v2 `Literal` and `TypeAdapter` cleanly.
+  - **Skip `ty`:** This component standardizes on `pyright`.
   - **Anti-overlap warning:** Do **not** stack `trailofbits/skills` (`modern-python`) alongside `astral-sh/agent-plugins`, as both govern `uv`/`ruff` with conflicting formatting/scaffolding opinions.
 
 ## Dead-Code Purge Plan
@@ -21,6 +40,6 @@ Before completing any pipeline feature or refactor:
 1. Establish a green baseline: `uv run pytest`.
 2. Identify unused imports, variables, and dead functions:
    - `uv run ruff check --select F401,F841`
-   - `uv run vulture src/ --min-confidence 80` (whitelist CLI entrypoints, Pydantic models/validators, and pytest fixtures so they are not falsely flagged).
+   - `uv run vulture src/ --min-confidence 80`
 3. Remove confirmed dead code.
 4. Re-run `uv run pytest`, `uv run ruff check .`, and `uv run pyright` to verify everything stays green.

@@ -1,0 +1,109 @@
+import json
+import os
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from luckybenkyou_pipeline.load.postgres import (
+    compute_diff_markdown,
+    load_to_staging,
+    promote_version,
+)
+from luckybenkyou_pipeline.process.build import build_dataset
+from luckybenkyou_pipeline.spec import load_spec
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+PIPELINE_ROOT = Path(__file__).resolve().parents[2]
+FIXTURE_PATH = PIPELINE_ROOT / "tests/fixtures/openjlpt-n5-sample.json"
+DEFAULT_DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+
+
+@pytest.mark.integration
+def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
+    db_url = os.environ.get("PIPELINE_DB_URL", DEFAULT_DB_URL)
+    spec = load_spec(REPO_ROOT / "spec")
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=PIPELINE_ROOT / "templates/grammar",
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="integration-fixture-v1",
+    )
+
+    test_version = "it-test-v1"
+    with psycopg.connect(db_url) as conn:
+        prior_live = conn.execute(
+            "SELECT id FROM content.dataset_versions WHERE status = 'live'"
+        ).fetchone()
+        prior_live_id = prior_live[0] if prior_live else None
+
+    try:
+        loaded_id = load_to_staging(db_url, artifact, version_id=test_version)
+        assert loaded_id == test_version
+
+        with psycopg.connect(db_url) as conn:
+            row = conn.execute(
+                "SELECT status, openjlpt_ref FROM content.dataset_versions WHERE id = %s",
+                (test_version,),
+            ).fetchone()
+            assert row == ("staging", "integration-fixture-v1")
+
+            vocab_count = conn.execute(
+                "SELECT count(*) FROM content.vocab WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert vocab_count is not None and vocab_count[0] == len(artifact.vocab)
+
+            form_count = conn.execute(
+                "SELECT count(*) FROM content.grammar_forms WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert form_count is not None and form_count[0] == len(artifact.filled.forms)
+
+            slot_count = conn.execute(
+                "SELECT count(*) FROM content.grammar_slots WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            expected_slots = sum(len(f.slots) for f in artifact.filled.forms)
+            assert slot_count is not None and slot_count[0] == expected_slots
+
+        diff_md = compute_diff_markdown(db_url, staging_version_id=test_version)
+        assert test_version in diff_md
+        assert "Dataset Version Diff" in diff_md
+
+        promote_version(db_url, test_version)
+
+        with psycopg.connect(db_url) as conn, conn.transaction():
+            conn.execute("SET LOCAL ROLE backend_reader")
+            live_row = conn.execute(
+                "SELECT id, status FROM content.dataset_versions WHERE status = 'live'"
+            ).fetchone()
+            assert live_row == (test_version, "live")
+            reader_forms = conn.execute(
+                "SELECT count(*) FROM content.grammar_forms WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert reader_forms is not None and reader_forms[0] == len(artifact.filled.forms)
+            reader_cands = conn.execute(
+                "SELECT count(*) FROM content.slot_grammar_candidates "
+                "WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert reader_cands is not None and reader_cands[0] > 0
+    finally:
+        with psycopg.connect(db_url) as conn, conn.transaction():
+            conn.execute(
+                "UPDATE content.dataset_versions SET status = 'retired' WHERE id = %s",
+                (test_version,),
+            )
+            if prior_live_id is not None:
+                conn.execute(
+                    "UPDATE content.dataset_versions SET status = 'live' WHERE id = %s",
+                    (prior_live_id,),
+                )
+            conn.execute(
+                "DELETE FROM content.dataset_versions WHERE id = %s",
+                (test_version,),
+            )

@@ -1,0 +1,110 @@
+"""End-to-end deterministic build orchestrator from raw vocab + templates to validated output."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from luckybenkyou_pipeline.models.filled import FilledGrammarOutput, TemplateMetadata
+from luckybenkyou_pipeline.models.vocab import VocabRecord
+from luckybenkyou_pipeline.process.candidates import populate_grammar_candidates
+from luckybenkyou_pipeline.process.expand import expand_templates
+from luckybenkyou_pipeline.process.pools import build_candidate_pools
+from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
+from luckybenkyou_pipeline.process.vocab import normalize_vocab
+from luckybenkyou_pipeline.spec import LoadedSpec
+from luckybenkyou_pipeline.validate.validator import (
+    load_and_validate_templates,
+    validate_filled_output,
+    validate_vocab,
+)
+
+
+@dataclass(frozen=True)
+class BuildArtifact:
+    """Complete deterministic output of a pipeline build."""
+
+    vocab: list[VocabRecord]
+    filled: FilledGrammarOutput
+    raw_templates: dict[str, dict[str, Any]]
+    openjlpt_ref: str
+    templates_hash: str
+    spec_hash: str
+
+    def manifest(self) -> dict[str, Any]:
+        return {
+            "openjlpt_ref": self.openjlpt_ref,
+            "templates_hash": self.templates_hash,
+            "spec_hash": self.spec_hash,
+            "summary": {
+                "vocab_count": len(self.vocab),
+                "template_count": len(self.filled.templates),
+                "form_count": len(self.filled.forms),
+                "pool_count": len(self.filled.pools),
+            },
+        }
+
+
+def compute_templates_hash(raw_templates: dict[str, dict[str, Any]]) -> str:
+    """Compute a deterministic SHA-256 hash of canonicalized raw templates."""
+    canonical = json.dumps(
+        [raw_templates[k] for k in sorted(raw_templates)],
+        sort_keys=True,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def build_dataset(
+    raw_vocab_entries: Sequence[dict[str, Any]],
+    templates_dir: Path,
+    spec: LoadedSpec,
+    levels: Sequence[str],
+    openjlpt_ref: str = "unknown",
+) -> BuildArtifact:
+    """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate."""
+    vocab = normalize_vocab(raw_vocab_entries)
+    validate_vocab(vocab, spec)
+
+    templates, raw_templates = load_and_validate_templates(
+        templates_dir=templates_dir,
+        spec=spec,
+        levels=levels,
+    )
+
+    pools = build_candidate_pools(templates, vocab)
+    forms = expand_templates(templates, vocab, spec)
+    forms = populate_grammar_candidates(forms, pools)
+    forms = populate_excluded_distractors(forms)
+
+    template_meta = [
+        TemplateMetadata(
+            id=t.id,
+            written=t.written,
+            jlpt_level=t.jlpt_level,
+            topics=t.topics,
+            description=t.description,
+        )
+        for t in templates
+    ]
+
+    filled = FilledGrammarOutput(
+        spec_version=spec.spec_version,
+        pools=dict(sorted(pools.items())),
+        templates=template_meta,
+        forms=forms,
+    )
+    validate_filled_output(filled, spec, vocab=vocab)
+
+    return BuildArtifact(
+        vocab=vocab,
+        filled=filled,
+        raw_templates=raw_templates,
+        openjlpt_ref=openjlpt_ref,
+        templates_hash=compute_templates_hash(raw_templates),
+        spec_hash=spec.spec_hash,
+    )
