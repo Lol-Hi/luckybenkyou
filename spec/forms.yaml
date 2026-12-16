@@ -1,0 +1,254 @@
+spec_version: "1.0.0"
+
+roles:
+  inflectable:
+    - Noun
+    - Verb
+    - Adjective
+    - Adverb
+  structural:
+    - Particle
+    - Fixed
+
+features:
+  shape:
+    v1_supported:
+      - bare
+      - predicative
+      - attributive
+      - te
+    reserved:
+      - stem
+      - cond_ba
+      - cond_tara
+      - volitional
+      - imperative
+      - adverbial
+    id_tokens:
+      bare: bare
+      predicative: pred
+      attributive: attr
+      te: te
+      stem: stem
+      cond_ba: cond_ba
+      cond_tara: cond_tara
+      volitional: vol
+      imperative: imp
+      adverbial: adv
+    labels:
+      bare: "base form"
+      predicative: "predicative"
+      attributive: "modifying form"
+      te: "て-form"
+      stem: "stem"
+      cond_ba: "ば-conditional"
+      cond_tara: "たら-conditional"
+      volitional: "volitional"
+      imperative: "imperative"
+      adverbial: "adverbial"
+
+  tense:
+    v1_supported:
+      - nonpast
+      - past
+    reserved: []
+    id_tokens:
+      nonpast: nonpast
+      past: past
+    labels:
+      nonpast: "non-past"
+      past: "past"
+
+  polarity:
+    v1_supported:
+      - aff
+      - neg
+    reserved: []
+    id_tokens:
+      aff: aff
+      neg: neg
+    labels:
+      aff: "affirmative"
+      neg: "negative"
+
+  politeness:
+    v1_supported:
+      - plain
+      - polite
+    reserved: []
+    id_tokens:
+      plain: plain
+      polite: polite
+    labels:
+      plain: "plain"
+      polite: "polite"
+
+  voice:
+    v1_supported:
+      - active
+    reserved:
+      - passive
+      - causative
+      - causative_passive
+      - potential
+    id_tokens:
+      active: active
+      passive: passive
+      causative: causative
+      causative_passive: caus_pass
+      potential: potential
+    labels:
+      active: "active"
+      passive: "passive"
+      causative: "causative"
+      causative_passive: "causative-passive"
+      potential: "potential"
+
+  desire:
+    v1_supported: []
+    reserved:
+      - none
+      - tai
+    id_tokens:
+      none: none
+      tai: tai
+    labels:
+      none: ""
+      tai: "desire (たい)"
+
+bundle_id_order:
+  - shape
+  - tense
+  - polarity
+  - politeness
+  - voice
+  - desire
+
+role_shapes:
+  Verb:
+    predicative:
+      applicable: [tense, polarity, politeness, voice]
+      defaults:
+        tense: nonpast
+        polarity: aff
+        politeness: plain
+        voice: active
+    attributive:
+      applicable: [tense, polarity, voice]
+      defaults:
+        tense: nonpast
+        polarity: aff
+        voice: active
+    te:
+      applicable: [polarity, voice]
+      defaults:
+        polarity: aff
+        voice: active
+
+  Adjective:
+    predicative:
+      applicable: [tense, polarity, politeness]
+      defaults:
+        tense: nonpast
+        polarity: aff
+        politeness: plain
+    attributive:
+      applicable: [tense, polarity]
+      defaults:
+        tense: nonpast
+        polarity: aff
+    te:
+      applicable: [polarity]
+      defaults:
+        polarity: aff
+
+  Noun:
+    bare:
+      applicable: []
+      defaults: {}
+    predicative:
+      applicable: [tense, polarity, politeness]
+      defaults:
+        tense: nonpast
+        polarity: aff
+        politeness: plain
+    te:
+      applicable: [polarity]
+      defaults:
+        polarity: aff
+
+  Adverb:
+    bare:
+      applicable: []
+      defaults: {}
+
+aliases:
+  bare:
+    features: {shape: bare}
+    label: "base form"
+    roles: [Noun, Adverb]
+  predicative:
+    features: {shape: predicative}
+    label: "predicative"
+    roles: [Noun, Verb, Adjective]
+  attributive:
+    features: {shape: attributive}
+    label: "modifying form"
+    roles: [Verb, Adjective]
+  plain:
+    features: {shape: predicative, politeness: plain}
+    label: "plain form"
+    roles: [Noun, Verb, Adjective]
+  polite:
+    features: {shape: predicative, politeness: polite}
+    label: "polite form"
+    roles: [Noun, Verb, Adjective]
+  nonpast:
+    features: {shape: predicative, tense: nonpast}
+    label: "non-past"
+    roles: [Noun, Verb, Adjective]
+  present:
+    features: {shape: predicative, tense: nonpast}
+    label: "non-past"
+    roles: [Noun, Verb, Adjective]
+  past:
+    features: {shape: predicative, tense: past}
+    label: "past"
+    roles: [Noun, Verb, Adjective]
+  aff:
+    features: {polarity: aff}
+    label: "affirmative"
+  neg:
+    features: {polarity: neg}
+    label: "negative"
+  dict:
+    features: {shape: predicative, tense: nonpast, polarity: aff, politeness: plain}
+    label: "dictionary form"
+    roles: [Verb, Adjective]
+  masu:
+    features: {shape: predicative, tense: nonpast, polarity: aff, politeness: polite}
+    label: "ます-form"
+    roles: [Verb]
+  ta:
+    features: {shape: attributive, tense: past, polarity: aff}
+    label: "た-form"
+    roles: [Verb]
+  nai:
+    features: {shape: attributive, tense: nonpast, polarity: neg}
+    label: "ない-form"
+    roles: [Verb]
+  te:
+    features: {shape: te, polarity: aff}
+    label: "て-form"
+    roles: [Noun, Verb, Adjective]
+  naide:
+    features: {shape: te, polarity: neg}
+    label: "ないで-form"
+    roles: [Verb]
+
+composition_rules:
+  plus_separator: "+"
+  merge_strategy: "Split on '+'; resolve each alias for the slot's role; merge partial feature dicts left-to-right; validate shape is allowed for role; fill missing applicable features with role_shapes[role][shape].defaults; reject any feature not in applicable."
+  vary_strategy: "List form (e.g. ['tense', 'polarity']) expands over all v1_supported values of each named applicable feature; map form (e.g. {'politeness': ['plain', 'polite']}) expands over the listed subset."
+  bundle_id_rule: "Join id_tokens for shape and each applicable feature in bundle_id_order with '.'."
+  hint_label_rule: "If an alias matches the resolved bundle for the role (preferring the template's explicit alias when present), use its label; otherwise join shape label (if not predicative) and non-default feature labels with ' · '."

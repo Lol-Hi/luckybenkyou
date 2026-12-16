@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luckybenkyou.local/spec/schemas/filled-grammar.schema.json",
+  "title": "LuckyBenkyou Filled Grammar Output",
+  "description": "Expanded grammar forms, candidate pools, and template metadata emitted by data-pipeline.",
+  "type": "object",
+  "required": ["spec_version", "pools", "templates", "forms"],
+  "properties": {
+    "spec_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pools": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/CandidatePool" }
+    },
+    "templates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/TemplateMetadata" }
+    },
+    "forms": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ExpandedGrammarForm" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "InflectableRole": {
+      "type": "string",
+      "enum": ["Noun", "Verb", "Adjective", "Adverb"]
+    },
+    "SlotRole": {
+      "type": "string",
+      "enum": ["Noun", "Verb", "Adjective", "Adverb", "Particle", "Fixed"]
+    },
+    "FeatureBundle": {
+      "type": "object",
+      "required": ["shape"],
+      "properties": {
+        "shape": { "type": "string", "minLength": 1 },
+        "tense": { "type": "string", "enum": ["nonpast", "past"] },
+        "polarity": { "type": "string", "enum": ["aff", "neg"] },
+        "politeness": { "type": "string", "enum": ["plain", "polite"] },
+        "voice": { "type": "string", "enum": ["active", "passive", "causative", "causative_passive", "potential"] },
+        "desire": { "type": "string", "enum": ["none", "tai"] }
+      },
+      "additionalProperties": false
+    },
+    "CandidatePool": {
+      "type": "object",
+      "required": ["id", "role", "constraints", "vocab_ids"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/InflectableRole" },
+        "constraints": { "type": "object" },
+        "vocab_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "TemplateMetadata": {
+      "type": "object",
+      "required": ["id", "written", "jlpt_level", "topics", "description"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "written": { "type": "string", "minLength": 1 },
+        "jlpt_level": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1"] },
+        "topics": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "description": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "InlineLexeme": {
+      "type": "object",
+      "required": ["word", "reading", "conj_class", "role"],
+      "properties": {
+        "word": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "conj_class": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/InflectableRole" }
+      },
+      "additionalProperties": false
+    },
+    "ExpandedSlot": {
+      "type": "object",
+      "required": ["id", "role", "quiz"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "role": { "$ref": "#/$defs/SlotRole" },
+        "pool": { "type": "string", "minLength": 1 },
+        "surface": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "lexeme_id": { "type": "string", "minLength": 1 },
+        "lexeme": { "$ref": "#/$defs/InlineLexeme" },
+        "features": { "$ref": "#/$defs/FeatureBundle" },
+        "bundle_id": { "type": "string", "minLength": 1 },
+        "alias": { "type": "string", "minLength": 1 },
+        "quiz": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["particle", "form"] },
+          "uniqueItems": true
+        },
+        "excluded_distractors": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "grammar_candidates": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExpandedResult": {
+      "type": "object",
+      "required": ["role", "features", "bundle_id"],
+      "properties": {
+        "role": { "$ref": "#/$defs/InflectableRole" },
+        "head": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "features": { "$ref": "#/$defs/FeatureBundle" },
+        "bundle_id": { "type": "string", "minLength": 1 },
+        "constraints": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "ExpandedGrammarForm": {
+      "type": "object",
+      "required": ["id", "template_id", "written", "slots", "result"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+#[a-z0-9_=|.-]+$"
+        },
+        "template_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "written": { "type": "string", "minLength": 1 },
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ExpandedSlot" }
+        },
+        "result": { "$ref": "#/$defs/ExpandedResult" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

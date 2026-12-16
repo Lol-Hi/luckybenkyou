@@ -1,0 +1,301 @@
+spec_version: "1.0.0"
+
+# Declarative conjugation rules for v1 (all 21 N5 classes + intermediate suffix classes).
+#
+# v1 standardisation choices (single canonical form per bundle):
+# - Polite negative i-adjectives use 〜くないです (e.g. 青くないです, よくないです).
+# - Negative copula for nouns and na-adjectives uses じゃない / じゃありません / じゃなくて.
+# - Negative te-form for verbs uses 〜ないで (except ある -> なくて via adj-i).
+#
+# Each rules[from_class][step] is a list of matcher rules evaluated in order.
+# If match_surface_suffix is omitted, the rule acts as the fallback default.
+
+supported_classes:
+  - v1
+  - v5u
+  - v5k
+  - v5k-s
+  - v5g
+  - v5s
+  - v5t
+  - v5n
+  - v5b
+  - v5m
+  - v5r
+  - v5r-i
+  - vk
+  - vs
+  - vs-i
+  - adj-i
+  - adj-ix
+  - adj-na
+  - n
+  - adv
+  - adv-to
+
+rules:
+  v1:
+    polite:
+      - {strip_surface: 1, append_surface: "ます", strip_reading: 1, append_reading: "ます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "ない", strip_reading: 1, append_reading: "ない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "た", strip_reading: 1, append_reading: "た", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "て", strip_reading: 1, append_reading: "て", to_class: done}
+
+  v5u:
+    polite:
+      - {strip_surface: 1, append_surface: "います", strip_reading: 1, append_reading: "います", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "わない", strip_reading: 1, append_reading: "わない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "った", strip_reading: 1, append_reading: "った", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "って", strip_reading: 1, append_reading: "って", to_class: done}
+
+  v5k:
+    polite:
+      - {strip_surface: 1, append_surface: "きます", strip_reading: 1, append_reading: "きます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "かない", strip_reading: 1, append_reading: "かない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "いた", strip_reading: 1, append_reading: "いた", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "いて", strip_reading: 1, append_reading: "いて", to_class: done}
+
+  v5k-s:
+    polite:
+      - {strip_surface: 1, append_surface: "きます", strip_reading: 1, append_reading: "きます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "かない", strip_reading: 1, append_reading: "かない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "った", strip_reading: 1, append_reading: "った", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "って", strip_reading: 1, append_reading: "って", to_class: done}
+
+  v5g:
+    polite:
+      - {strip_surface: 1, append_surface: "ぎます", strip_reading: 1, append_reading: "ぎます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "がない", strip_reading: 1, append_reading: "がない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "いだ", strip_reading: 1, append_reading: "いだ", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "いで", strip_reading: 1, append_reading: "いで", to_class: done}
+
+  v5s:
+    polite:
+      - {strip_surface: 1, append_surface: "します", strip_reading: 1, append_reading: "します", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "さない", strip_reading: 1, append_reading: "さない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "した", strip_reading: 1, append_reading: "した", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "して", strip_reading: 1, append_reading: "して", to_class: done}
+
+  v5t:
+    polite:
+      - {strip_surface: 1, append_surface: "ちます", strip_reading: 1, append_reading: "ちます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "たない", strip_reading: 1, append_reading: "たない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "った", strip_reading: 1, append_reading: "った", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "って", strip_reading: 1, append_reading: "って", to_class: done}
+
+  v5n:
+    polite:
+      - {strip_surface: 1, append_surface: "にます", strip_reading: 1, append_reading: "にます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "なない", strip_reading: 1, append_reading: "なない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "んだ", strip_reading: 1, append_reading: "んだ", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "んで", strip_reading: 1, append_reading: "んで", to_class: done}
+
+  v5b:
+    polite:
+      - {strip_surface: 1, append_surface: "びます", strip_reading: 1, append_reading: "びます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "ばない", strip_reading: 1, append_reading: "ばない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "んだ", strip_reading: 1, append_reading: "んだ", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "んで", strip_reading: 1, append_reading: "んで", to_class: done}
+
+  v5m:
+    polite:
+      - {strip_surface: 1, append_surface: "みます", strip_reading: 1, append_reading: "みます", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "まない", strip_reading: 1, append_reading: "まない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "んだ", strip_reading: 1, append_reading: "んだ", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "んで", strip_reading: 1, append_reading: "んで", to_class: done}
+
+  v5r:
+    polite:
+      - {strip_surface: 1, append_surface: "ります", strip_reading: 1, append_reading: "ります", to_class: masu}
+    neg:
+      - {strip_surface: 1, append_surface: "らない", strip_reading: 1, append_reading: "らない", to_class: verb_neg}
+    past:
+      - {strip_surface: 1, append_surface: "った", strip_reading: 1, append_reading: "った", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "って", strip_reading: 1, append_reading: "って", to_class: done}
+
+  v5r-i:
+    polite:
+      - {strip_surface: 1, append_surface: "ります", strip_reading: 1, append_reading: "ります", to_class: masu}
+    neg:
+      - {strip_surface: 2, append_surface: "ない", strip_reading: 2, append_reading: "ない", to_class: adj-i}
+    past:
+      - {strip_surface: 1, append_surface: "った", strip_reading: 1, append_reading: "った", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "って", strip_reading: 1, append_reading: "って", to_class: done}
+
+  vk:
+    polite:
+      - {match_surface_suffix: "くる", strip_surface: 2, append_surface: "きます", strip_reading: 2, append_reading: "きます", to_class: masu}
+      - {strip_surface: 1, append_surface: "ます", strip_reading: 2, append_reading: "きます", to_class: masu}
+    neg:
+      - {match_surface_suffix: "くる", strip_surface: 2, append_surface: "こない", strip_reading: 2, append_reading: "こない", to_class: verb_neg}
+      - {strip_surface: 1, append_surface: "ない", strip_reading: 2, append_reading: "こない", to_class: verb_neg}
+    past:
+      - {match_surface_suffix: "くる", strip_surface: 2, append_surface: "きた", strip_reading: 2, append_reading: "きた", to_class: done}
+      - {strip_surface: 1, append_surface: "た", strip_reading: 2, append_reading: "きた", to_class: done}
+    te:
+      - {match_surface_suffix: "くる", strip_surface: 2, append_surface: "きて", strip_reading: 2, append_reading: "きて", to_class: done}
+      - {strip_surface: 1, append_surface: "て", strip_reading: 2, append_reading: "きて", to_class: done}
+
+  vs:
+    polite:
+      - {strip_surface: 2, append_surface: "します", strip_reading: 2, append_reading: "します", to_class: masu}
+    neg:
+      - {strip_surface: 2, append_surface: "しない", strip_reading: 2, append_reading: "しない", to_class: verb_neg}
+    past:
+      - {strip_surface: 2, append_surface: "した", strip_reading: 2, append_reading: "した", to_class: done}
+    te:
+      - {strip_surface: 2, append_surface: "して", strip_reading: 2, append_reading: "して", to_class: done}
+
+  vs-i:
+    polite:
+      - {strip_surface: 2, append_surface: "します", strip_reading: 2, append_reading: "します", to_class: masu}
+    neg:
+      - {strip_surface: 2, append_surface: "しない", strip_reading: 2, append_reading: "しない", to_class: verb_neg}
+    past:
+      - {strip_surface: 2, append_surface: "した", strip_reading: 2, append_reading: "した", to_class: done}
+    te:
+      - {strip_surface: 2, append_surface: "して", strip_reading: 2, append_reading: "して", to_class: done}
+
+  verb_neg:
+    past:
+      - {strip_surface: 1, append_surface: "かった", strip_reading: 1, append_reading: "かった", to_class: done}
+    te:
+      - {strip_surface: 0, append_surface: "で", strip_reading: 0, append_reading: "で", to_class: done}
+
+  masu:
+    past:
+      - {strip_surface: 1, append_surface: "した", strip_reading: 1, append_reading: "した", to_class: done}
+    neg:
+      - {strip_surface: 1, append_surface: "せん", strip_reading: 1, append_reading: "せん", to_class: masen}
+
+  masen:
+    past:
+      - {strip_surface: 0, append_surface: "でした", strip_reading: 0, append_reading: "でした", to_class: done}
+
+  adj-i:
+    neg:
+      - {strip_surface: 1, append_surface: "くない", strip_reading: 1, append_reading: "くない", to_class: adj-i}
+    past:
+      - {strip_surface: 1, append_surface: "かった", strip_reading: 1, append_reading: "かった", to_class: adj_past}
+    te:
+      - {strip_surface: 1, append_surface: "くて", strip_reading: 1, append_reading: "くて", to_class: done}
+    polite:
+      - {strip_surface: 0, append_surface: "です", strip_reading: 0, append_reading: "です", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  adj-ix:
+    neg:
+      - {match_surface_suffix: "いい", strip_surface: 2, append_surface: "よくない", strip_reading: 2, append_reading: "よくない", to_class: adj-i}
+      - {strip_surface: 1, append_surface: "くない", strip_reading: 2, append_reading: "よくない", to_class: adj-i}
+    past:
+      - {match_surface_suffix: "いい", strip_surface: 2, append_surface: "よかった", strip_reading: 2, append_reading: "よかった", to_class: adj_past}
+      - {strip_surface: 1, append_surface: "かった", strip_reading: 2, append_reading: "よかった", to_class: adj_past}
+    te:
+      - {match_surface_suffix: "いい", strip_surface: 2, append_surface: "よくて", strip_reading: 2, append_reading: "よくて", to_class: done}
+      - {strip_surface: 1, append_surface: "くて", strip_reading: 2, append_reading: "よくて", to_class: done}
+    polite:
+      - {strip_surface: 0, append_surface: "です", strip_reading: 0, append_reading: "です", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  adj_past:
+    polite:
+      - {strip_surface: 0, append_surface: "です", strip_reading: 0, append_reading: "です", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  adj-na:
+    pred_plain:
+      - {strip_surface: 0, append_surface: "だ", strip_reading: 0, append_reading: "だ", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "な", strip_reading: 0, append_reading: "な", to_class: done}
+    polite:
+      - {strip_surface: 0, append_surface: "です", strip_reading: 0, append_reading: "です", to_class: done}
+    past:
+      - {strip_surface: 0, append_surface: "だった", strip_reading: 0, append_reading: "だった", to_class: copula_past}
+    neg:
+      - {strip_surface: 0, append_surface: "じゃない", strip_reading: 0, append_reading: "じゃない", to_class: copula_neg}
+    te:
+      - {strip_surface: 0, append_surface: "で", strip_reading: 0, append_reading: "で", to_class: done}
+
+  n:
+    pred_plain:
+      - {strip_surface: 0, append_surface: "だ", strip_reading: 0, append_reading: "だ", to_class: done}
+    polite:
+      - {strip_surface: 0, append_surface: "です", strip_reading: 0, append_reading: "です", to_class: done}
+    past:
+      - {strip_surface: 0, append_surface: "だった", strip_reading: 0, append_reading: "だった", to_class: copula_past}
+    neg:
+      - {strip_surface: 0, append_surface: "じゃない", strip_reading: 0, append_reading: "じゃない", to_class: copula_neg}
+    te:
+      - {strip_surface: 0, append_surface: "で", strip_reading: 0, append_reading: "で", to_class: done}
+
+  copula_past:
+    polite:
+      - {strip_surface: 3, append_surface: "でした", strip_reading: 3, append_reading: "でした", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  copula_neg:
+    past:
+      - {strip_surface: 1, append_surface: "かった", strip_reading: 1, append_reading: "かった", to_class: copula_neg_past}
+    polite:
+      - {strip_surface: 2, append_surface: "ありません", strip_reading: 2, append_reading: "ありません", to_class: done}
+    te:
+      - {strip_surface: 1, append_surface: "くて", strip_reading: 1, append_reading: "くて", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  copula_neg_past:
+    polite:
+      - {strip_surface: 4, append_surface: "ありませんでした", strip_reading: 4, append_reading: "ありませんでした", to_class: done}
+    pred_plain:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+    attr:
+      - {strip_surface: 0, append_surface: "", strip_reading: 0, append_reading: "", to_class: done}
+
+  adv: {}
+  adv-to: {}
