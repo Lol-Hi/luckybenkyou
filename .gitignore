@@ -1,0 +1,40 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Pipeline generated data (never committed; see ADR 0009)
+data-pipeline/data/*
+!data-pipeline/data/.gitkeep
+
+# Go
+backend/bin/
+*.out
+coverage.*
+
+# JS / TS / Expo
+node_modules/
+apps/web/dist/
+.expo/
+.turbo/
+playwright-report/
+test-results/
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
