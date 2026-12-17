@@ -6,13 +6,25 @@ This guide covers `apps/web/`, shared TypeScript packages (`packages/api-client/
 
 ```mermaid
 flowchart LR
-    Web["apps/web/ (React)"] --> Client["packages/api-client/"]
-    Web --> Core["packages/quiz-core/"]
-    Mob["apps/mobile/ (Expo)"] --> Client
+    subgraph apps["apps/"]
+        Web["web/ (React)"]
+        Mob["mobile/ (Expo)"]
+    end
+    subgraph pkgs["packages/"]
+        Client["api-client/"]
+        Core["quiz-core/"]
+    end
+    Web --> Client
+    Web --> Core
+    Mob --> Client
     Mob --> Core
     Client -->|"REST /v1/*"| API["backend/ or MSW"]
 ```
 *Web and mobile apps share generated OpenAPI types and platform-agnostic quiz logic.*
+
+- **Apps (`apps/web/`, `apps/mobile/`):** Render quiz screens while sharing client and grading packages.
+- **Packages (`api-client/`, `quiz-core/`):** Provide typed `/v1/*` HTTP calls, answer grading, and session state.
+- **Backend Target:** `api-client/` calls `backend/` in production or MSW mocks during local development.
 
 ## Sub-Components
 
@@ -45,13 +57,17 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> Setup: GET /v1/meta
-    Setup --> InProgress: POST /v1/quizzes -> createQuizSession()
-    InProgress --> Answered: submitAnswer() -> checkAnswer()
-    Answered --> InProgress: nextQuestion() (more items)
-    Answered --> Completed: nextQuestion() (last item)
+    Setup --> InProgress: POST /v1/quizzes<br/>createQuizSession()
+    InProgress --> Answered: submitAnswer()<br/>checkAnswer()
+    Answered --> InProgress: nextQuestion()<br/>(more items)
+    Answered --> Completed: nextQuestion()<br/>(last item)
     Completed --> Setup: Start new quiz
 ```
 *Client quiz session lifecycle driven by `packages/quiz-core/` state helpers.*
+
+- **Setup:** `App.tsx` loads `/v1/meta` and calls `createQuizSession` on `POST /v1/quizzes` success.
+- **InProgress → Answered:** User submissions trigger `submitAnswer()` and `checkAnswer()`.
+- **Completed:** `nextQuestion()` advances items until the last question transitions to the summary view.
 
 ## Testing & Verification
 

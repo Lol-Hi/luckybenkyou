@@ -6,15 +6,25 @@ This guide covers the Go packages inside `backend/`. For the cross-component arc
 
 ```mermaid
 flowchart LR
-    Entry["cmd/api or cmd/lambda"] --> API["internal/api"]
-    API --> Content["internal/content"]
-    Content --> Store["internal/store (sqlc)"]
-    Store --> DB[("supabase/ content.*")]
-    API --> Gen["internal/generator"]
-    Gen --> Conj["internal/conjugation"]
-    API --> Blank["internal/blanker"]
+    subgraph be["backend/"]
+        Entry["`cmd/api or
+        cmd/lambda`"] --> API
+        subgraph internal["internal/"]
+            API["api"] --> Content["content"]
+            Content --> Store["store (sqlc)"]
+            API --> Gen["generator"]
+            Gen --> Conj["conjugation"]
+            API --> Blank["blanker"]
+        end
+    end
+    Store --> DB[("`supabase/
+    content.*`")]
 ```
 *Package dependencies inside the Go backend from entrypoints and OpenAPI handlers down to Postgres and quiz assembly.*
+
+- **Entrypoints (`cmd/api`, `cmd/lambda`):** Boot the runtime and delegate HTTP routing to `internal/api`.
+- **Snapshot (`content`, `store`):** Read `live` `content.*` tables from `supabase/` into memory.
+- **Assembly (`generator`, `conjugation`, `blanker`):** Sample forms, inflect words, and blank target slots in memory.
 
 ## Sub-Components
 
@@ -36,16 +46,23 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Spec["spec/conjugation/*.yaml"] -->|"go generate"| Rules["rules_gen.go"]
-    Input["word + reading + conjClass + Bundle"] --> Resolve["resolveSteps()"]
-    Rules --> Resolve
-    Resolve --> Apply["applyRuleStep() loop"]
-    Apply --> Split["SplitFurigana()"]
-    Split --> Out["Result {Surface, Reading, Segments}"]
+    Spec["`spec/conjugation/
+    *.yaml`"] -->|"go generate"| Rules
+    Input["`word, reading,
+    conjClass, Bundle`"] --> Resolve
+    subgraph conj["internal/conjugation/"]
+        Rules["rules_gen.go"] --> Resolve["resolveSteps()"]
+        Resolve --> Apply["applyRuleStep()"]
+        Apply --> Split["SplitFurigana()"]
+    end
+    Split --> Out["`Result {Surface,
+    Reading, Segments}`"]
 ```
 *Runtime conjugation pipeline from compiled spec rules through step application to furigana segment alignment.*
 
-`genrules` compiles `forms.yaml`, `steps.yaml`, and `rules.yaml` into `rules_gen.go`. `Conjugate` resolves ordered morphological steps, mutates surface and kana strings together, and aligns kanji/okurigana spans.
+- **Build-Time Codegen:** `genrules` compiles `spec/conjugation/` YAML files into `rules_gen.go`.
+- **Step Resolution:** `resolveSteps()` and `applyRuleStep()` mutate surface and kana strings together.
+- **Furigana Split:** `SplitFurigana()` aligns kanji and okurigana spans into `Result.Segments`.
 
 ### Quiz Generator
 - **Purpose:** Filters forms, samples deterministically with PCG, and fills slots recursively.
@@ -61,27 +78,39 @@ flowchart LR
 
 ## Key Flows
 
+### Quiz Request Lifecycle
+
 ```mermaid
 sequenceDiagram
-    participant API as internal/api
-    participant Mgr as internal/content
-    participant Gen as internal/generator
-    participant Conj as internal/conjugation
-    participant Blank as internal/blanker
-
-    API->>Mgr: Current()
-    Mgr-->>API: *Snapshot
-    API->>Gen: Generate(snap, req)
-    loop Each quiz item
-        Gen->>Gen: filterForms() & fillFormRecursive()
-        Gen->>Conj: Conjugate(word, reading, class, bundle)
-        Conj-->>Gen: Surface, Reading, Segments
+    participant Client as Client
+    box transparent backend/internal/
+        participant API as api
+        participant Mgr as content
+        participant Gen as generator
+        participant Conj as conjugation
+        participant Blank as blanker
     end
-    Gen-->>API: []GeneratedItem
-    API->>Blank: Blank(item, mode, quizTypes, rng)
-    Blank-->>API: BlankedItem
+
+    Client->>+API: POST /v1/quizzes
+    API->>+Mgr: Current()
+    Mgr-->>-API: *Snapshot
+    API->>+Gen: Generate(snap, req)
+    loop Each quiz item
+        Gen->>+Conj: Conjugate(<br/>word, class, bundle)
+        Conj-->>-Gen: Surface, Segments
+    end
+    Gen-->>-API: []GeneratedItem
+    API->>+Blank: Blank(<br/>item, mode, types)
+    Blank-->>-API: BlankedItem
+    API-->>-Client: 200 OK (Quiz JSON)
 ```
-*Quiz assembly flow inside the backend for `POST /v1/quizzes`.*
+*Internal backend flow for `POST /v1/quizzes` from OpenAPI validation through snapshot read, generation, conjugation, and blanking.*
+
+- **`api`:** Validates OpenAPI inputs (`level`, `topics`, `quiz_types`, `mode`, `count`, `seed`) and serializes the `Quiz` response.
+- **`content`:** Returns the active immutable `*Snapshot` without blocking or querying Postgres.
+- **`generator`:** Filters matching forms, samples with a PCG PRNG, and recursively fills slots up to `max_depth`.
+- **`conjugation`:** Inflects each word or fixed lexeme to its target bundle and splits furigana `Segment` slices.
+- **`blanker`:** Picks one quizzable slot, constructs choices or typed answers, and attaches form hints.
 
 ## Testing & Verification
 
@@ -95,6 +124,6 @@ See [Testing & Verification in README.md](README.md#testing--verification) for e
 | `BE-02` | Load `live` `content.*` snapshot into `atomic.Pointer` with compatibility checks | [`internal/content/manager.go`](internal/content/manager.go), [`internal/content/loader.go`](internal/content/loader.go) | WP5 |
 | `BE-03` | Generate seeded quizzes with recursive nested slots | [`internal/generator/generator.go`](internal/generator/generator.go) | WP5 |
 | `BE-04` | Blank particle/form slots with distractors and hints | [`internal/blanker/blanker.go`](internal/blanker/blanker.go) | WP5 |
-| `BE-05` | Serve `/v1/health`, `/v1/meta`, and `/v1/quizzes` via `oapi-codegen` strict server ([diagram](#key-flows)) | [`internal/api/server.go`](internal/api/server.go) | WP5 |
+| `BE-05` | Serve `/v1/health`, `/v1/meta`, and `/v1/quizzes` via `oapi-codegen` strict server ([diagram](#quiz-request-lifecycle)) | [`internal/api/server.go`](internal/api/server.go) | WP5 |
 | `BE-06` | Run local HTTP server (`cmd/api`) with background polling | [`cmd/api/main.go`](cmd/api/main.go) | WP5 |
 | `BE-07` | Run AWS Lambda entrypoint (`cmd/lambda`) with lazy snapshot refresh | [`cmd/lambda/main.go`](cmd/lambda/main.go) | #3 |

@@ -6,19 +6,29 @@ This guide details the internal stages of `data-pipeline/` (`luckybenkyou_pipeli
 
 ```mermaid
 flowchart LR
-    Fetch["fetch/openjlpt.py"] --> Vocab["process/vocab.py"]
-    Templates["templates/grammar/"] --> Expand["process/expand.py"]
-    Vocab --> Pools["process/pools.py"]
-    Expand --> Pools
-    Expand --> Cand["process/candidates.py"]
-    Expand --> Sib["process/siblings.py"]
-    Pools --> Val["validate/validator.py"]
-    Cand --> Val
-    Sib --> Val
-    Val --> Load["load/postgres.py"]
-    Load --> DB[("supabase/ content.*")]
+    OpenJLPT["OpenJLPT"] --> Fetch
+    Tpl["`templates/
+    grammar/`"] --> Expand
+    subgraph dp["data-pipeline/"]
+        Fetch["fetch/openjlpt.py"] --> Vocab["process/vocab.py"]
+        Expand["process/expand.py"]
+        Vocab --> Pools["process/pools.py"]
+        Expand --> Pools
+        Expand --> Cand["process/candidates.py"]
+        Expand --> Sib["process/siblings.py"]
+        Pools --> Val["validate/validator.py"]
+        Cand --> Val
+        Sib --> Val
+        Val --> Load["load/postgres.py"]
+    end
+    Load --> DB[("`supabase/
+    content.*`")]
 ```
 *Stage-by-stage data pipeline from OpenJLPT fetch and template expansion through validation to Postgres loading.*
+
+- **Inputs:** Reads external `OpenJLPT` JSON and local `templates/grammar/` files.
+- **Processing:** Normalizes vocabulary, expands templates, builds candidate pools, and detects sibling exclusions inside `data-pipeline/`.
+- **Validation & Load:** Validates all artifacts against `spec/`, then writes versioned rows to `supabase/` `content.*`.
 
 ## Sub-Components
 
@@ -40,14 +50,20 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Raw["Raw Template (form/forms/vary)"] --> Alias["resolve_alias_expr()"]
-    Alias --> Prod["Cartesian Product of Slot Variants"]
-    Prod --> Follow["resolve_result() via follows slot"]
-    Follow --> FormID["Collision-free form_id (template#slots)"]
+    Raw["`Raw Template
+    (form/forms/vary)`"] --> Alias["resolve_alias_expr()"]
+    Alias --> Prod["`Cartesian Product
+    of Slot Variants`"]
+    Prod --> Follow["`resolve_result()
+    via follows slot`"]
+    Follow --> FormID["`Collision-free form_id
+    (template#slots)`"]
 ```
 *Expansion of one raw grammar template into deterministic, collision-free `ExpandedGrammarForm` variants.*
 
-`expand_templates` resolves `form`, `forms`, and `vary` expressions against `spec/forms.yaml` aliases. It evaluates `follows` slot links to compute `result_features` and generates collision-free form IDs.
+- **Alias Resolution:** `resolve_alias_expr()` expands `form`, `forms`, and `vary` strings against `spec/forms.yaml`.
+- **Variant Product:** Takes the Cartesian product of expanded slot variants for the template.
+- **Head & IDs:** `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`.
 
 ### Pools, Nested Candidates & Siblings
 - **Purpose:** Precomputes candidate vocab pools, valid nested forms, and sibling particle exclusions.
@@ -71,21 +87,34 @@ flowchart TD
 
 ```mermaid
 sequenceDiagram
-    participant CLI as cli.py
-    participant Loader as load/postgres.py
-    participant DB as Supabase Postgres (content.*)
+    box transparent data-pipeline/
+        participant CLI as cli.py
+        participant Loader as load/postgres.py
+    end
+    participant DB as supabase/<br/>(content.*)
 
-    CLI->>Loader: load_to_staging(artifact, version_id)
-    Loader->>DB: INSERT dataset_versions (status = staging)
-    Loader->>DB: Pipelined INSERT across 7 child tables
-    CLI->>Loader: compute_diff_markdown(version_id)
-    Loader->>DB: Query staging vs live IDs
-    DB-->>CLI: Markdown diff summary
-    CLI->>Loader: promote_version(version_id)
-    Loader->>DB: SELECT content.promote_dataset_version(version_id)
-    DB-->>CLI: Atomic swap staging -> live
+    CLI->>+Loader: load_to_staging(<br/>artifact, version_id)
+    Loader->>+DB: INSERT dataset_versions<br/>(status = staging)
+    deactivate DB
+    Loader->>+DB: Pipelined INSERT<br/>across 7 child tables
+    deactivate DB
+    deactivate Loader
+
+    CLI->>+Loader: compute_diff_markdown(<br/>version_id)
+    Loader->>+DB: Query staging vs<br/>live IDs
+    DB-->>-Loader: Snapshot IDs
+    Loader-->>-CLI: Markdown diff summary
+
+    CLI->>+Loader: promote_version(<br/>version_id)
+    Loader->>+DB: SELECT content.<br/>promote_dataset_version
+    DB-->>-Loader: Atomic swap<br/>staging -> live
+    deactivate Loader
 ```
 *Staging load, diff inspection, and atomic promotion flow against Supabase Postgres.*
+
+- **CLI (`cli.py`):** Orchestrates staging load, diff preview, and promotion as separate steps for operator review.
+- **Loader (`load/postgres.py`):** Inserts `staging` rows via pipelined `INSERT` and queries ID diffs against `live`.
+- **Database (`supabase/`):** Swaps `staging` to `live` atomically inside `content.promote_dataset_version`.
 
 ## Testing & Verification
 

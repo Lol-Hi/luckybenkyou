@@ -5,7 +5,7 @@ description: Create clear, uncluttered, GitHub-compatible Mermaid diagrams for a
 
 # Mermaid Diagrams
 
-Create version-controlled software diagrams directly inside Markdown. Keep diagrams focused, accurate, and easy to scan.
+Create version-controlled software diagrams directly inside Markdown. Keep diagrams focused, readable without clipped text, and paired with concise prose.
 
 ## Allowed Diagram Types
 
@@ -19,38 +19,72 @@ Use only diagram types that GitHub Markdown renders reliably:
 | Entity-Relationship | `erDiagram` | Database tables, keys, cardinality |
 | State | `stateDiagram-v2` | Lifecycle states and transitions |
 
-## Syntax & Error-Prevention Rules
+## Label Wrapping & Line Budget
+
+- **Line length:** Cap every node, participant, and edge label at 24 characters per line and 3 lines maximum.
+- **Flowcharts:** Use Markdown strings (`` "`Line 1`` + Enter + ``Line 2`" ``) with literal newlines, never `\n`.
+- **Sequence & state diagrams:** Use `<br/>` for line breaks because sequence and state blocks do not parse Markdown backticks.
+- **Quote punctuation:** Wrap labels with parentheses or slashes in quotes, e.g. `A["API (Go)"]`.
+
+## Component Grouping
+
+- **Flowcharts:** Wrap internal modules inside `subgraph comp["component/"] ... end` and drop the `component/` prefix on inner nodes.
+- **Sequence diagrams:** Wrap internal participants inside `box transparent component/ ... end` and omit repeated prefixes on inner participants.
+
+## Sequence Activation Bars
+
+- **Require activation bars:** Add `activate`/`deactivate` (or `+/-` shorthand) on every active call and lifeline.
+- **Return arrows optional:** Omit obvious return arrows when activation bars show scope, and always `deactivate` every opened lifeline.
+- **Accurate arrows:** Use `->>` for sync calls, `-->>` for responses, `--x` for failures, and `-)` for async calls.
+
+## Syntax Safety
 
 - **Declare type first:** Start every block with the exact diagram keyword.
-- **Quote special characters:** Wrap labels containing parentheses, slashes, or punctuation in double quotes, e.g. `A["API (Go)"]`.
-- **Avoid reserved IDs:** Never use `end`, `subgraph`, or `class` as unquoted node IDs; use `endNode` or `end_step`.
-- **Balance blocks:** Close every `subgraph`, `alt`, `else`, `opt`, and `loop` block with `end`.
-- **Use accurate sequence arrows:** `->>` for sync calls, `-->>` for responses, `--x` for failed or dropped calls, `-)` for async.
+- **Avoid reserved IDs:** Never use `end`, `subgraph`, or `class` as unquoted node IDs.
+- **Balance blocks:** Close every `subgraph`, `box`, `alt`, `opt`, and `loop` block with `end`.
 - **Escape comments:** Use `%%` for comments and avoid `{}` inside comment text.
 
 ### Quick Examples
 
 ```mermaid
 sequenceDiagram
-    participant Client
-    participant API as backend/api
-    Client->>API: POST /v1/quizzes
-    API-->>Client: 201 Created
+    participant Client as Client
+    box transparent backend/
+        participant API as internal/api
+        participant Gen as internal/generator
+    end
+
+    Client->>+API: POST /v1/quizzes
+    API->>+Gen: Generate(req)
+    deactivate Gen
+    API-->>-Client: 200 OK
 ```
-*Example sequence diagram showing a client request to the backend API.*
+*Example sequence diagram showing component box grouping and activation bars.*
+
+- **API (`internal/api`):** Receives `POST /v1/quizzes`, delegates to `internal/generator`, and returns `200 OK`.
+- **Generator (`internal/generator`):** Assembles the quiz inside an active lifeline so return arrows stay optional.
 
 ```mermaid
 flowchart LR
-    DP["data-pipeline/"] --> DB[("Supabase Postgres")]
-    DB --> BE["backend/"]
+    subgraph dp["data-pipeline/"]
+        Fetch["fetch/openjlpt.py"]
+        Load["load/postgres.py"]
+        Fetch --> Load
+    end
+    Load --> DB[("`supabase/
+    content.*`")]
 ```
-*Example flowchart showing data flow from the pipeline through Postgres to the backend.*
+*Example flowchart showing subgraph grouping and wrapped Markdown-string labels.*
+
+- **Grouping:** `data-pipeline/` wraps `fetch/openjlpt.py` and `load/postgres.py`, dropping the repeated folder prefix.
+- **Boundary:** The external arrow shows where validated rows cross into `supabase/`.
 
 ## LuckyBenkyou Addendum
 
 - **Use diagrams liberally:** Add a diagram whenever introducing a new concept, component interaction, or lifecycle.
-- **Clarity budget:** Show one concept per diagram with roughly 12 nodes maximum. Split larger systems into an overview diagram plus detail diagrams.
-- **Use real names:** Label nodes with real repository component, package, or file names rather than generic placeholders.
-- **Caption every diagram:** Place a single-sentence caption (20 words or fewer) directly below each diagram explaining what it shows.
+- **Clarity budget:** Show one concept per diagram with roughly 12 nodes maximum; split larger systems into overview and detail diagrams.
+- **Use real names:** Label nodes with real repository component, package, or file names.
+- **Caption every diagram:** Place a single-sentence italicized caption (20 words or fewer) directly below each diagram.
+- **Accompany with bullets:** Follow the caption with concise bullet points (1 per key interaction or role). Prefer bullets over multi-sentence paragraphs.
 
 > **LuckyBenkyou note:** Adapted from `softaworks/agent-toolkit` (`skills/mermaid-diagrams`, MIT License, Copyright (c) 2026 Leonardo Flores).

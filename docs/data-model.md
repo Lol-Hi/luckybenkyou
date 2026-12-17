@@ -81,6 +81,10 @@ erDiagram
 ```
 *Entity-relationship diagram of the versioned `content` schema tables and foreign-key relationships.*
 
+- **Version Partitioning:** `dataset_versions` partitions all seven child tables via `dataset_version` with `ON DELETE CASCADE`.
+- **Template Expansion:** Each `grammar_templates` row expands into `grammar_forms` with ordered `grammar_slots`.
+- **Slot Filling:** `grammar_slots` branch to `candidate_pools` (`pool_members`) for vocab or `slot_grammar_candidates` for nested forms.
+
 ## `content` Tables
 
 Every `content` table includes `dataset_version` in its primary key and composite foreign keys with `ON DELETE CASCADE`. Staging loads never affect the `live` dataset, and pruning retired versions cascades cleanly.

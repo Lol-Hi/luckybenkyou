@@ -6,10 +6,15 @@
 
 ```mermaid
 flowchart LR
-    %% Show how sub-components connect (~12 nodes max)
-    A["sub-component-a"] --> B["sub-component-b"]
+    %% Wrap internal sub-components in subgraph comp["component/"] and drop repeated prefixes
+    subgraph comp["component/"]
+        A["sub-component-a"] --> B["sub-component-b"]
+    end
+    B --> Ext["external-target"]
 ```
 *One-sentence caption (≤20 words) explaining how the sub-components connect.*
+
+- <!-- Bullet per key interaction or sub-component boundary (≤20 words per sentence). -->
 
 ## Sub-Components
 
@@ -17,7 +22,7 @@ flowchart LR
 - **Purpose:** <!-- One sentence. -->
 - **Key files:** [`path/to/file`](path/to/file)
 
-<!-- Add a Mermaid diagram here if this sub-component introduces a new concept. -->
+<!-- Add a Mermaid diagram here if this sub-component introduces a new concept, followed by a caption and bullet-point explanation. -->
 
 <!-- Short implementation notes (≤20 words/sentence, ≤3 sentences/paragraph; snippets ≤15 lines only if needed). -->
 
@@ -25,13 +30,20 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    %% Show main runtime or build flow
-    participant A
-    participant B
-    A->>B: Action
-    B-->>A: Result
+    %% Use box transparent for component participants and activate/deactivate on every call
+    participant Ext as External
+    box transparent component/
+        participant A as part-a
+        participant B as part-b
+    end
+    Ext->>+A: Request
+    A->>+B: Internal call
+    deactivate B
+    A-->>-Ext: Response
 ```
 *One-sentence caption (≤20 words) explaining the flow.*
+
+- <!-- Bullet per key step or participant role (≤20 words per sentence). -->
 
 ## Testing & Verification
 

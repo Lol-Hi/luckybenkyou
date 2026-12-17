@@ -9,12 +9,21 @@ flowchart LR
     OpenJLPT["OpenJLPT"] --> DP["data-pipeline/"]
     Spec["spec/"] --> DP
     Spec --> BE["backend/"]
-    Spec --> Clients["apps/web/ + apps/mobile/"]
-    DP --> DB[("supabase/ (content)")]
+    Spec --> Clients
+    DP --> DB[("`supabase/
+    content.*`")]
     DB --> BE
-    BE -->|"REST /v1/*"| Clients
+    subgraph clients["Clients"]
+        Web["apps/web/"]
+        Mob["apps/mobile/"]
+    end
+    BE -->|"REST /v1/*"| clients
 ```
 *Data flows from OpenJLPT and shared contracts through Postgres and the Go API to web and mobile clients.*
+
+- **Contracts (`spec/`):** Defines shared schemas, conjugation rules, and the OpenAPI contract for all components.
+- **Offline Pipeline (`data-pipeline/`):** Processes OpenJLPT data into versioned `supabase/` tables.
+- **Runtime (`backend/` & Clients):** `backend/` reads the live snapshot and serves quizzes over REST to `apps/web/` and `apps/mobile/`.
 
 ## Prerequisites
 

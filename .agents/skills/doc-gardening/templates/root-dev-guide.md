@@ -6,27 +6,38 @@
 
 ```mermaid
 flowchart TD
-    %% Replace with real components and data/contract boundaries (~12 nodes max)
+    %% Use component subgraphs and Markdown strings with literal newlines (<=24 chars/line)
     A["data-pipeline/"] --> DB[("supabase/")]
     DB --> B["backend/"]
-    B --> C["apps/web/"]
+    subgraph clients["Clients"]
+        C["apps/web/"]
+    end
+    B --> C
 ```
 *One-sentence caption (≤20 words) describing the system overview.*
+
+- <!-- Bullet per component role or interaction (≤20 words per sentence). -->
 
 ## Key Architectural Properties
 
 - <!-- Concise bullets covering core invariants (e.g., snapshot loading, runtime conjugation, contract boundaries). -->
 
-## Quiz Request Lifecycle
+## Cross-Component Quiz Flow
 
 ```mermaid
 sequenceDiagram
     participant Client as apps/web/
     participant API as backend/
-    Client->>API: POST /v1/quizzes
-    API-->>Client: 201 Created
+    participant DB as supabase/
+
+    API->>+DB: Load live snapshot
+    deactivate DB
+    Client->>+API: POST /v1/quizzes
+    API-->>-Client: 200 OK (Quiz JSON)
 ```
-*One-sentence caption (≤20 words) describing the end-to-end quiz request lifecycle.*
+*One-sentence caption (≤20 words) describing the cross-component quiz flow.*
+
+- <!-- Bullet per cross-component interaction; link to ../backend/dev-guide.md#quiz-request-lifecycle for internals. -->
 
 ## Components
 
