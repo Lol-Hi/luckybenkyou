@@ -63,8 +63,10 @@ Supporting components:
 
 ## Roadmap
 
-### Production deployment follow-ups
-- Complete remaining production automation and environment hardening beyond initial Supabase, AWS Lambda, and Vercel setup.
+Component roadmaps track upcoming work across the monorepo:
+- [Data Pipeline roadmap](data-pipeline/README.md#roadmap)
+- [Backend roadmap](backend/README.md#roadmap)
+- [Web & Clients roadmap](apps/web/README.md#roadmap)
 
 ## Documentation
 

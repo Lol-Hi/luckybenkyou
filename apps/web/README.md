@@ -63,4 +63,3 @@ Deployed to Vercel via [`.github/workflows/deploy-web.yml`](../../.github/workfl
 
 ### Later
 - Expand the Expo mobile app (`apps/mobile/`) for feature parity and store release.
-- Production deployment follow-ups → [root roadmap](../../README.md#production-deployment-follow-ups)

@@ -148,3 +148,4 @@ See [Testing & Verification in README.md](README.md#testing--verification) for e
 | `DP-05` | Detect sibling particle `excluded_distractors` | [`process/siblings.py`](src/luckybenkyou_pipeline/process/siblings.py) | WP3 |
 | `DP-06` | Validate templates, bundles, and filled output against `spec/` | [`validate/validator.py`](src/luckybenkyou_pipeline/validate/validator.py) | WP3 |
 | `DP-07` | Load staging rows via pipelined `INSERT`, diff, and promote atomically ([diagram](#key-flows)) | [`load/postgres.py`](src/luckybenkyou_pipeline/load/postgres.py) | WP3, #6 |
+| `DP-08` | Prune old retired dataset versions after promotion | [`load/postgres.py`](src/luckybenkyou_pipeline/load/postgres.py), [`cli.py`](src/luckybenkyou_pipeline/cli.py) | #16 |
