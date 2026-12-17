@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "LuckyBenkyou",
+    "slug": "luckybenkyou",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "luckybenkyou",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.luckybenkyou.app"
+    },
+    "android": {
+      "package": "com.luckybenkyou.app",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

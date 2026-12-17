@@ -35,7 +35,9 @@ jobs:
         run: pnpm test
 
       - name: Dead-code check (Knip)
-        run: pnpm --filter @luckybenkyou/web run knip
+        run: |
+          pnpm --filter @luckybenkyou/web run knip
+          pnpm --filter @luckybenkyou/mobile run knip
 
       - name: Build
         run: pnpm build
