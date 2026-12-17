@@ -46,16 +46,14 @@ def default_version_id() -> str:
     return f"v-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
 
 
-def _copy_rows(
+def _insert_rows(
     cur: psycopg.Cursor[Any],
     statement: LiteralString,
     rows: Sequence[tuple[Any, ...]],
 ) -> None:
     if not rows:
         return
-    with cur.copy(statement) as copy:
-        for row in rows:
-            copy.write_row(row)
+    cur.executemany(statement, rows)
 
 
 def load_to_staging(
@@ -63,7 +61,7 @@ def load_to_staging(
     artifact: BuildArtifact,
     version_id: str | None = None,
 ) -> str:
-    """Insert a staging dataset_version and bulk-load all content tables via COPY."""
+    """Insert a staging dataset_version and bulk-load all content tables via pipelined INSERTs."""
     target_version = version_id or default_version_id()
     summary = artifact.manifest()["summary"]
 
@@ -190,71 +188,71 @@ def load_to_staging(
             ),
         )
 
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.vocab (
+            INSERT INTO content.vocab (
                 dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji,
                 meanings, role, conj_class, jlpt_level, noun_subtypes,
                 is_transitive, is_intransitive
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             vocab_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.grammar_templates (
+            INSERT INTO content.grammar_templates (
                 dataset_version, id, written, jlpt_level, topics, description, source
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
             template_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.grammar_forms (
+            INSERT INTO content.grammar_forms (
                 dataset_version, id, template_id, written,
                 result_role, result_head_slot, result_features
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
             form_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.candidate_pools (
+            INSERT INTO content.candidate_pools (
                 dataset_version, id, role, constraints
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s)
             """,
             pool_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.pool_members (
+            INSERT INTO content.pool_members (
                 dataset_version, pool_id, vocab_id
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s)
             """,
             pool_member_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.grammar_slots (
+            INSERT INTO content.grammar_slots (
                 dataset_version, form_id, position, slot_id, role, surface, reading,
                 lexeme_id, lexeme_inline, pool_id, alias, features, bundle_id,
                 quiz_types, excluded_distractors
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             slot_rows,
         )
-        _copy_rows(
+        _insert_rows(
             cur,
             """
-            COPY content.slot_grammar_candidates (
+            INSERT INTO content.slot_grammar_candidates (
                 dataset_version, form_id, position, candidate_form_id
-            ) FROM STDIN
+            ) VALUES (%s, %s, %s, %s)
             """,
             candidate_rows,
         )

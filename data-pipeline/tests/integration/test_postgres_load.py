@@ -1,6 +1,7 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import psycopg
 import pytest
@@ -19,6 +20,14 @@ FIXTURE_PATH = PIPELINE_ROOT / "tests/fixtures/openjlpt-n5-sample.json"
 DEFAULT_DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 
 
+def _with_credentials(db_url: str, username: str, password: str) -> str:
+    parts = urlsplit(db_url)
+    host = parts.hostname or "127.0.0.1"
+    port = f":{parts.port}" if parts.port is not None else ""
+    netloc = f"{quote(username, safe='')}:{quote(password, safe='')}@{host}{port}"
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+
+
 @pytest.mark.integration
 def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
     db_url = os.environ.get("PIPELINE_DB_URL", DEFAULT_DB_URL)
@@ -33,14 +42,29 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
     )
 
     test_version = "it-test-v1"
-    with psycopg.connect(db_url) as conn:
+    with psycopg.connect(db_url) as conn, conn.transaction():
         prior_live = conn.execute(
             "SELECT id FROM content.dataset_versions WHERE status = 'live'"
         ).fetchone()
         prior_live_id = prior_live[0] if prior_live else None
+        conn.execute(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'it_pipeline_writer') THEN
+                    CREATE ROLE it_pipeline_writer
+                        WITH LOGIN PASSWORD 'it_pipeline_pw' NOSUPERUSER NOBYPASSRLS;
+                END IF;
+            END
+            $$;
+            """
+        )
+        conn.execute("GRANT pipeline_writer TO it_pipeline_writer;")
+
+    pipeline_url = _with_credentials(db_url, "it_pipeline_writer", "it_pipeline_pw")
 
     try:
-        loaded_id = load_to_staging(db_url, artifact, version_id=test_version)
+        loaded_id = load_to_staging(pipeline_url, artifact, version_id=test_version)
         assert loaded_id == test_version
 
         with psycopg.connect(db_url) as conn:
@@ -69,11 +93,11 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
             expected_slots = sum(len(f.slots) for f in artifact.filled.forms)
             assert slot_count is not None and slot_count[0] == expected_slots
 
-        diff_md = compute_diff_markdown(db_url, staging_version_id=test_version)
+        diff_md = compute_diff_markdown(pipeline_url, staging_version_id=test_version)
         assert test_version in diff_md
         assert "Dataset Version Diff" in diff_md
 
-        promote_version(db_url, test_version)
+        promote_version(pipeline_url, test_version)
 
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute("SET LOCAL ROLE backend_reader")
@@ -107,3 +131,4 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 "DELETE FROM content.dataset_versions WHERE id = %s",
                 (test_version,),
             )
+            conn.execute("DROP ROLE IF EXISTS it_pipeline_writer")
