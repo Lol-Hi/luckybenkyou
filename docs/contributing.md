@@ -20,7 +20,7 @@
    - `docs(scope): ...`
    - `chore(scope): ...`
    - `test(scope): ...`
-4. **Verify locally** (`just spec-check`, plus affected component linters, typechecks, and tests).
+4. **Verify locally** (`just spec-check`, `just docs-check`, plus affected component linters, typechecks, and tests).
 5. **Push & open a review-ready PR targeting `main`:**
    ```sh
    git push -u origin <branch>
@@ -51,7 +51,7 @@ Every PR must give the reviewer everything needed to review in GitHub:
 
 ### Required Status Check (`ci-gate`)
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `dorny/paths-filter@v3` on every PR and push to `main`, executes only affected component workflows (`spec`, `db`, `pipeline`, `backend`, `js`), and gates merges on the single **`ci-gate`** job.
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs `dorny/paths-filter@v3` on every PR and push to `main`, executes affected component workflows (`spec`, `db`, `pipeline`, `backend`, `js`) plus `docs`, and gates merges on the single **`ci-gate`** job.
 
 ## Changing Shared Contracts (`spec/`)
 

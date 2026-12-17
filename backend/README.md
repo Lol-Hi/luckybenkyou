@@ -91,7 +91,6 @@ Production runs [`cmd/lambda/`](cmd/lambda/main.go) on AWS Lambda behind a Funct
 ### Next
 - Add user login and authentication.
 - Add per-learner progress tracking.
-- Docs CI checks → [root roadmap](../README.md#docs-ci-checks)
 
 ### Later
 - Support additional quiz types beyond fill-in-the-blank.

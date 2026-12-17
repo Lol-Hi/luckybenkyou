@@ -43,3 +43,9 @@ Before completing any pipeline feature or refactor:
    - `uv run vulture src/ --min-confidence 80`
 3. Remove confirmed dead code.
 4. Re-run `uv run pytest`, `uv run ruff check .`, and `uv run pyright` to verify everything stays green.
+
+## Documentation
+
+- Read [`README.md`](README.md#roadmap) and [`dev-guide.md`](dev-guide.md) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a finished item in `README.md#roadmap` or a stale reference in docs.

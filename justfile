@@ -15,6 +15,10 @@ setup:
 spec-check:
 	python3 spec/scripts/check_spec.py
 
+# Validate documentation links, Mermaid diagrams, structure, and prose limits
+docs-check:
+	python3 scripts/check_docs.py
+
 # Reset local Supabase database and apply migrations + seed
 db-reset:
 	supabase db reset

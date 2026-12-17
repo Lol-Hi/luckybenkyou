@@ -89,8 +89,11 @@ jobs:
     if: ${{ needs.changes.outputs.js == 'true' }}
     uses: ./.github/workflows/ci-js.yml
 
+  docs:
+    uses: ./.github/workflows/ci-docs.yml
+
   ci-gate:
-    needs: [changes, spec, db, pipeline, backend, js]
+    needs: [changes, spec, db, pipeline, backend, js, docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -102,6 +105,7 @@ jobs:
           PIPELINE_RESULT: ${{ needs.pipeline.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           JS_RESULT: ${{ needs.js.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
         run: |
           echo "changes=$CHANGES_RESULT"
           echo "spec=$SPEC_RESULT"
@@ -109,13 +113,14 @@ jobs:
           echo "pipeline=$PIPELINE_RESULT"
           echo "backend=$BACKEND_RESULT"
           echo "js=$JS_RESULT"
+          echo "docs=$DOCS_RESULT"
 
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "changes job failed ($CHANGES_RESULT)" >&2
             exit 1
           fi
 
-          for res in "$SPEC_RESULT" "$DB_RESULT" "$PIPELINE_RESULT" "$BACKEND_RESULT" "$JS_RESULT"; do
+          for res in "$SPEC_RESULT" "$DB_RESULT" "$PIPELINE_RESULT" "$BACKEND_RESULT" "$JS_RESULT" "$DOCS_RESULT"; do
             case "$res" in
               success|skipped) ;;
               *)

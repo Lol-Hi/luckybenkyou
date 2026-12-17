@@ -60,7 +60,6 @@ Deployed to Vercel via [`.github/workflows/deploy-web.yml`](../../.github/workfl
 ### Next
 - Overhaul the quiz UI to display richer grammar details, explanations, and feedback.
 - Support upcoming backend user login, progress tracking, and new quiz types.
-- Docs CI checks → [root roadmap](../../README.md#docs-ci-checks)
 
 ### Later
 - Expand the Expo mobile app (`apps/mobile/`) for feature parity and store release.

@@ -23,3 +23,9 @@
 Before finishing any schema or migration change:
 1. Review all migrations and seed scripts for orphaned helper functions, unused indexes, or stale staging/temporary tables.
 2. Confirm `supabase db reset` runs cleanly from scratch and all defined roles, schemas, and functions are actively referenced and covered by `supabase/tests/verify_schema.sql`.
+
+## Documentation
+
+- Read [`README.md`](README.md), [`docs/data-model.md`](../docs/data-model.md), and [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a stale schema, role, or command reference in docs.

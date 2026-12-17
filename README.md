@@ -63,9 +63,6 @@ Supporting components:
 
 ## Roadmap
 
-### Docs CI checks
-- Add `just docs-check` and `.github/workflows/ci-docs.yml` in `ci-gate` to verify links, Mermaid syntax, and doc rules.
-
 ### Production deployment follow-ups
 - Complete remaining production automation and environment hardening beyond initial Supabase, AWS Lambda, and Vercel setup.
 

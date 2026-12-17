@@ -40,3 +40,9 @@ Before completing any backend feature or refactor:
    - **Protect generated & test-helper code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, `cmd/api/`, and `cmd/lambda/` from deletions; inspect only non-generated handwritten packages.
 3. Delete confirmed dead handwritten code only.
 4. Re-run `/opt/homebrew/bin/go test -race ./...` and `/opt/homebrew/bin/go vet ./...` to verify a clean pass.
+
+## Documentation
+
+- Read [`README.md`](README.md#roadmap) and [`dev-guide.md`](dev-guide.md) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a finished item in `README.md#roadmap` or a stale reference in docs.

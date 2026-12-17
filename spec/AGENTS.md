@@ -8,3 +8,9 @@
   - `conjugation/rules.yaml` and `conjugation/steps.yaml` must pass 100% of rows in `conjugation/golden/*.csv`.
   - Every example in `examples/` must conform to `forms.yaml` and `schemas/*.schema.json`.
   - `openapi/quiz-api.v1.yaml` must remain valid OpenAPI 3.0.3 with all `$ref` pointers resolvable.
+
+## Documentation
+
+- Read [`README.md`](README.md) and [`docs/dev-guide.md`](../docs/dev-guide.md) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a stale contract path or command reference in docs.
