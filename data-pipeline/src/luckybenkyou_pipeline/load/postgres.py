@@ -428,3 +428,12 @@ def promote_version(db_url: str, version_id: str) -> None:
     """Atomically promote a staging dataset_version to live via content.promote_dataset_version."""
     with psycopg.connect(db_url) as conn, conn.transaction():
         conn.execute("SELECT content.promote_dataset_version(%s)", (version_id,))
+
+
+def prune_retired_versions(db_url: str, keep: int = 3) -> int:
+    """Delete retired dataset versions beyond the newest ``keep``."""
+    if keep < 0:
+        raise ValueError(f"keep must be >= 0 (got {keep})")
+    with psycopg.connect(db_url) as conn, conn.transaction():
+        row = conn.execute("SELECT content.prune_retired_versions(%s)", (keep,)).fetchone()
+        return int(row[0]) if row else 0

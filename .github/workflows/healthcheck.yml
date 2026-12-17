@@ -1,0 +1,75 @@
+name: Production Health Check
+
+on:
+  schedule:
+    - cron: "0 4 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  healthcheck:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify live API, database snapshot, CORS, and web app
+        env:
+          API_URL: ${{ vars.VITE_API_BASE_URL }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+        run: |
+          API_URL="${API_URL%/}"
+          if [ -z "$API_URL" ]; then
+            echo "VITE_API_BASE_URL is not configured" >&2
+            exit 1
+          fi
+
+          web_url=""
+          IFS=',' read -ra origins <<< "$CORS_ALLOWED_ORIGINS"
+          for raw in "${origins[@]}"; do
+            trimmed=$(echo "$raw" | xargs)
+            if [ -n "$trimmed" ] && [[ "$trimmed" != *"*"* ]]; then
+              web_url="$trimmed"
+              break
+            fi
+          done
+          web_url="${web_url:-https://luckybenkyou.vercel.app}"
+
+          health_status=$(curl --silent --show-error --retry 4 --retry-delay 3 --output /tmp/health.json --write-out "%{http_code}" "${API_URL}/v1/health")
+          cat /tmp/health.json
+          echo ""
+          if [ "$health_status" != "200" ]; then
+            echo "Expected HTTP 200 from ${API_URL}/v1/health, got ${health_status}" >&2
+            exit 1
+          fi
+          jq -e '.status == "ok" and (.dataset_version | length > 0)' /tmp/health.json >/dev/null
+
+          meta_status=$(curl --silent --show-error --retry 3 --retry-delay 2 -D /tmp/meta.headers --output /tmp/meta.json --write-out "%{http_code}" -H "Origin: ${web_url}" "${API_URL}/v1/meta")
+          if [ "$meta_status" != "200" ]; then
+            echo "Expected HTTP 200 from ${API_URL}/v1/meta, got ${meta_status}" >&2
+            exit 1
+          fi
+          jq -e '.dataset_version and (.levels | length > 0)' /tmp/meta.json >/dev/null
+          if ! grep -iq "^access-control-allow-origin: ${web_url}" /tmp/meta.headers; then
+            echo "Missing expected Access-Control-Allow-Origin: ${web_url}" >&2
+            cat /tmp/meta.headers >&2
+            exit 1
+          fi
+
+          quiz_status=$(curl --silent --show-error --retry 3 --retry-delay 2 \
+            -H "Content-Type: application/json" \
+            -d '{"level":"N5","count":1}' \
+            --output /tmp/quiz.json --write-out "%{http_code}" "${API_URL}/v1/quizzes")
+          if [ "$quiz_status" != "200" ]; then
+            cat /tmp/quiz.json >&2
+            echo "Expected HTTP 200 from ${API_URL}/v1/quizzes, got ${quiz_status}" >&2
+            exit 1
+          fi
+          jq -e '.items | length == 1' /tmp/quiz.json >/dev/null
+
+          web_status=$(curl --silent --show-error --retry 3 --retry-delay 2 --output /dev/null --write-out "%{http_code}" "$web_url")
+          if [ "$web_status" != "200" ]; then
+            echo "Expected HTTP 200 from ${web_url}, got ${web_status}" >&2
+            exit 1
+          fi
+          echo "Production health check passed (${API_URL} & ${web_url})."

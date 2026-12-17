@@ -147,3 +147,36 @@ jobs:
           fi
           jq -e '.items | length == 1' /tmp/quiz.json >/dev/null
           echo "API smoke tests passed."
+
+      - name: Prune old Lambda versions (keep live + newest 5)
+        env:
+          FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME || 'luckybenkyou-api' }}
+          KEEP_VERSION: ${{ steps.deploy.outputs.version }}
+        run: |
+          if ! versions=$(aws lambda list-versions-by-function \
+            --function-name "$FUNCTION_NAME" \
+            --query "Versions[?Version!='\$LATEST'].Version" \
+            --output text 2>/dev/null); then
+            echo "::warning::Skipping Lambda version pruning (add lambda:ListVersionsByFunction and lambda:DeleteFunction to the deployer IAM policy)."
+            exit 0
+          fi
+
+          live_version=$(aws lambda get-alias \
+            --function-name "$FUNCTION_NAME" \
+            --name live \
+            --query 'FunctionVersion' \
+            --output text 2>/dev/null || echo "$KEEP_VERSION")
+
+          sorted=$(printf '%s\n' $versions | grep -E '^[0-9]+$' | sort -rn)
+          idx=0
+          for ver in $sorted; do
+            idx=$((idx + 1))
+            if [ "$idx" -le 5 ] || [ "$ver" = "$KEEP_VERSION" ] || [ "$ver" = "$live_version" ]; then
+              continue
+            fi
+            if ! aws lambda delete-function --function-name "$FUNCTION_NAME" --qualifier "$ver" 2>/dev/null; then
+              echo "::warning::Could not delete Lambda version ${ver} (check lambda:DeleteFunction permission)."
+              break
+            fi
+            echo "Pruned Lambda version ${ver}"
+          done

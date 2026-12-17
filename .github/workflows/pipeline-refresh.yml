@@ -91,3 +91,9 @@ jobs:
         env:
           PIPELINE_DB_URL: ${{ secrets.PIPELINE_DB_URL }}
         run: uv run pipeline promote --version-id "${{ needs.build-and-stage.outputs.version_id }}"
+
+      - name: Prune old retired dataset versions (keep newest 3)
+        working-directory: data-pipeline
+        env:
+          PIPELINE_DB_URL: ${{ secrets.PIPELINE_DB_URL }}
+        run: uv run pipeline prune --keep 3

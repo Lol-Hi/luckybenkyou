@@ -35,6 +35,9 @@ uv run pipeline diff --db-url postgresql://postgres:postgres@127.0.0.1:54322/pos
 # 6. Atomically promote staging -> live
 uv run pipeline promote --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --version-id n5-v1
 
+# 7. Prune old retired dataset versions (keep newest 3)
+uv run pipeline prune --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --keep 3
+
 # Or run fetch -> build -> validate (plus load/diff if PIPELINE_DB_URL is set):
 uv run pipeline all --levels N5
 ```
@@ -81,4 +84,3 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ### Later
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
 - Support additional syllabi such as Minna no Nihongo and Genki.
-- Production deployment follow-ups → [root roadmap](../README.md#production-deployment-follow-ups)

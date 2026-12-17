@@ -204,7 +204,9 @@ You can run all AWS commands below in **AWS CloudShell** (no local AWS CLI insta
            "lambda:UpdateAlias",
            "lambda:GetFunction",
            "lambda:GetFunctionConfiguration",
-           "lambda:GetFunctionUrlConfig"
+           "lambda:GetFunctionUrlConfig",
+           "lambda:ListVersionsByFunction",
+           "lambda:DeleteFunction"
          ],
          "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:${LAMBDA_FUNCTION_NAME}*"
        }
@@ -403,6 +405,11 @@ Once all workflows and the live web app work end-to-end:
    - `ENABLE_AUTO_DEPLOY` = `true`
 
 Future merges to `main` are orchestrated by [`.github/workflows/cd.yml`](../.github/workflows/cd.yml): once `CI` (`ci-gate`) passes on `main`, `cd.yml` detects changed paths and runs only the affected deploy workflows in strict dependency order (**`db-migrate` -> `deploy-backend` -> `deploy-web`**), with post-deploy smoke tests and your GitHub Environment approval gates intact.
+
+In addition, automated production maintenance stays active at `$0/month`:
+- **Scheduled health check & Supabase keep-alive:** [`.github/workflows/healthcheck.yml`](../.github/workflows/healthcheck.yml) runs every 3 days (`cron: "0 4 */3 * *"`) against `/v1/health`, `/v1/meta`, `/v1/quizzes`, and the web app, keeping Supabase's free tier active past the 7-day inactivity window.
+- **Retired dataset pruning:** [`.github/workflows/pipeline-refresh.yml`](../.github/workflows/pipeline-refresh.yml) runs `pipeline prune --keep 3` after promotion so old datasets do not accumulate.
+- **Lambda version pruning:** [`.github/workflows/deploy-backend.yml`](../.github/workflows/deploy-backend.yml) keeps `live` plus the newest 5 versions (fail-soft until `lambda:ListVersionsByFunction` and `lambda:DeleteFunction` are in `luckybenkyou-github-deployer`).
 
 ---
 

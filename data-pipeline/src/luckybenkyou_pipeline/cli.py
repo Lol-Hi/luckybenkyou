@@ -15,6 +15,7 @@ from luckybenkyou_pipeline.load.postgres import (
     compute_diff_markdown,
     load_to_staging,
     promote_version,
+    prune_retired_versions,
 )
 from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
 from luckybenkyou_pipeline.models.vocab import VocabRecord
@@ -251,6 +252,17 @@ def cmd_promote(
     resolved_db = _require_db_url(db_url)
     promote_version(resolved_db, version_id)
     typer.echo(f"Promoted {version_id} to live")
+
+
+@app.command("prune")
+def cmd_prune(
+    keep: Annotated[int, typer.Option("--keep", min=0)] = 3,
+    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+) -> None:
+    """Delete old retired dataset versions, keeping the newest ``keep``."""
+    resolved_db = _require_db_url(db_url)
+    deleted = prune_retired_versions(resolved_db, keep=keep)
+    typer.echo(f"Pruned {deleted} retired dataset version(s) (kept newest {keep})")
 
 
 @app.command("all")

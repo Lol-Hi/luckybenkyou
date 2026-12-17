@@ -94,4 +94,3 @@ Production runs [`cmd/lambda/`](cmd/lambda/main.go) on AWS Lambda behind a Funct
 
 ### Later
 - Support additional quiz types beyond fill-in-the-blank.
-- Production deployment follow-ups → [root roadmap](../README.md#production-deployment-follow-ups)

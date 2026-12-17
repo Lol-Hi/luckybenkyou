@@ -10,6 +10,7 @@ from luckybenkyou_pipeline.load.postgres import (
     compute_diff_markdown,
     load_to_staging,
     promote_version,
+    prune_retired_versions,
 )
 from luckybenkyou_pipeline.process.build import build_dataset
 from luckybenkyou_pipeline.spec import load_spec
@@ -98,6 +99,8 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
         assert "Dataset Version Diff" in diff_md
 
         promote_version(pipeline_url, test_version)
+        pruned = prune_retired_versions(pipeline_url, keep=3)
+        assert pruned >= 0
 
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute("SET LOCAL ROLE backend_reader")
