@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "app/**/*.{ts,tsx}",
+    "metro.config.js",
+    "app.json",
+    "src/__tests__/react-native-stub.ts"
+  ],
+  "project": [
+    "app/**/*.{ts,tsx}",
+    "src/**/*.{ts,tsx}"
+  ],
+  "ignoreDependencies": [
+    "@luckybenkyou/api-client",
+    "@luckybenkyou/quiz-core",
+    "expo-updates",
+    "expo-system-ui"
+  ]
+}

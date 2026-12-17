@@ -4,8 +4,26 @@
 - **Reads (do not edit):** `spec/openapi/`, `packages/*`.
 - **Invariants:**
   - Share API client types and quiz normalization/state logic via `packages/api-client` and `packages/quiz-core`.
-  - Implement native furigana segment rendering compatible with `Segment` from `spec/openapi/quiz-api.v1.yaml`.
-  - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the mobile app's About screen.
+  - Implement native furigana segment rendering compatible with `Segment` from `spec/openapi/quiz-api.v1.yaml` (`src/components/FuriganaSentence.tsx`).
+  - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the mobile app's Settings / About screen (`app/settings.tsx`).
+  - Do **not** add a `build` script to `apps/mobile/package.json` so root `pnpm build` in Linux CI does not attempt native iOS/Android builds.
+
+## Verification Commands
+
+Run from repository root:
+
+```bash
+pnpm --filter @luckybenkyou/mobile lint
+pnpm --filter @luckybenkyou/mobile typecheck
+pnpm --filter @luckybenkyou/mobile test
+pnpm --filter @luckybenkyou/mobile run knip
+```
+
+## Architecture & Config Notes
+
+- **Expo SDK 54 + Expo Router (`typedRoutes: true`):** Routes live in `app/`; shared components, theme, and state helpers live in `src/`.
+- **pnpm Monorepo Metro (`metro.config.js`):** Watches the workspace root and resolves `node_modules` from both `apps/mobile` and the repo root with `unstable_enablePackageExports = true`.
+- **Node Vitest (`vitest.config.ts`):** Aliases `react-native` to `src/__tests__/react-native-stub.ts` so pure helper tests (`settings.ts`, `mockApi.ts`, and `FuriganaSentence.tsx` layout helpers) run in Node without simulator binaries.
 
 ## Skills Guidance
 
@@ -17,6 +35,6 @@
 ## Dead-Code Purge Plan
 
 Before completing any mobile feature or refactor:
-1. Establish a green baseline: `pnpm test` and `pnpm typecheck`.
-2. Run workspace `pnpm exec knip` with Expo Router `app/` route files configured as entrypoints so file-based screens are not falsely flagged as unused.
-3. Remove confirmed unused components, exports, and dependencies, then re-run `pnpm typecheck` and `pnpm test`.
+1. Establish a green baseline: `pnpm --filter @luckybenkyou/mobile test` and `pnpm --filter @luckybenkyou/mobile typecheck`.
+2. Run `pnpm --filter @luckybenkyou/mobile run knip` (`knip.json` configures `app/**/*.{ts,tsx}`, `metro.config.js`, `app.json`, and `src/__tests__/react-native-stub.ts` as entrypoints so Expo Router routes are not falsely flagged as unused).
+3. Remove confirmed unused components, exports, and dependencies, then re-run `lint`, `typecheck`, `test`, and `knip`.
