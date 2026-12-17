@@ -21,7 +21,7 @@ Use only diagram types that GitHub Markdown renders reliably:
 
 ## Label Wrapping & Line Budget
 
-- **Line length:** Cap every node, participant, and edge label at 24 characters per line and 3 lines maximum.
+- **Line length:** Cap every node, participant, and edge label at 20 characters per line and 3 lines maximum.
 - **Flowcharts:** Use Markdown strings (`` "`Line 1`` + Enter + ``Line 2`" ``) with literal newlines, never `\n`.
 - **Sequence & state diagrams:** Use `<br/>` for line breaks because sequence and state blocks do not parse Markdown backticks.
 - **Quote punctuation:** Wrap labels with parentheses or slashes in quotes, e.g. `A["API (Go)"]`.
