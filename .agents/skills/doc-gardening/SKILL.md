@@ -38,7 +38,7 @@ Shared root docs: `README.md`, `docs/dev-guide.md`, `docs/data-model.md`, `docs/
 4. **Prune:** Search docs for renamed or removed paths, symbols, commands, env vars, or endpoints. Fix or delete every stale match.
 5. **Refactor:** Deduplicate repeated sections by keeping one canonical home and linking from others. Split any `dev-guide.md` over ~400 lines into a `dev-guide/` folder with one file per sub-component.
 6. **Cross-links:** Keep root `README.md` `## Roadmap` entries (with stable anchor headings) aligned with component one-liners (`Item → [root roadmap](../README.md#anchor)`).
-7. **Verify:** Run `just docs-check` (or check links, diagram wrapping, activation bars, bullet explanations, and prose limits manually). Tick the Docs checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
+7. **Verify:** Run `just docs-check` and tick the Docs checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
 
 ## Full-Repo Audit Mode
 

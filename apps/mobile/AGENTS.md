@@ -38,3 +38,9 @@ Before completing any mobile feature or refactor:
 1. Establish a green baseline: `pnpm --filter @luckybenkyou/mobile test` and `pnpm --filter @luckybenkyou/mobile typecheck`.
 2. Run `pnpm --filter @luckybenkyou/mobile run knip` (`knip.json` configures `app/**/*.{ts,tsx}`, `metro.config.js`, `app.json`, and `src/__tests__/react-native-stub.ts` as entrypoints so Expo Router routes are not falsely flagged as unused).
 3. Remove confirmed unused components, exports, and dependencies, then re-run `lint`, `typecheck`, `test`, and `knip`.
+
+## Documentation
+
+- Read [`README.md`](README.md), [`apps/web/dev-guide.md`](../web/dev-guide.md), and [`apps/web/README.md#roadmap`](../web/README.md#roadmap) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a finished item in the frontend roadmap or a stale screen/command reference in docs.

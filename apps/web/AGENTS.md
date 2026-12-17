@@ -35,3 +35,9 @@ Before completing any web feature or refactor:
 2. Run `pnpm --filter @luckybenkyou/web run knip` (uses `apps/web/knip.json` configured with workspace entrypoints and `.agents/**` ignored).
 3. Remove confirmed unused exports, files, and unused `package.json` dependencies.
 4. Re-run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm --filter @luckybenkyou/web test:e2e`.
+
+## Documentation
+
+- Read [`README.md`](README.md#roadmap) and [`dev-guide.md`](dev-guide.md) before starting work.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Never leave a finished item in `README.md#roadmap` or a stale reference in docs.

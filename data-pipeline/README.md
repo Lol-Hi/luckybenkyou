@@ -77,7 +77,6 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 ### Next
 - Add semantic tagging with `ginza` and `ja_ginza` examples so generated sentences make logical sense.
-- Docs CI checks → [root roadmap](../README.md#docs-ci-checks)
 
 ### Later
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
