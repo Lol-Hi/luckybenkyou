@@ -53,6 +53,9 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 | [`critical-adversarial-review`](.agents/skills/critical-adversarial-review/SKILL.md) | Independent read-only review of plans, contracts, or diffs (`BASE..HEAD`) |
 | [`systematic-debugging`](.agents/skills/systematic-debugging/SKILL.md) | Any bug, test failure, or unexpected behavior before attempting fixes |
 | [`verification-before-completion`](.agents/skills/verification-before-completion/SKILL.md) | Always before claiming any task, build, lint, or test suite passes |
+| [`writing-clearly-and-concisely`](.agents/skills/writing-clearly-and-concisely/SKILL.md) | Writing or editing documentation, READMEs, guides, or PR descriptions |
+| [`mermaid-diagrams`](.agents/skills/mermaid-diagrams/SKILL.md) | Creating or updating architecture, sequence, class, ER, or state diagrams |
+| [`doc-gardening`](.agents/skills/doc-gardening/SKILL.md) | Updating docs, roadmaps, and feature logs on every increment or repo audit |
 
 *Component-scoped TDD (`test-driven-development`) is checked into `data-pipeline/.agents/skills/` and `backend/.agents/skills/` for deterministic pipeline and backend logic only.*
 

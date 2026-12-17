@@ -1,0 +1,48 @@
+---
+name: writing-clearly-and-concisely
+description: Apply Strunk & White rules, anti-filler checks, and strict length limits to documentation, READMEs, guides, and PR descriptions.
+---
+
+# Writing Clearly and Concisely
+
+Use this skill whenever writing or editing prose for humans. Every rule below aims for plain, direct English.
+
+## Core Strunk & White Rules
+
+### Composition
+- **One paragraph per topic.** Begin each paragraph with a topic sentence.
+- **Use active voice.** Prefer *"The pipeline loads rows"* over *"Rows are loaded by the pipeline."*
+- **Put statements in positive form.** Write *"forgot"* instead of *"did not remember"*, and *"lacks"* instead of *"does not have."*
+- **Use definite, specific, concrete language.** Replace vague praise with measurable facts, file paths, or commands.
+- **Omit needless words.** Cut filler like *"in order to"* (`to`) and *"the question as to whether"* (`whether`).
+- **Express coordinate ideas in similar form.** Keep parallel grammatical structure across list items and paired clauses.
+- **Keep related words together.** Place modifiers next to the words they describe.
+- **Keep one tense in summaries.** Stick to present tense for code behavior and past tense for completed events.
+
+### Usage
+- Form singular possessives with `'s` (e.g., `user's`).
+- Use a comma after each item in a series of three or more.
+- Enclose parenthetic expressions between commas.
+- Do not join independent clauses with a comma alone; use a period or semicolon.
+
+## LuckyBenkyou Addendum
+
+### Length Limits
+- **Sentence cap:** 20 words maximum per sentence.
+- **Paragraph cap:** 3 sentences maximum per paragraph.
+- **Scope:** Applies to prose paragraphs, bullet items (each bullet counts as one paragraph), and diagram captions.
+- **Exemptions:** Markdown tables, code blocks, headings, and quoted CLI commands are exempt.
+
+### Anti-AI-Filler Rules (adapted from `humanizer`)
+- **Ban puffery:** Avoid *robust, seamless, pivotal, crucial, comprehensive, groundbreaking, tapestry, delve, leverage, foster, empower,* and *streamline*.
+- **Drop trailing `-ing` filler:** Cut empty participial tails like *"...ensuring reliability"* or *"...showcasing key features."*
+- **Avoid `"Not X, but Y"` framing:** Cut `"It's not just X, it's Y"` unless both halves state real facts.
+- **Avoid forced triads:** Do not pad lists to three items for rhythm alone.
+- **Keep em-dashes sparse:** Prefer commas, parentheses, or short sentences over em-dashes (`—`).
+- **No conversational filler:** Start directly with content; omit *"Here is..."*, *"Overall..."*, or *"That is the real win."*
+
+### Code Brevity
+- Link to source files instead of pasting code.
+- Keep inline snippets to 15 lines or fewer, reserved for contracts or tricky logic.
+
+> **LuckyBenkyou note:** Adapted from `obra/the-elements-of-style` (Public Domain, William Strunk Jr., 1918) with anti-filler rules from `blader/humanizer` (MIT License, Copyright (c) 2025 Siqi Chen).

@@ -23,13 +23,15 @@ LuckyBenkyou relies on open linguistic datasets, open-source agent skills, and o
 
 ## 2. Vendored Agent Skills (`.agents/skills/`)
 
-The following skills are checked into this repository under the **MIT License**:
+The following skills are checked into this repository under permissive open-source or public-domain licenses:
 
 | Skill(s) | Source Repository | Copyright | License |
 |---|---|---|---|
 | `grill-me` (adapted from `grill-me` + `grilling`) | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock | MIT |
 | `critical-adversarial-review` | [rubenmarcus/agent-skills](https://github.com/rubenmarcus/agent-skills) | Copyright (c) 2026 Ruben Marcus | MIT |
 | `systematic-debugging`, `verification-before-completion`, `test-driven-development` | [obra/superpowers](https://github.com/obra/superpowers) | Copyright (c) 2025 Jesse Vincent | MIT |
+| `writing-clearly-and-concisely` (adapted with anti-filler rules from `humanizer`) | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style), [blader/humanizer](https://github.com/blader/humanizer) | William Strunk Jr. (1918); Copyright (c) 2025 Siqi Chen | Public Domain; MIT |
+| `mermaid-diagrams` | [softaworks/agent-toolkit](https://github.com/softaworks/agent-toolkit) | Copyright (c) 2026 Leonardo Flores | MIT |
 
 ---
 

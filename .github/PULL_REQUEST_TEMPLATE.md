@@ -16,3 +16,4 @@
 - [ ] `spec/` was not modified outside a contract PR ([ADR 0012](docs/adr/0012-contract-change-process.md))
 - [ ] Generated code (`backend/internal/{api/gen,conjugation/rules_gen.go,store}`, `packages/api-client/src/gen`) is up to date if applicable
 - [ ] If modifying `data-pipeline/templates/`, the Grammar Template checklist in `docs/contributing.md` is satisfied
+- [ ] Docs updated via `doc-gardening` (or `Docs: N/A — <reason>`)
