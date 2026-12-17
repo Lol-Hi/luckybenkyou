@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      spec: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.spec }}
+      db: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.db }}
+      pipeline: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.pipeline }}
+      backend: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.backend }}
+      js: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.js }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            spec:
+              - "spec/**"
+              - ".github/workflows/ci-spec.yml"
+              - ".github/workflows/ci.yml"
+            db:
+              - "supabase/**"
+              - ".github/workflows/ci-db.yml"
+              - ".github/workflows/ci.yml"
+            pipeline:
+              - "data-pipeline/**"
+              - "spec/**"
+              - "supabase/migrations/**"
+              - ".github/workflows/ci-pipeline.yml"
+              - ".github/workflows/ci.yml"
+            backend:
+              - "backend/**"
+              - "spec/**"
+              - "supabase/migrations/**"
+              - "supabase/seed.sql"
+              - ".github/workflows/ci-backend.yml"
+              - ".github/workflows/ci.yml"
+            js:
+              - "apps/**"
+              - "packages/**"
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+              - "spec/openapi/**"
+              - ".github/workflows/ci-js.yml"
+              - ".github/workflows/ci.yml"
+
+  spec:
+    needs: changes
+    if: ${{ needs.changes.outputs.spec == 'true' }}
+    uses: ./.github/workflows/ci-spec.yml
+
+  db:
+    needs: changes
+    if: ${{ needs.changes.outputs.db == 'true' }}
+    uses: ./.github/workflows/ci-db.yml
+
+  pipeline:
+    needs: changes
+    if: ${{ needs.changes.outputs.pipeline == 'true' }}
+    uses: ./.github/workflows/ci-pipeline.yml
+
+  backend:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    uses: ./.github/workflows/ci-backend.yml
+
+  js:
+    needs: changes
+    if: ${{ needs.changes.outputs.js == 'true' }}
+    uses: ./.github/workflows/ci-js.yml
+
+  ci-gate:
+    needs: [changes, spec, db, pipeline, backend, js]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check component CI outcomes
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          SPEC_RESULT: ${{ needs.spec.result }}
+          DB_RESULT: ${{ needs.db.result }}
+          PIPELINE_RESULT: ${{ needs.pipeline.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          JS_RESULT: ${{ needs.js.result }}
+        run: |
+          echo "changes=$CHANGES_RESULT"
+          echo "spec=$SPEC_RESULT"
+          echo "db=$DB_RESULT"
+          echo "pipeline=$PIPELINE_RESULT"
+          echo "backend=$BACKEND_RESULT"
+          echo "js=$JS_RESULT"
+
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "changes job failed ($CHANGES_RESULT)" >&2
+            exit 1
+          fi
+
+          for res in "$SPEC_RESULT" "$DB_RESULT" "$PIPELINE_RESULT" "$BACKEND_RESULT" "$JS_RESULT"; do
+            case "$res" in
+              success|skipped) ;;
+              *)
+                echo "Component check failed with result: $res" >&2
+                exit 1
+                ;;
+            esac
+          done

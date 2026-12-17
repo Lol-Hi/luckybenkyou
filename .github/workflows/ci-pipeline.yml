@@ -1,19 +1,8 @@
 name: CI - Data Pipeline
 
 on:
-  pull_request:
-    paths:
-      - "data-pipeline/**"
-      - "spec/**"
-      - "supabase/migrations/**"
-      - ".github/workflows/ci-pipeline.yml"
-  push:
-    branches: [main]
-    paths:
-      - "data-pipeline/**"
-      - "spec/**"
-      - "supabase/migrations/**"
-      - ".github/workflows/ci-pipeline.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   test-and-lint:

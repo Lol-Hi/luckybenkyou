@@ -1,25 +1,8 @@
 name: CI - JS Workspace
 
 on:
-  pull_request:
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "spec/openapi/**"
-      - ".github/workflows/ci-js.yml"
-  push:
-    branches: [main]
-    paths:
-      - "apps/**"
-      - "packages/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "spec/openapi/**"
-      - ".github/workflows/ci-js.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   js-checks:

@@ -1,21 +1,8 @@
 name: CI - Go Backend
 
 on:
-  pull_request:
-    paths:
-      - "backend/**"
-      - "spec/**"
-      - "supabase/migrations/**"
-      - "supabase/seed.sql"
-      - ".github/workflows/ci-backend.yml"
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "spec/**"
-      - "supabase/migrations/**"
-      - "supabase/seed.sql"
-      - ".github/workflows/ci-backend.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   test-and-verify:

@@ -1,15 +1,8 @@
 name: CI - Database Migrations
 
 on:
-  pull_request:
-    paths:
-      - "supabase/**"
-      - ".github/workflows/ci-db.yml"
-  push:
-    branches: [main]
-    paths:
-      - "supabase/**"
-      - ".github/workflows/ci-db.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   verify-migrations:

@@ -1,15 +1,8 @@
 name: CI - Spec Contracts
 
 on:
-  pull_request:
-    paths:
-      - "spec/**"
-      - ".github/workflows/ci-spec.yml"
-  push:
-    branches: [main]
-    paths:
-      - "spec/**"
-      - ".github/workflows/ci-spec.yml"
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   spec-check:
