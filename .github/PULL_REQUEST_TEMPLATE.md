@@ -2,7 +2,12 @@
 - <!-- Concise bullets explaining the goal, behavior change, and key design choices (link any ADR). -->
 
 ## Review Guide (Key Files & Focus Areas)
-- <!-- Group key files/areas and point out what the reviewer should focus on first (logic, schema, API, security, config). -->
+| File / Area | Purpose of Change | Logic & Invariants to Check |
+|---|---|---|
+| <!-- `path/to/file` --> | <!-- Why this file changed --> | <!-- Specific logic, edge cases, schema, API, or security invariants to inspect --> |
+
+### Workflow Diagram (if adding or changing a workflow)
+<!-- If adding or changing a workflow, lifecycle, CI/CD pipeline, or cross-component interaction, include a GitHub-compatible Mermaid diagram per .agents/skills/mermaid-diagrams/SKILL.md with an italicized caption and concise bullet walkthrough. Otherwise replace with: N/A — no new or changed workflow. -->
 
 ## Verification
 - <!-- Exact commands run locally and observed results (pass counts, exit codes). Note anything deferred to Linux CI. -->
@@ -17,3 +22,4 @@
 - [ ] Generated code (`backend/internal/{api/gen,conjugation/rules_gen.go,store}`, `packages/api-client/src/gen`) is up to date if applicable
 - [ ] If modifying `data-pipeline/templates/`, the Grammar Template checklist in `docs/contributing.md` is satisfied
 - [ ] Docs updated via `doc-gardening` (or `Docs: N/A — <reason>`)
+- [ ] Review Guide explains each key file's purpose and logic to inspect (plus a Mermaid diagram if a workflow was added or changed)

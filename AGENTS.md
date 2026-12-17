@@ -16,7 +16,11 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 4. **Verify locally before pushing:** Run `just spec-check`, `just docs-check`, and all relevant component linters, typechecks, and tests (see `.agents/skills/verification-before-completion/SKILL.md`).
 5. **Open a review-ready PR and stop:** Push your branch (`git push -u origin <branch>`) and open a Pull Request targeting `main` (`gh pr create --base main`) following [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md).
    - **Never self-merge to `main`:** Agent work ends once the PR is open and ready for human code review (or, if an interactive SSH passphrase blocks `git push`, once the branch is cleanly committed locally and the exact `git push` + `gh pr create` commands with the full PR description are provided to the user).
-   - **Review clarity:** Every PR description must clearly explain *what & why*, list a *Review Guide* of key files/focus areas, include *exact verification evidence*, and call out any *risks, prerequisites, or follow-ups* so the reviewer can review directly in GitHub without hunting for context.
+   - **Review clarity:** Every PR description must be structured so the reviewer can review directly in GitHub without hunting for context:
+     - Concise *what & why* (following `writing-clearly-and-concisely`).
+     - A descriptive file-by-file **Review Guide** stating the purpose of changes in each mentioned file and the exact logic, schema, API, or security invariants to inspect.
+     - A GitHub-compatible **Mermaid diagram** (following `mermaid-diagrams`, with italicized caption and bullet walkthrough) whenever introducing or modifying a workflow, lifecycle, or cross-component interaction.
+     - Exact verification evidence and risks, prerequisites, or follow-ups.
 
 ## Branch & Port Isolation Policy
 
