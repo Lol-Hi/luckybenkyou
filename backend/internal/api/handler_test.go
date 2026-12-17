@@ -339,3 +339,92 @@ func TestCORSAndPanicRecoveryMiddleware(t *testing.T) {
 		t.Errorf("ProblemDetails.Status = %d, want 500", pd.Status)
 	}
 }
+
+func TestCORSPatternMatching(t *testing.T) {
+	allowed := []string{
+		"https://luckybenkyou.vercel.app",
+		"https://luckybenkyou-*-luck-heng-s-team.vercel.app",
+	}
+	base := CORS(allowed)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	cases := []struct {
+		name      string
+		method    string
+		origin    string
+		wantAllow string
+	}{
+		{
+			name:      "exact production origin",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou.vercel.app",
+			wantAllow: "https://luckybenkyou.vercel.app",
+		},
+		{
+			name:      "matching vercel preview origin on GET",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou-abc123def-luck-heng-s-team.vercel.app",
+			wantAllow: "https://luckybenkyou-abc123def-luck-heng-s-team.vercel.app",
+		},
+		{
+			name:      "matching vercel preview origin on OPTIONS",
+			method:    http.MethodOptions,
+			origin:    "https://luckybenkyou-pr-42-luck-heng-s-team.vercel.app",
+			wantAllow: "https://luckybenkyou-pr-42-luck-heng-s-team.vercel.app",
+		},
+		{
+			name:      "rejects dot injection in wildcard label",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou-a.evil.com-luck-heng-s-team.vercel.app",
+			wantAllow: "",
+		},
+		{
+			name:      "rejects empty wildcard label",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou--luck-heng-s-team.vercel.app",
+			wantAllow: "",
+		},
+		{
+			name:      "rejects wrong scheme",
+			method:    http.MethodGet,
+			origin:    "http://luckybenkyou-abc-luck-heng-s-team.vercel.app",
+			wantAllow: "",
+		},
+		{
+			name:      "rejects wrong port",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou-abc-luck-heng-s-team.vercel.app:8443",
+			wantAllow: "",
+		},
+		{
+			name:      "rejects origin with path",
+			method:    http.MethodGet,
+			origin:    "https://luckybenkyou-abc-luck-heng-s-team.vercel.app/foo",
+			wantAllow: "",
+		},
+		{
+			name:      "rejects unrelated domain",
+			method:    http.MethodGet,
+			origin:    "https://evil.example.com",
+			wantAllow: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, "/v1/meta", nil)
+			req.Header.Set("Origin", tc.origin)
+			rec := httptest.NewRecorder()
+			base.ServeHTTP(rec, req)
+
+			got := rec.Header().Get("Access-Control-Allow-Origin")
+			if got != tc.wantAllow {
+				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tc.wantAllow)
+			}
+			if tc.wantAllow != "" && rec.Header().Get("Vary") != "Origin" {
+				t.Errorf("Vary = %q, want Origin", rec.Header().Get("Vary"))
+			}
+		})
+	}
+}

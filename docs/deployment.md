@@ -389,7 +389,7 @@ In GitHub (**Settings -> Secrets and variables -> Actions -> Secrets**, Reposito
 ### 5.5 Wire `CORS_ALLOWED_ORIGINS` & re-deploy backend once
 
 1. In GitHub (**Settings -> Secrets and variables -> Actions -> Variables**), add:
-   - `CORS_ALLOWED_ORIGINS` = `https://luckybenkyou.vercel.app` (no trailing slash)
+   - `CORS_ALLOWED_ORIGINS` = `https://luckybenkyou.vercel.app,https://luckybenkyou-*-luck-heng-s-team.vercel.app` *(exact production URL plus single-label `*` wildcard for Vercel PR previews, with no trailing slashes)*
 2. Run **Actions -> Deploy Backend -> Run workflow** once more (approve `production-deploy`) so Lambda picks up `CORS_ALLOWED_ORIGINS`. *(Until this step completes, browsers on the Vercel app will fail to load `/v1/meta` due to CORS.)*
 3. Open your Vercel URL in the browser and verify levels, topics, and quiz generation load cleanly.
 
@@ -437,7 +437,7 @@ Future merges to `main` are orchestrated by [`.github/workflows/cd.yml`](../.git
 | `AWS_REGION` | `ap-southeast-1` | Stage 4.5 |
 | `LAMBDA_FUNCTION_NAME` | `luckybenkyou-api` | Stage 4.5 |
 | `VITE_API_BASE_URL` | `https://<id>.lambda-url.<region>.on.aws` | Stage 4.5 |
-| `CORS_ALLOWED_ORIGINS` | `https://luckybenkyou.vercel.app` | Stage 5.5 |
+| `CORS_ALLOWED_ORIGINS` | `https://luckybenkyou.vercel.app,https://luckybenkyou-*-luck-heng-s-team.vercel.app` | Stage 5.5 |
 | `ENABLE_AUTO_DEPLOY` | `true` | Stage 6 |
 
 ---
