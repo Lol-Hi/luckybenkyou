@@ -186,7 +186,8 @@ export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output te
      --role "$EXEC_ROLE_ARN" \
      --zip-file fileb:///tmp/placeholder.zip \
      --memory-size 256 \
-     --timeout 15
+     --timeout 15 \
+     --publish
 
    aws lambda wait function-active-v2 \
      --region "$AWS_REGION" \
