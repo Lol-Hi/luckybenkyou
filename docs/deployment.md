@@ -23,6 +23,7 @@ All backend and database components run in **Singapore (`ap-southeast-1`)** to k
    - This mirrors `supabase/config.toml` (`[api].schemas = ["public"]`) so internal dataset tables are never exposed over Supabase's auto-generated REST endpoints.
 
 3. **Create least-privilege login roles** (run **after** the initial `db-migrate.yml` bootstrap creates the `NOLOGIN` roles `pipeline_writer` and `backend_reader`):
+   - Generate two alphanumeric/hex passwords (e.g. `openssl rand -hex 16`) so special URI characters (`@`, `:`, `/`, `#`, `?`, `%`) do not break connection string parsing.
    - Open the Supabase **SQL Editor** and run:
 
    ```sql
@@ -37,8 +38,8 @@ All backend and database components run in **Singapore (`ap-southeast-1`)** to k
    - `data-pipeline` connects directly and relies on role inheritance from `pipeline_writer`.
 
 4. **Obtain Supavisor session pooler connection strings (port `5432`, IPv4):**
-   - GitHub-hosted runners and Lambda functions without VPC NAT do not use IPv6-only direct Supabase hosts (`db.<ref>.supabase.co`). Always use the **Supavisor Session Pooler** (IPv4, port **`5432`** — **not** transaction mode on port `6543`, because `data-pipeline` uses `COPY` and `backend` uses `SET LOCAL ROLE` and prepared statements).
-   - In the Supabase Dashboard, click **Connect -> Connection String -> Method: Session pooler** and substitute the role usernames in `<role>.<project_ref>` format:
+   - GitHub-hosted runners and Lambda functions without VPC NAT do not use IPv6-only direct Supabase hosts (`db.<ref>.supabase.co`). Always use the **Supavisor Session Pooler** (IPv4, port **`5432`** — **not** transaction mode on port `6543`, because `backend` uses `SET LOCAL ROLE` and prepared statements).
+   - In the Supabase Dashboard, click **Connect -> Connection String -> Method: Session pooler**, copy the exact pooler hostname shown for your project (`aws-0-...` / `aws-1-...` in your project's region), and substitute the role usernames in `<role>.<project_ref>` format:
 
    ```text
    PIPELINE_DB_URL=postgresql://luckybenkyou_pipeline.<SUPABASE_PROJECT_REF>:<STRONG_PIPELINE_PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require
@@ -51,7 +52,7 @@ All backend and database components run in **Singapore (`ap-southeast-1`)** to k
 
 ## 2. AWS Lambda & GitHub OIDC Setup (`ap-southeast-1`)
 
-You can run all commands below in **AWS CloudShell** (open the AWS Console in **Singapore `ap-southeast-1`** and click the `>_` terminal icon in the top bar) — no local AWS CLI installation is required.
+You can run all commands below in **AWS CloudShell** (open the AWS Console in **Singapore `ap-southeast-1`**, or another region such as `ap-southeast-2`, and click the `>_` terminal icon in the top bar) — no local AWS CLI installation is required. Any AWS region works identically as long as the GitHub Repository Variable `AWS_REGION` matches (since `deploy-backend.yml` defaults to `ap-southeast-1`).
 
 Set shell placeholders first:
 
@@ -74,7 +75,17 @@ export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output te
 
 2. **Create the least-privilege GitHub Actions deployer IAM Role:**
 
+   GitHub repositories created after July 2026 use **Immutable OIDC Subject Claims** (`repo:<owner>@<owner-id>/<repo>@<repo-id>:...`) by default. Check your repository's exact prefix locally with:
+
    ```sh
+   gh api repos/Lol-Hi/luckybenkyou/actions/oidc/customization/sub --jq .sub_claim_prefix
+   ```
+
+   Set `OIDC_SUB_PREFIX` in CloudShell to that output (or `repo:${GITHUB_REPO}` if `use_immutable_subject` is `false`), then create the role:
+
+   ```sh
+   export OIDC_SUB_PREFIX="repo:${GITHUB_REPO}"   # Replace with immutable prefix if enabled (e.g. repo:Lol-Hi@36950115/luckybenkyou@1500079477)
+
    cat > /tmp/github-trust.json <<EOF
    {
      "Version": "2012-10-17",
@@ -91,8 +102,8 @@ export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output te
            },
            "StringLike": {
              "token.actions.githubusercontent.com:sub": [
-               "repo:${GITHUB_REPO}:ref:refs/heads/main",
-               "repo:${GITHUB_REPO}:environment:production-deploy"
+               "${OIDC_SUB_PREFIX}:ref:refs/heads/main",
+               "${OIDC_SUB_PREFIX}:environment:production-deploy"
              ]
            }
          }
@@ -164,9 +175,11 @@ export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output te
      --region "$AWS_REGION" \
      --log-group-name "/aws/lambda/${LAMBDA_FUNCTION_NAME}" \
      --retention-in-days 14
+
+   sleep 10
    ```
 
-   *(Wait ~10 seconds after creating `luckybenkyou-api-exec` before creating the Lambda function so IAM propagates.)*
+   *(Waiting 10 seconds lets IAM propagate `luckybenkyou-api-exec` before `aws lambda create-function`.)*
 
 4. **Create the Lambda function (`provided.al2023`, `arm64`), `live` alias, and Function URL:**
 
@@ -239,7 +252,7 @@ export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output te
    echo "VITE_API_BASE_URL=${FUNC_URL%/}"
    ```
 
-   Save `VITE_API_BASE_URL` (with **no trailing slash**). Unlike Cloud Run, the Function URL is assigned immediately at creation time.
+   Save only the bare `arn:aws:iam::...` value (without the `AWS_ROLE_ARN=` label) for GitHub Secrets, and save `VITE_API_BASE_URL` with **no trailing slash**. Unlike Cloud Run, the Function URL is assigned immediately at creation time.
 
 6. **Cost-Free Guardrails:**
    - **Zero-Spend Budget Alert (free):** In AWS Console -> **Billing and Cost Management -> Budgets -> Create budget -> Zero spend budget**, enter your email so AWS alerts you immediately if any charge exceeds `$0.01`.
@@ -311,7 +324,7 @@ Configure under **Repository Settings -> Secrets and variables -> Actions -> Var
 
 ## 5. Initial Bootstrap Sequence
 
-Leave `ENABLE_AUTO_DEPLOY` unset until all steps below succeed. Run each workflow manually via **Actions -> \<Workflow\> -> Run workflow** (`workflow_dispatch`):
+Leave `ENABLE_AUTO_DEPLOY` unset until all steps below succeed. Run each workflow manually via **Actions -> \<Workflow\> -> Run workflow** (`workflow_dispatch`). *(Note: if you merge a workflow fix PR to `main`, always trigger a **fresh** `Run workflow` — GitHub's **Re-run** button replays the old commit SHA.)*
 
 1. **Provision accounts & GitHub config:** Complete Sections 1–4 (except creating Postgres login roles and setting `CORS_ALLOWED_ORIGINS`, which depend on step 2 and step 6). `VITE_API_BASE_URL` is already known from Section 2.5.
 2. **Run `DB Migrate` (`db-migrate.yml`):** Applies `supabase/migrations/` to production, creating the `content` schema, tables, functions, and `NOLOGIN` roles `backend_reader` and `pipeline_writer`.
@@ -321,7 +334,7 @@ Leave `ENABLE_AUTO_DEPLOY` unset until all steps below succeed. Run each workflo
 5. **Run `Deploy Backend` (`deploy-backend.yml`):** Cross-compiles `cmd/lambda` (`arm64`), uploads `function.zip`, publishes a new Lambda version, updates the `live` alias, and verifies `GET /v1/health` returns HTTP `200`.
 6. **Run `Deploy Web` (`deploy-web.yml`) & wire CORS:**
    - Run `deploy-web.yml` (`workflow_dispatch`) to deploy `apps/web` to Vercel production.
-   - Set `CORS_ALLOWED_ORIGINS` in GitHub Repository Variables to your Vercel production domain (and any preview origin pattern if needed), then re-run `deploy-backend.yml` once so the Lambda env var picks it up.
+   - Set `CORS_ALLOWED_ORIGINS` in GitHub Repository Variables to your Vercel production domain (e.g. `https://luckybenkyou.vercel.app`), then re-run `deploy-backend.yml` once so Lambda picks it up. *(Until `CORS_ALLOWED_ORIGINS` is set and `Deploy Backend` is re-run, browsers on the Vercel app will fail to load `/v1/meta` due to CORS.)*
 7. **Enable automatic deploys:** Set GitHub Repository Variable `ENABLE_AUTO_DEPLOY` to `true`.
 
 ---
