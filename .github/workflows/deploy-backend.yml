@@ -26,45 +26,69 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Authenticate to Google Cloud
-        id: auth
-        uses: google-github-actions/auth@v2
+      - uses: actions/setup-go@v5
         with:
-          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
 
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@v2
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-southeast-1' }}
 
-      - name: Configure Docker authentication for Artifact Registry
-        env:
-          GCP_REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
-        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
-
-      - name: Build and push backend container image
-        id: build
-        env:
-          GCP_REGION: ${{ vars.GCP_REGION || 'asia-southeast1' }}
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-          CLOUD_RUN_SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'luckybenkyou-api' }}
+      - name: Build Lambda zip (arm64)
+        working-directory: backend
         run: |
-          IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/luckybenkyou/${CLOUD_RUN_SERVICE}:${GITHUB_SHA}"
-          docker build -t "$IMAGE" backend
-          docker push "$IMAGE"
-          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -ldflags="-s -w" -o bootstrap ./cmd/lambda
+          zip -j /tmp/function.zip bootstrap
+          rm -f bootstrap
+          ls -lh /tmp/function.zip
 
-      - name: Deploy to Cloud Run
+      - name: Deploy to AWS Lambda and update live alias
         id: deploy
-        uses: google-github-actions/deploy-cloudrun@v2
-        with:
-          service: ${{ vars.CLOUD_RUN_SERVICE || 'luckybenkyou-api' }}
-          region: ${{ vars.GCP_REGION || 'asia-southeast1' }}
-          image: ${{ steps.build.outputs.image }}
-          flags: --allow-unauthenticated --port=8080 --min-instances=0 --max-instances=3
-          env_vars: |
-            DB_ROLE=backend_reader
-            CORS_ALLOWED_ORIGINS=${{ vars.CORS_ALLOWED_ORIGINS }}
-            BACKEND_DB_URL=${{ secrets.BACKEND_DB_URL }}
+        env:
+          FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME || 'luckybenkyou-api' }}
+          DB_ROLE: backend_reader
+          DB_MAX_CONNS: "2"
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+          BACKEND_DB_URL: ${{ secrets.BACKEND_DB_URL }}
+        run: |
+          ENV_JSON=$(jq -n \
+            --arg db_role "$DB_ROLE" \
+            --arg db_max_conns "$DB_MAX_CONNS" \
+            --arg cors "$CORS_ALLOWED_ORIGINS" \
+            --arg db_url "$BACKEND_DB_URL" \
+            '{Variables: {DB_ROLE: $db_role, DB_MAX_CONNS: $db_max_conns, CORS_ALLOWED_ORIGINS: $cors, BACKEND_DB_URL: $db_url}}')
+
+          aws lambda update-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --environment "$ENV_JSON" >/dev/null
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+
+          NEW_VERSION=$(aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file fileb:///tmp/function.zip \
+            --publish \
+            --query 'Version' \
+            --output text)
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+
+          aws lambda update-alias \
+            --function-name "$FUNCTION_NAME" \
+            --name live \
+            --function-version "$NEW_VERSION" >/dev/null
+
+          SERVICE_URL=$(aws lambda get-function-url-config \
+            --function-name "$FUNCTION_NAME" \
+            --qualifier live \
+            --query 'FunctionUrl' \
+            --output text)
+          SERVICE_URL="${SERVICE_URL%/}"
+
+          echo "url=${SERVICE_URL}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Deployed ${FUNCTION_NAME} version ${NEW_VERSION} -> ${SERVICE_URL}"
 
       - name: Verify /v1/health returns HTTP 200
         env:

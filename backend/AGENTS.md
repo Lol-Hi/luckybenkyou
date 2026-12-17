@@ -22,8 +22,8 @@ Run from `backend/`:
   `/opt/homebrew/bin/go test -count=1 -race -v ./...`
 - **Full tests including Postgres integration (`seed-v1` + `DB_ROLE=backend_reader`):**
   `BACKEND_TEST_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres" /opt/homebrew/bin/go test -count=1 -race -v ./...`
-- **Static analysis & binary build:**
-  `/opt/homebrew/bin/go vet ./... && /opt/homebrew/bin/go build ./cmd/api`
+- **Static analysis & binary builds:**
+  `/opt/homebrew/bin/go vet ./... && /opt/homebrew/bin/go build ./cmd/api && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 /opt/homebrew/bin/go build -tags lambda.norpc -ldflags="-s -w" -o /tmp/bootstrap ./cmd/lambda`
 - **Conjugation fuzz & benchmark:**
   `/opt/homebrew/bin/go test -fuzz=FuzzConjugate -fuzztime=5s ./internal/conjugation && /opt/homebrew/bin/go test -bench=. ./internal/conjugation/...`
 
@@ -35,8 +35,8 @@ Run from `backend/`:
 
 Before completing any backend feature or refactor:
 1. Establish a green baseline: `/opt/homebrew/bin/go test -race ./...`.
-2. Scan for unreachable functions from `./cmd/api/...`:
-   - `PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go run golang.org/x/tools/cmd/deadcode@latest ./cmd/api/...`
-   - **Protect generated & test-helper code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, and `cmd/api/` from deletions; inspect only non-generated handwritten packages.
+2. Scan for unreachable functions from `./cmd/api/...` and `./cmd/lambda/...`:
+   - `PATH=/opt/homebrew/bin:$PATH /opt/homebrew/bin/go run golang.org/x/tools/cmd/deadcode@latest ./cmd/api/... ./cmd/lambda/...`
+   - **Protect generated & test-helper code:** Exclude `internal/api/gen/`, `internal/conjugation/rules_gen.go`, `internal/store/`, `cmd/api/`, and `cmd/lambda/` from deletions; inspect only non-generated handwritten packages.
 3. Delete confirmed dead handwritten code only.
 4. Re-run `/opt/homebrew/bin/go test -race ./...` and `/opt/homebrew/bin/go vet ./...` to verify a clean pass.

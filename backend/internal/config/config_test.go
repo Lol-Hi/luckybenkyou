@@ -26,6 +26,9 @@ func TestLoadFromLookupDefaults(t *testing.T) {
 	if cfg.DBRole != "" {
 		t.Errorf("DBRole = %q, want empty", cfg.DBRole)
 	}
+	if cfg.DBMaxConns != 0 {
+		t.Errorf("DBMaxConns = %d, want 0", cfg.DBMaxConns)
+	}
 	if cfg.ReloadInterval != 30*time.Second {
 		t.Errorf("ReloadInterval = %v, want 30s", cfg.ReloadInterval)
 	}
@@ -45,6 +48,7 @@ func TestLoadFromOverrides(t *testing.T) {
 		"PORT":                 "9090",
 		"BACKEND_DB_URL":       "postgresql://user:pass@db:5432/app",
 		"DB_ROLE":              "backend_reader",
+		"DB_MAX_CONNS":         "2",
 		"RELOAD_INTERVAL":      "45s",
 		"MAX_DEPTH":            "3",
 		"CORS_ALLOWED_ORIGINS": "http://localhost:5173, https://app.example.com",
@@ -62,6 +66,9 @@ func TestLoadFromOverrides(t *testing.T) {
 	}
 	if cfg.DBRole != "backend_reader" {
 		t.Errorf("DBRole = %q, want backend_reader", cfg.DBRole)
+	}
+	if cfg.DBMaxConns != 2 {
+		t.Errorf("DBMaxConns = %d, want 2", cfg.DBMaxConns)
 	}
 	if cfg.ReloadInterval != 45*time.Second {
 		t.Errorf("ReloadInterval = %v, want 45s", cfg.ReloadInterval)
@@ -105,6 +112,14 @@ func TestLoadFromValidationErrors(t *testing.T) {
 		{
 			name: "invalid LOG_LEVEL",
 			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "LOG_LEVEL": "verbose"},
+		},
+		{
+			name: "negative DB_MAX_CONNS",
+			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "DB_MAX_CONNS": "-1"},
+		},
+		{
+			name: "non-numeric DB_MAX_CONNS",
+			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "DB_MAX_CONNS": "abc"},
 		},
 	}
 

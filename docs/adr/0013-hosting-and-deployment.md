@@ -1,6 +1,6 @@
 # 0013: Hosting and Deployment Architecture
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0014](0014-aws-lambda-backend-hosting.md)
 - **Date:** 2026-12-17
 
 ## Context

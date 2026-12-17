@@ -70,7 +70,8 @@ jobs:
           BACKEND_TEST_DB_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
         run: go test -count=1 -race -v ./...
 
-      - name: Build cmd/api binary and Docker image
+      - name: Build cmd/api, cmd/lambda (arm64), and Docker image
         run: |
           cd backend && go build -o /tmp/luckybenkyou-api ./cmd/api
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -ldflags="-s -w" -o /tmp/bootstrap ./cmd/lambda
           cd .. && docker build -t luckybenkyou-backend:ci backend
