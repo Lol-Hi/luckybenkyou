@@ -45,6 +45,7 @@ just spec-check   # available after WP1
 
 - [Architecture](docs/architecture.md)
 - [Data Model](docs/data-model.md)
+- [Deployment Runbook](docs/deployment.md)
 - [Glossary](docs/glossary.md)
 - [Contributing](docs/contributing.md)
 - [Project Setup Plan & Work Packages](docs/plan.md)
