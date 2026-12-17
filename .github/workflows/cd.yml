@@ -1,0 +1,135 @@
+name: CD - Production Deploy
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      db:
+        description: "Run DB Migrate"
+        type: boolean
+        default: false
+      backend:
+        description: "Run Deploy Backend"
+        type: boolean
+        default: false
+      web:
+        description: "Run Deploy Web"
+        type: boolean
+        default: false
+      ref:
+        description: "Git ref or SHA to deploy"
+        type: string
+        default: "main"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       vars.ENABLE_AUTO_DEPLOY == 'true')
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.detect.outputs.ref }}
+      db: ${{ steps.detect.outputs.db }}
+      backend: ${{ steps.detect.outputs.backend }}
+      web: ${{ steps.detect.outputs.web }}
+    steps:
+      - name: Checkout verified commit for diff detection
+        if: github.event_name == 'workflow_run'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 2
+
+      - name: Determine deploy targets
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_DB: ${{ inputs.db }}
+          INPUT_BACKEND: ${{ inputs.backend }}
+          INPUT_WEB: ${{ inputs.web }}
+          WORKFLOW_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "ref=${INPUT_REF:-main}" >> "$GITHUB_OUTPUT"
+            echo "db=${INPUT_DB}" >> "$GITHUB_OUTPUT"
+            echo "backend=${INPUT_BACKEND}" >> "$GITHUB_OUTPUT"
+            echo "web=${INPUT_WEB}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          echo "Changed files in ${WORKFLOW_SHA}:"
+          echo "$changed"
+
+          db=false
+          backend=false
+          web=false
+
+          while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            case "$path" in
+              supabase/migrations/*|.github/workflows/db-migrate.yml)
+                db=true
+                ;;
+            esac
+            case "$path" in
+              backend/*|spec/*|.github/workflows/deploy-backend.yml)
+                backend=true
+                ;;
+            esac
+            case "$path" in
+              apps/web/*|packages/*|spec/openapi/*|.github/workflows/deploy-web.yml)
+                web=true
+                ;;
+            esac
+          done <<< "$changed"
+
+          echo "ref=${WORKFLOW_SHA}" >> "$GITHUB_OUTPUT"
+          echo "db=${db}" >> "$GITHUB_OUTPUT"
+          echo "backend=${backend}" >> "$GITHUB_OUTPUT"
+          echo "web=${web}" >> "$GITHUB_OUTPUT"
+
+  db-migrate:
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
+    uses: ./.github/workflows/db-migrate.yml
+    with:
+      ref: ${{ needs.changes.outputs.ref }}
+    secrets: inherit
+
+  deploy-backend:
+    needs: [changes, db-migrate]
+    if: >-
+      always() &&
+      (needs.db-migrate.result == 'success' || needs.db-migrate.result == 'skipped') &&
+      needs.changes.outputs.backend == 'true'
+    uses: ./.github/workflows/deploy-backend.yml
+    with:
+      ref: ${{ needs.changes.outputs.ref }}
+    secrets: inherit
+
+  deploy-web:
+    needs: [changes, db-migrate, deploy-backend]
+    if: >-
+      always() &&
+      (needs.db-migrate.result == 'success' || needs.db-migrate.result == 'skipped') &&
+      (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') &&
+      needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/deploy-web.yml
+    with:
+      ref: ${{ needs.changes.outputs.ref }}
+    secrets: inherit

@@ -1,10 +1,12 @@
 name: DB Migrate
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "supabase/migrations/**"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or SHA to deploy"
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -16,12 +18,13 @@ concurrency:
 
 jobs:
   migrate:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     environment: production-db
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - uses: supabase/setup-cli@v1
         with:

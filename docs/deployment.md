@@ -361,6 +361,7 @@ In GitHub (**Settings -> Secrets and variables -> Actions**), store:
 - `installCommand`: `pnpm install --frozen-lockfile`
 - `buildCommand`: `pnpm --filter @luckybenkyou/web build` (`tsc --noEmit && vite build`)
 - `outputDirectory`: `dist` (relative to `apps/web`)
+- `git.deploymentEnabled.main`: `false` — disables duplicate automatic production builds on `main` pushes so production deploys run exclusively through GitHub Actions (`production-deploy`), while keeping automatic PR preview deployments enabled.
 - `rewrites` / `headers`: SPA fallback to `/index.html` + `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options` headers.
 
 ### 5.2 Add `VITE_API_BASE_URL` in Vercel
@@ -401,7 +402,7 @@ Once all workflows and the live web app work end-to-end:
 1. In GitHub (**Settings -> Secrets and variables -> Actions -> Variables**), add:
    - `ENABLE_AUTO_DEPLOY` = `true`
 
-Future merges to `main` touching `supabase/migrations/**`, `backend/**`, `apps/web/**`, or `packages/**` will now trigger production deploys (still gated by your GitHub Environments).
+Future merges to `main` are orchestrated by [`.github/workflows/cd.yml`](../.github/workflows/cd.yml): once `CI` (`ci-gate`) passes on `main`, `cd.yml` detects changed paths and runs only the affected deploy workflows in strict dependency order (**`db-migrate` -> `deploy-backend` -> `deploy-web`**), with post-deploy smoke tests and your GitHub Environment approval gates intact.
 
 ---
 
@@ -411,9 +412,9 @@ Future merges to `main` touching `supabase/migrations/**`, `backend/**`, `apps/w
 
 | Environment | Used By | Purpose |
 |---|---|---|
-| `production-db` | `.github/workflows/db-migrate.yml` | Gates `supabase db push --remote --yes` |
+| `production-db` | `.github/workflows/db-migrate.yml` (called by `cd.yml`) | Gates `supabase db push --remote --yes` |
 | `production-data` | `.github/workflows/pipeline-refresh.yml` (`promote` job) | Gates atomic `staging -> live` dataset promotion |
-| `production-deploy` | `.github/workflows/deploy-backend.yml`, `.github/workflows/deploy-web.yml` | Gates production AWS Lambda and Vercel deployments |
+| `production-deploy` | `.github/workflows/deploy-backend.yml`, `.github/workflows/deploy-web.yml` (called by `cd.yml`) | Gates production AWS Lambda and Vercel deployments |
 
 ### GitHub Secrets
 

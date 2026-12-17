@@ -1,13 +1,12 @@
 name: Deploy Web
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "apps/web/**"
-      - "packages/**"
-      - "spec/openapi/**"
-      - ".github/workflows/deploy-web.yml"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or SHA to deploy"
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -19,12 +18,13 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     environment: production-deploy
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - uses: pnpm/action-setup@v4
 
@@ -60,3 +60,25 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Verify production web app returns HTTP 200
+        env:
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+        run: |
+          web_url=""
+          IFS=',' read -ra origins <<< "$CORS_ALLOWED_ORIGINS"
+          for raw in "${origins[@]}"; do
+            trimmed=$(echo "$raw" | xargs)
+            if [ -n "$trimmed" ] && [[ "$trimmed" != *"*"* ]]; then
+              web_url="$trimmed"
+              break
+            fi
+          done
+          web_url="${web_url:-https://luckybenkyou.vercel.app}"
+
+          status=$(curl --silent --show-error --retry 5 --retry-delay 3 --output /dev/null --write-out "%{http_code}" "$web_url")
+          if [ "$status" != "200" ]; then
+            echo "Expected HTTP 200 from ${web_url}, got $status" >&2
+            exit 1
+          fi
+          echo "Web smoke test passed (${web_url} -> HTTP 200)."
