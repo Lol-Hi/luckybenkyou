@@ -6,12 +6,17 @@
 
 ```mermaid
 flowchart LR
-    %% Replace with real component/package nodes (~12 nodes max)
+    %% Group related nodes in subgraphs; wrap labels with literal newlines (<=24 chars/line)
     A["data-pipeline/"] --> DB[("supabase/")]
     DB --> B["backend/"]
-    B --> C["apps/web/"]
+    subgraph clients["Clients"]
+        C["apps/web/"]
+    end
+    B --> C
 ```
 *One-sentence caption (≤20 words) explaining what the architecture diagram shows.*
+
+<!-- 2–3 sentences explaining how contracts, offline processing, database, backend, and clients interact. -->
 
 ## Prerequisites
 

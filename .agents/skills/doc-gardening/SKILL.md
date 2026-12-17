@@ -34,11 +34,11 @@ Shared root docs: `README.md`, `docs/dev-guide.md`, `docs/data-model.md`, `docs/
 
 1. **Scope:** Run `git diff --stat main..HEAD` and map changed paths to components and shared docs.
 2. **Features:** Remove finished bullets from the component `README.md` `## Roadmap`. Add a row (`DP-XX`, `BE-XX`, or `FE-XX`) to that component's `dev-guide.md` **Implemented features** table. Update the README main features list (3–5 bullets) if primary.
-3. **Explain:** Update affected `dev-guide.md` sections, `docs/data-model.md` (if schema changed), and Mermaid diagrams. Add a diagram for any new concept.
+3. **Explain:** Update affected `dev-guide.md` sections, `docs/data-model.md`, and Mermaid diagrams. Ensure every diagram uses `subgraph`/`box` grouping, wrapped labels, sequence activation bars, and accompanying prose.
 4. **Prune:** Search docs for renamed or removed paths, symbols, commands, env vars, or endpoints. Fix or delete every stale match.
 5. **Refactor:** Deduplicate repeated sections by keeping one canonical home and linking from others. Split any `dev-guide.md` over ~400 lines into a `dev-guide/` folder with one file per sub-component.
 6. **Cross-links:** Keep root `README.md` `## Roadmap` entries (with stable anchor headings) aligned with component one-liners (`Item → [root roadmap](../README.md#anchor)`).
-7. **Verify:** Run `just docs-check` (once available; otherwise check links, Mermaid syntax, tables, and prose limits manually). Tick the Docs checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
+7. **Verify:** Run `just docs-check` (or check links, diagram wrapping, activation bars, accompanying prose, and prose limits manually). Tick the Docs checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
 
 ## Full-Repo Audit Mode
 

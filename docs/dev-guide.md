@@ -1,6 +1,6 @@
 # LuckyBenkyou Developer Guide
 
-This guide explains how LuckyBenkyou's components connect and how requests flow end-to-end. Deep implementation details and feature logs live in each component's `dev-guide.md`.
+This guide explains how LuckyBenkyou's components connect and how requests flow across boundaries. Deep implementation details and feature logs live in each component's `dev-guide.md`.
 
 ## System Overview
 
@@ -8,18 +8,38 @@ LuckyBenkyou splits offline linguistic preprocessing (Python) from runtime quiz 
 
 ```mermaid
 flowchart TD
-    OpenJLPT["OpenJLPT (GitHub)"] --> DP["data-pipeline/ (Python)"]
-    Spec["spec/ (Contracts & Rules)"] --> DP
-    Spec --> BE["backend/ (Go)"]
-    Spec --> PCKG["packages/api-client/"]
-    DP -->|"staging -> live"| DB[("supabase/ (Postgres)")]
+    OpenJLPT["`OpenJLPT
+    (GitHub)`"] --> DP["`data-pipeline/
+    (Python)`"]
+    Spec["`spec/
+    (Contracts & Rules)`"] --> DP
+    Spec --> BE["`backend/
+    (Go)`"]
+    Spec --> Pkgs
+    DP -->|"staging -> live"| DB[("`supabase/
+    (Postgres)`")]
     DB -->|"snapshot"| BE
-    BE -->|"REST /v1/*"| WEB["apps/web/ (React)"]
-    BE -->|"REST /v1/*"| MOB["apps/mobile/ (Expo)"]
-    PCKG --> WEB
-    PCKG --> MOB
+    subgraph Pkgs["packages/"]
+        APIClient["api-client/"]
+        QuizCore["quiz-core/"]
+    end
+    subgraph Clients["apps/"]
+        Web["web/ (React)"]
+        Mob["mobile/ (Expo)"]
+    end
+    BE -->|"REST /v1/*"| Clients
+    Pkgs --> Clients
 ```
-*High-level LuckyBenkyou architecture across offline preprocessing, database, runtime API, and clients.*
+*High-level LuckyBenkyou architecture across offline preprocessing, database, runtime API, shared packages, and clients.*
+
+`data-pipeline/` prepares grammatical datasets offline and publishes them to `supabase/`. `backend/` loads the active snapshot into memory and serves `/v1/*` endpoints to `apps/` clients.
+
+- **Contracts (`spec/`):** Defines feature bundles, JSON schemas, conjugation rules, and the OpenAPI v1 spec.
+- **Pipeline (`data-pipeline/`):** Cleans vocabulary, expands grammar templates, and promotes `content.*` datasets.
+- **Database (`supabase/`):** Hosts versioned `content.*` tables, least-privilege roles, and atomic promotion functions.
+- **Backend (`backend/`):** Serves REST endpoints, samples seeded quizzes, conjugates words, and blanks slots.
+- **Shared Packages (`packages/`):** Provides generated OpenAPI types (`api-client/`) and pure quiz helpers (`quiz-core/`).
+- **Clients (`apps/`):** Renders quizzes in React (`web/`) and Expo (`mobile/`).
 
 ## Key Architectural Properties
 
@@ -28,34 +48,23 @@ flowchart TD
 - **Rule-table runtime conjugation.** Conjugation rules live as data in [`spec/conjugation/`](../spec/conjugation/rules.yaml). `data-pipeline/` validates expanded bundles against those rules, and `backend/` compiles them via `go generate`.
 - **Seeded reproducibility.** Each quiz item is uniquely determined by `(dataset_version, form_id, seed)`. This supports deterministic testing and future server-side grading.
 
-## Quiz Request Lifecycle
+## Cross-Component Quiz Flow
 
 ```mermaid
 sequenceDiagram
-    participant Client as apps/web/ or apps/mobile/
-    participant API as backend/internal/api
-    participant Content as backend/internal/content
-    participant Gen as backend/internal/generator
-    participant Conj as backend/internal/conjugation
-    participant Blank as backend/internal/blanker
+    participant Client as apps/web/<br/>or apps/mobile/
+    participant API as backend/
+    participant DB as supabase/<br/>(content.*)
 
-    Client->>API: POST /v1/quizzes (level, topics, count, seed)
-    API->>Content: Current() -> Snapshot
-    API->>Gen: Generate(Snapshot, Request)
-    Gen->>Conj: Conjugate(word, reading, class, bundle)
-    Conj-->>Gen: Surface, Reading, Segments
-    Gen-->>API: []GeneratedItem
-    API->>Blank: Blank(item, mode, quizTypes, rng)
-    Blank-->>API: BlankedItem (segments + blanks)
-    API-->>Client: 200 OK (Quiz JSON)
+    API->>+DB: Load live<br/>dataset_version
+    DB-->>-API: Content snapshot
+    Client->>+API: POST /v1/quizzes<br/>(level, topics, seed)
+    Note right of API: Zero DB round-trips<br/>during quiz assembly
+    API-->>-Client: 200 OK (Quiz JSON)
 ```
-*Runtime flow for `POST /v1/quizzes` from HTTP request through snapshot read, generation, conjugation, and blanking.*
+*Cross-component boundary showing offline snapshot loading from Postgres and in-memory quiz serving.*
 
-1. `internal/api` validates the request against OpenAPI (`level`, `topics`, `quiz_types`, `mode`, `count`, `seed`).
-2. `internal/content` returns the active immutable `Snapshot` (on Lambda, refreshing lazily if `RELOAD_INTERVAL` elapsed).
-3. `internal/generator` filters forms, samples with a PCG PRNG seeded from `seed`, and fills slots recursively up to `max_depth`.
-4. `internal/conjugation` inflects each word or fixed lexeme to its target bundle and splits kanji/okurigana furigana `Segment` slices.
-5. `internal/blanker` picks one quizzable slot (`particle` or `form`), builds choices or typed answers, and attaches hints.
+`backend/` syncs the `live` `content.*` snapshot from `supabase/` at startup or when `RELOAD_INTERVAL` expires. At request time, `backend/` serves `POST /v1/quizzes` from memory with zero database queries. For internal handler, generator, conjugator, and blanker steps, see [Quiz Request Lifecycle in `backend/dev-guide.md`](../backend/dev-guide.md#quiz-request-lifecycle).
 
 ## Components
 

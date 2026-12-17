@@ -6,13 +6,23 @@ This guide covers `apps/web/`, shared TypeScript packages (`packages/api-client/
 
 ```mermaid
 flowchart LR
-    Web["apps/web/ (React)"] --> Client["packages/api-client/"]
-    Web --> Core["packages/quiz-core/"]
-    Mob["apps/mobile/ (Expo)"] --> Client
+    subgraph apps["apps/"]
+        Web["web/ (React)"]
+        Mob["mobile/ (Expo)"]
+    end
+    subgraph pkgs["packages/"]
+        Client["api-client/"]
+        Core["quiz-core/"]
+    end
+    Web --> Client
+    Web --> Core
+    Mob --> Client
     Mob --> Core
     Client -->|"REST /v1/*"| API["backend/ or MSW"]
 ```
 *Web and mobile apps share generated OpenAPI types and platform-agnostic quiz logic.*
+
+Both `apps/web/` and `apps/mobile/` depend on `packages/api-client/` for typed HTTP calls and `packages/quiz-core/` for grading and session state. During local frontend development, `api-client/` can target either `backend/` or MSW mock handlers.
 
 ## Sub-Components
 
@@ -45,13 +55,15 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> Setup: GET /v1/meta
-    Setup --> InProgress: POST /v1/quizzes -> createQuizSession()
-    InProgress --> Answered: submitAnswer() -> checkAnswer()
-    Answered --> InProgress: nextQuestion() (more items)
-    Answered --> Completed: nextQuestion() (last item)
+    Setup --> InProgress: POST /v1/quizzes<br/>createQuizSession()
+    InProgress --> Answered: submitAnswer()<br/>checkAnswer()
+    Answered --> InProgress: nextQuestion()<br/>(more items)
+    Answered --> Completed: nextQuestion()<br/>(last item)
     Completed --> Setup: Start new quiz
 ```
 *Client quiz session lifecycle driven by `packages/quiz-core/` state helpers.*
+
+`App.tsx` fetches `/v1/meta` for `Setup` and calls `createQuizSession` on `POST /v1/quizzes` success to enter `InProgress`. Each user submission triggers `submitAnswer` and `checkAnswer`, advancing via `nextQuestion` until the last item moves the session to `Completed`.
 
 ## Testing & Verification
 
