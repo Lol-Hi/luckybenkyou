@@ -1,12 +1,12 @@
 # Production Deployment & Operations Runbook
 
-This runbook covers initial cloud provisioning, GitHub Actions configuration, initial bootstrap, and rollback procedures for LuckyBenkyou's production stack (see [ADR 0013](adr/0013-hosting-and-deployment.md)):
+This runbook covers initial cloud provisioning, GitHub Actions configuration, initial bootstrap, and rollback procedures for LuckyBenkyou's production stack (see [ADR 0014](adr/0014-aws-lambda-backend-hosting.md)):
 
 - **Database:** Supabase Postgres in Singapore (`ap-southeast-1`)
-- **Backend API:** Google Cloud Run in Singapore (`asia-southeast1`)
+- **Backend API:** AWS Lambda (`provided.al2023`, `arm64`) + Function URL in Singapore (`ap-southeast-1`)
 - **Web SPA:** Vercel (`apps/web`)
 
-All three hosting regions are co-located (`ap-southeast-1` / `asia-southeast1`) to keep snapshot loading between Cloud Run and Postgres fast and minimize cross-region egress.
+All backend and database components run in **Singapore (`ap-southeast-1`)** to keep snapshot loading between Lambda and Postgres fast and keep the entire stack within permanent Always Free limits (`$0/month`).
 
 ---
 
@@ -37,7 +37,7 @@ All three hosting regions are co-located (`ap-southeast-1` / `asia-southeast1`) 
    - `data-pipeline` connects directly and relies on role inheritance from `pipeline_writer`.
 
 4. **Obtain Supavisor session pooler connection strings (port `5432`, IPv4):**
-   - GitHub-hosted runners and default serverless containers do not support IPv6-only direct Supabase hosts (`db.<ref>.supabase.co`). Always use the **Supavisor Session Pooler** (IPv4, port **`5432`** — **not** transaction mode on port `6543`, because `data-pipeline` uses `COPY` and `backend` uses `SET LOCAL ROLE` and prepared statements).
+   - GitHub-hosted runners and Lambda functions without VPC NAT do not use IPv6-only direct Supabase hosts (`db.<ref>.supabase.co`). Always use the **Supavisor Session Pooler** (IPv4, port **`5432`** — **not** transaction mode on port `6543`, because `data-pipeline` uses `COPY` and `backend` uses `SET LOCAL ROLE` and prepared statements).
    - In the Supabase Dashboard, click **Connect -> Connection String -> Method: Session pooler** and substitute the role usernames in `<role>.<project_ref>` format:
 
    ```text
@@ -49,115 +49,200 @@ All three hosting regions are co-located (`ap-southeast-1` / `asia-southeast1`) 
 
 ---
 
-## 2. Google Cloud Platform Setup (`asia-southeast1`)
+## 2. AWS Lambda & GitHub OIDC Setup (`ap-southeast-1`)
 
-Set shell placeholders before running the provisioning commands below:
+You can run all commands below in **AWS CloudShell** (open the AWS Console in **Singapore `ap-southeast-1`** and click the `>_` terminal icon in the top bar) — no local AWS CLI installation is required.
+
+Set shell placeholders first:
 
 ```sh
-export GCP_PROJECT_ID="<your-gcp-project-id>"
-export GCP_REGION="asia-southeast1"
-export CLOUD_RUN_SERVICE="luckybenkyou-api"
-export GITHUB_REPO="<owner>/luckybenkyou"
+export AWS_REGION="ap-southeast-1"
+export LAMBDA_FUNCTION_NAME="luckybenkyou-api"
+export GITHUB_REPO="Lol-Hi/luckybenkyou"   # Exact GitHub casing required for OIDC!
+export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 ```
 
-1. **Enable required APIs:**
+1. **Create the GitHub OIDC Identity Provider (one-time per AWS account):**
 
    ```sh
-   gcloud services enable \
-     run.googleapis.com \
-     artifactregistry.googleapis.com \
-     iamcredentials.googleapis.com \
-     monitoring.googleapis.com \
-     --project="$GCP_PROJECT_ID"
+   aws iam create-open-id-connect-provider \
+     --url "https://token.actions.githubusercontent.com" \
+     --client-id-list "sts.amazonaws.com" || true
    ```
 
-2. **Create the Artifact Registry Docker repository:**
+   *(If this AWS account already has the GitHub OIDC provider configured, the `|| true` skips creation cleanly.)*
+
+2. **Create the least-privilege GitHub Actions deployer IAM Role:**
 
    ```sh
-   gcloud artifacts repositories create luckybenkyou \
-     --repository-format=docker \
-     --location="$GCP_REGION" \
-     --description="LuckyBenkyou backend container images" \
-     --project="$GCP_PROJECT_ID"
+   cat > /tmp/github-trust.json <<EOF
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": {
+           "Federated": "arn:aws:iam::${AWS_ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"
+         },
+         "Action": "sts:AssumeRoleWithWebIdentity",
+         "Condition": {
+           "StringEquals": {
+             "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
+           },
+           "StringLike": {
+             "token.actions.githubusercontent.com:sub": [
+               "repo:${GITHUB_REPO}:ref:refs/heads/main",
+               "repo:${GITHUB_REPO}:environment:production-deploy"
+             ]
+           }
+         }
+       }
+     ]
+   }
+   EOF
+
+   aws iam create-role \
+     --role-name luckybenkyou-github-deployer \
+     --assume-role-policy-document file:///tmp/github-trust.json
+
+   cat > /tmp/github-deploy-policy.json <<EOF
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": [
+           "lambda:UpdateFunctionCode",
+           "lambda:UpdateFunctionConfiguration",
+           "lambda:PublishVersion",
+           "lambda:UpdateAlias",
+           "lambda:GetFunction",
+           "lambda:GetFunctionConfiguration",
+           "lambda:GetFunctionUrlConfig"
+         ],
+         "Resource": "arn:aws:lambda:${AWS_REGION}:${AWS_ACCOUNT_ID}:function:${LAMBDA_FUNCTION_NAME}*"
+       }
+     ]
+   }
+   EOF
+
+   aws iam put-role-policy \
+     --role-name luckybenkyou-github-deployer \
+     --policy-name luckybenkyou-lambda-deploy \
+     --policy-document file:///tmp/github-deploy-policy.json
    ```
 
-   Images are pushed to `asia-southeast1-docker.pkg.dev/<GCP_PROJECT_ID>/luckybenkyou/<CLOUD_RUN_SERVICE>:<sha>`.
-
-3. **Create the deployment Service Account and grant IAM roles:**
+3. **Create the Lambda execution role and 14-day CloudWatch log group:**
 
    ```sh
-   gcloud iam service-accounts create luckybenkyou-deployer \
-     --display-name="LuckyBenkyou GitHub Actions Deployer" \
-     --project="$GCP_PROJECT_ID"
+   cat > /tmp/lambda-trust.json <<'EOF'
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Principal": { "Service": "lambda.amazonaws.com" },
+         "Action": "sts:AssumeRole"
+       }
+     ]
+   }
+   EOF
 
-   export SA_EMAIL="luckybenkyou-deployer@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+   aws iam create-role \
+     --role-name luckybenkyou-api-exec \
+     --assume-role-policy-document file:///tmp/lambda-trust.json
 
-   for role in \
-     roles/run.admin \
-     roles/artifactregistry.writer \
-     roles/iam.serviceAccountUser
-   do
-     gcloud projects add-iam-policy-binding "$GCP_PROJECT_ID" \
-       --member="serviceAccount:${SA_EMAIL}" \
-       --role="$role"
-   done
+   aws iam attach-role-policy \
+     --role-name luckybenkyou-api-exec \
+     --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+   aws logs create-log-group \
+     --region "$AWS_REGION" \
+     --log-group-name "/aws/lambda/${LAMBDA_FUNCTION_NAME}" || true
+
+   aws logs put-retention-policy \
+     --region "$AWS_REGION" \
+     --log-group-name "/aws/lambda/${LAMBDA_FUNCTION_NAME}" \
+     --retention-in-days 14
    ```
 
-4. **Configure Workload Identity Federation (WIF) for keyless GitHub OIDC:**
+   *(Wait ~10 seconds after creating `luckybenkyou-api-exec` before creating the Lambda function so IAM propagates.)*
+
+4. **Create the Lambda function (`provided.al2023`, `arm64`), `live` alias, and Function URL:**
 
    ```sh
-   export GCP_PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
+   printf '#!/bin/sh\necho "bootstrap placeholder"\n' > /tmp/bootstrap
+   chmod +x /tmp/bootstrap
+   zip -j /tmp/placeholder.zip /tmp/bootstrap
 
-   gcloud iam workload-identity-pools create github-actions \
-     --location="global" \
-     --display-name="GitHub Actions Pool" \
-     --project="$GCP_PROJECT_ID"
+   EXEC_ROLE_ARN="arn:aws:iam::${AWS_ACCOUNT_ID}:role/luckybenkyou-api-exec"
 
-   gcloud iam workload-identity-pools providers create-oidc github \
-     --location="global" \
-     --workload-identity-pool="github-actions" \
-     --display-name="GitHub OIDC Provider" \
-     --issuer-uri="https://token.actions.githubusercontent.com" \
-     --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository" \
-     --attribute-condition="assertion.repository=='${GITHUB_REPO}'" \
-     --project="$GCP_PROJECT_ID"
+   aws lambda create-function \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --runtime provided.al2023 \
+     --architectures arm64 \
+     --handler bootstrap \
+     --role "$EXEC_ROLE_ARN" \
+     --zip-file fileb:///tmp/placeholder.zip \
+     --memory-size 256 \
+     --timeout 15
 
-   gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
-     --role="roles/iam.workloadIdentityUser" \
-     --member="principalSet://iam.googleapis.com/projects/${GCP_PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-actions/attribute.repository/${GITHUB_REPO}" \
-     --project="$GCP_PROJECT_ID"
+   aws lambda wait function-active-v2 \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME"
+
+   aws lambda create-alias \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --name live \
+     --function-version 1
+
+   aws lambda create-function-url-config \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --qualifier live \
+     --auth-type NONE
+
+   aws lambda add-permission \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --qualifier live \
+     --statement-id FunctionURLAllowPublicAccess \
+     --action lambda:InvokeFunctionUrl \
+     --principal "*" \
+     --function-url-auth-type NONE
+
+   aws lambda add-permission \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --qualifier live \
+     --statement-id FunctionURLInvokeAllowPublicAccess \
+     --action lambda:InvokeFunction \
+     --principal "*" \
+     --invoked-via-function-url
    ```
 
-   Record the full provider resource name for `GCP_WORKLOAD_IDENTITY_PROVIDER`:
+   > **Important:** Do **not** configure CORS on the Lambda Function URL itself. The Go API (`backend/internal/api/middleware.go`) owns `Access-Control-Allow-Origin` and `OPTIONS` preflight headers; enabling Function URL CORS as well causes duplicate-header browser errors.
+
+5. **Print `AWS_ROLE_ARN` and your permanent `VITE_API_BASE_URL`:**
 
    ```sh
-   gcloud iam workload-identity-pools providers describe github \
-     --location="global" \
-     --workload-identity-pool="github-actions" \
-     --format="value(name)" \
-     --project="$GCP_PROJECT_ID"
+   echo "AWS_ROLE_ARN=arn:aws:iam::${AWS_ACCOUNT_ID}:role/luckybenkyou-github-deployer"
+   FUNC_URL="$(aws lambda get-function-url-config \
+     --region "$AWS_REGION" \
+     --function-name "$LAMBDA_FUNCTION_NAME" \
+     --qualifier live \
+     --query 'FunctionUrl' \
+     --output text)"
+   echo "VITE_API_BASE_URL=${FUNC_URL%/}"
    ```
 
-5. **Cloud Run Service Configuration:**
-   `.github/workflows/deploy-backend.yml` creates and updates `luckybenkyou-api` in `asia-southeast1` from `backend/Dockerfile` with:
-   - `--allow-unauthenticated` (public REST API consumed by browsers/mobile)
-   - `--port=8080`
-   - `--min-instances=0` (scales to zero when idle)
-   - `--max-instances=3`
-   - `DB_ROLE=backend_reader`
-   - `CORS_ALLOWED_ORIGINS` (from GitHub Repository Variable)
-   - `BACKEND_DB_URL` (from GitHub Secret; alternatively, store in GCP Secret Manager and bind via `secrets:` in `deploy-cloudrun@v2` if you prefer GCP-managed secret rotation)
+   Save `VITE_API_BASE_URL` (with **no trailing slash**). Unlike Cloud Run, the Function URL is assigned immediately at creation time.
 
-   Note: `google-github-actions/deploy-cloudrun@v2` parses `env_vars` with commas as delimiters unless escaped. If `CORS_ALLOWED_ORIGINS` contains multiple origins, escape commas as `\,` in the variable value or configure a single canonical origin.
-
-6. **Cloud Monitoring Uptime Check (`GET /v1/health`):**
-   - In Cloud Console -> **Monitoring -> Uptime Checks -> Create Uptime Check**:
-     - **Protocol:** HTTPS
-     - **Resource Type:** URL
-     - **Hostname:** `<cloud-run-service-host>` (from the Cloud Run service URL)
-     - **Path:** `/v1/health`
-     - **Check Frequency:** `5 minutes` (or `15 minutes` to minimize cold-start invocations when `min-instances=0`)
-     - **Response Validation:** HTTP `200` (optional JSON body check for `"status":"ok"`).
+6. **Cost-Free Guardrails:**
+   - **Zero-Spend Budget Alert (free):** In AWS Console -> **Billing and Cost Management -> Budgets -> Create budget -> Zero spend budget**, enter your email so AWS alerts you immediately if any charge exceeds `$0.01`.
+   - **Avoid paid add-ons:** Do **not** attach the Lambda function to a VPC (avoids NAT Gateway charges), do **not** create an API Gateway, and do **not** use CloudWatch Synthetics Canaries (billed per run). If you want uptime monitoring on `GET /v1/health`, use a free external monitor (e.g., UptimeRobot free tier) — this also keeps Supabase's free tier from auto-pausing after 7 days of zero traffic.
 
 ---
 
@@ -176,7 +261,7 @@ export GITHUB_REPO="<owner>/luckybenkyou"
    - `headers`: sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and `X-Frame-Options: DENY`.
 
 3. **Environment variables & credentials:**
-   - In Vercel **Project Settings -> Environment Variables**, add `VITE_API_BASE_URL` for both **Production** and **Preview** environments pointing to your Cloud Run HTTPS URL (required for Vercel's automatic PR preview builds).
+   - In Vercel **Project Settings -> Environment Variables**, add `VITE_API_BASE_URL` for both **Production** and **Preview** environments pointing to your Lambda Function URL (no trailing slash).
    - Retrieve `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from `.vercel/project.json` after running `vercel link` locally (or from Vercel Project/Team Settings), and create a `VERCEL_TOKEN` in **Vercel Account Settings -> Tokens**.
 
 ---
@@ -191,7 +276,7 @@ Create these three environments under **Repository Settings -> Environments** (e
 |---|---|---|
 | `production-db` | `.github/workflows/db-migrate.yml` | Gates `supabase db push` migrations |
 | `production-data` | `.github/workflows/pipeline-refresh.yml` (`promote` job) | Gates atomic `staging -> live` dataset promotion after diff inspection |
-| `production-deploy` | `.github/workflows/deploy-backend.yml`, `.github/workflows/deploy-web.yml` | Gates production Cloud Run and Vercel deployments |
+| `production-deploy` | `.github/workflows/deploy-backend.yml`, `.github/workflows/deploy-web.yml` | Gates production AWS Lambda and Vercel deployments |
 
 ### GitHub Secrets
 
@@ -204,8 +289,7 @@ Configure under **Repository Settings -> Secrets and variables -> Actions -> Sec
 | `SUPABASE_DB_PASSWORD` | Repo or `production-db` | Production Supabase `postgres` database password for CLI migrations |
 | `PIPELINE_DB_URL` | **Repository** | Supavisor session pooler URI (port `5432`) for the `pipeline_writer`-inheriting login role |
 | `BACKEND_DB_URL` | Repo or `production-deploy` | Supavisor session pooler URI (port `5432`) for the `backend_reader`-inheriting login role |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Repo or `production-deploy` | Full WIF provider resource name (`projects/<num>/locations/global/workloadIdentityPools/github-actions/providers/github`) |
-| `GCP_SERVICE_ACCOUNT` | Repo or `production-deploy` | Deployer service account email (`luckybenkyou-deployer@<project>.iam.gserviceaccount.com`) |
+| `AWS_ROLE_ARN` | Repo or `production-deploy` | IAM deployer role ARN (`arn:aws:iam::<account>:role/luckybenkyou-github-deployer`) |
 | `VERCEL_TOKEN` | Repo or `production-deploy` | Vercel API token for `vercel pull` / `build` / `deploy` |
 | `VERCEL_ORG_ID` | Repo or `production-deploy` | Vercel organization / team ID |
 | `VERCEL_PROJECT_ID` | Repo or `production-deploy` | Vercel project ID for `apps/web` |
@@ -216,11 +300,10 @@ Configure under **Repository Settings -> Secrets and variables -> Actions -> Var
 
 | Variable | Example / Default | Description |
 |---|---|---|
-| `GCP_PROJECT_ID` | `luckybenkyou-prod` | GCP project hosting Artifact Registry and Cloud Run |
-| `GCP_REGION` | `asia-southeast1` | GCP region for Artifact Registry and Cloud Run |
-| `CLOUD_RUN_SERVICE` | `luckybenkyou-api` | Cloud Run service name |
-| `CORS_ALLOWED_ORIGINS` | `https://luckybenkyou.vercel.app` | Allowed browser origins passed to the Go API |
-| `VITE_API_BASE_URL` | `https://luckybenkyou-api-<hash>-as.a.run.app` | Public Cloud Run API URL baked into the Vite bundle |
+| `AWS_REGION` | `ap-southeast-1` | AWS region hosting the Lambda function |
+| `LAMBDA_FUNCTION_NAME` | `luckybenkyou-api` | AWS Lambda function name |
+| `CORS_ALLOWED_ORIGINS` | `https://luckybenkyou.vercel.app` | Comma-separated allowed browser origins passed to the Go API |
+| `VITE_API_BASE_URL` | `https://<id>.lambda-url.ap-southeast-1.on.aws` | Public Lambda Function URL (no trailing slash) baked into the Vite bundle |
 | `ENABLE_AUTO_DEPLOY` | `true` (leave unset until bootstrapped) | Set to `'true'` to enable automatic `push` to `main` deploys in `db-migrate.yml`, `deploy-backend.yml`, and `deploy-web.yml` |
 
 ---
@@ -229,36 +312,37 @@ Configure under **Repository Settings -> Secrets and variables -> Actions -> Var
 
 Leave `ENABLE_AUTO_DEPLOY` unset until all steps below succeed. Run each workflow manually via **Actions -> \<Workflow\> -> Run workflow** (`workflow_dispatch`):
 
-1. **Provision accounts & GitHub config:** Complete Sections 1–4 (except creating Postgres login roles and setting `VITE_API_BASE_URL` / `CORS_ALLOWED_ORIGINS`, which depend on step 2 and step 5).
+1. **Provision accounts & GitHub config:** Complete Sections 1–4 (except creating Postgres login roles and setting `CORS_ALLOWED_ORIGINS`, which depend on step 2 and step 6). `VITE_API_BASE_URL` is already known from Section 2.5.
 2. **Run `DB Migrate` (`db-migrate.yml`):** Applies `supabase/migrations/` to production, creating the `content` schema, tables, functions, and `NOLOGIN` roles `backend_reader` and `pipeline_writer`.
 3. **Create Postgres login roles:** Run the `CREATE ROLE` + `GRANT` SQL in Section 1.3 via the Supabase SQL Editor, then store `PIPELINE_DB_URL` and `BACKEND_DB_URL` in GitHub Secrets.
 4. **Run `Monthly Data Pipeline Refresh` (`pipeline-refresh.yml`):** Trigger with `levels=N5` (or desired levels). Inspect the staging diff summary, then approve the `production-data` environment gate so `promote` marks the first `live` dataset.
    - *Important:* `deploy-backend.yml` checks `GET /v1/health`, which returns HTTP `503` until a `live` dataset exists in `content.dataset_versions`.
-5. **Run `Deploy Backend` (`deploy-backend.yml`):** Builds `backend/Dockerfile`, pushes to Artifact Registry, deploys to Cloud Run (`asia-southeast1`), and verifies `GET /v1/health` returns HTTP `200`. Note the resulting Cloud Run URL.
-6. **Wire frontend/backend URLs:**
-   - Set `VITE_API_BASE_URL` in GitHub Repository Variables and Vercel Environment Variables to the Cloud Run URL.
-   - Set `CORS_ALLOWED_ORIGINS` in GitHub Repository Variables to your Vercel production domain (and re-run `deploy-backend.yml` once after your Vercel URL is known).
-7. **Run `Deploy Web` (`deploy-web.yml`):** Pulls Vercel config, runs `vercel build --prod`, and deploys `apps/web` to Vercel production.
-8. **Enable automatic deploys:** Set GitHub Repository Variable `ENABLE_AUTO_DEPLOY` to `true`.
+5. **Run `Deploy Backend` (`deploy-backend.yml`):** Cross-compiles `cmd/lambda` (`arm64`), uploads `function.zip`, publishes a new Lambda version, updates the `live` alias, and verifies `GET /v1/health` returns HTTP `200`.
+6. **Run `Deploy Web` (`deploy-web.yml`) & wire CORS:**
+   - Run `deploy-web.yml` (`workflow_dispatch`) to deploy `apps/web` to Vercel production.
+   - Set `CORS_ALLOWED_ORIGINS` in GitHub Repository Variables to your Vercel production domain (and any preview origin pattern if needed), then re-run `deploy-backend.yml` once so the Lambda env var picks it up.
+7. **Enable automatic deploys:** Set GitHub Repository Variable `ENABLE_AUTO_DEPLOY` to `true`.
 
 ---
 
 ## 6. Rollback Procedures
 
-### Backend (Cloud Run Revision Rollback)
+### Backend (AWS Lambda Alias Rollback)
 
-List recent revisions and shift 100% of traffic back to the last healthy revision:
+List published versions and shift the `live` alias back to the previous healthy version in one command:
 
 ```sh
-gcloud run revisions list \
-  --service="$CLOUD_RUN_SERVICE" \
-  --region="$GCP_REGION" \
-  --project="$GCP_PROJECT_ID"
+aws lambda list-versions-by-function \
+  --region "${AWS_REGION:-ap-southeast-1}" \
+  --function-name "${LAMBDA_FUNCTION_NAME:-luckybenkyou-api}" \
+  --query 'Versions[].{Version:Version,Modified:LastModified,Description:Description}' \
+  --output table
 
-gcloud run services update-traffic "$CLOUD_RUN_SERVICE" \
-  --region="$GCP_REGION" \
-  --project="$GCP_PROJECT_ID" \
-  --to-revisions="<PREVIOUS_HEALTHY_REVISION>=100"
+aws lambda update-alias \
+  --region "${AWS_REGION:-ap-southeast-1}" \
+  --function-name "${LAMBDA_FUNCTION_NAME:-luckybenkyou-api}" \
+  --name live \
+  --function-version "<PREVIOUS_HEALTHY_VERSION>"
 ```
 
 ### Dataset (Re-promoting a Retired Version)
@@ -286,7 +370,7 @@ Retired datasets remain in `content.dataset_versions` unless explicitly pruned b
    COMMIT;
    ```
 
-3. The Go backend polls `content.dataset_versions` every `RELOAD_INTERVAL` (default `30s`) and swaps its in-memory snapshot automatically without restarting Cloud Run. Verify via `GET /v1/health` (`dataset_version` matches `<PREVIOUS_VERSION_ID>`).
+3. Warm Lambda instances refresh lazily on the first request after `RELOAD_INTERVAL` (default `30s`) and swap their in-memory snapshot automatically without redeploying. Verify via `GET /v1/health` (`dataset_version` matches `<PREVIOUS_VERSION_ID>`).
 
 ### Web (Vercel Instant Rollback)
 

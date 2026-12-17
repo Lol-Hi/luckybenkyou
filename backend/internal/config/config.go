@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ type Config struct {
 	Port               string
 	DatabaseURL        string
 	DBRole             string
+	DBMaxConns         int32
 	ReloadInterval     time.Duration
 	MaxDepth           int
 	CORSAllowedOrigins []string
@@ -52,6 +54,15 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	dbRole := ""
 	if v, ok := lookup("DB_ROLE"); ok {
 		dbRole = strings.TrimSpace(v)
+	}
+
+	var dbMaxConns int32
+	if v, ok := lookup("DB_MAX_CONNS"); ok && strings.TrimSpace(v) != "" {
+		n, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil || n < 0 || n > math.MaxInt32 {
+			return Config{}, fmt.Errorf("invalid DB_MAX_CONNS %q", v)
+		}
+		dbMaxConns = int32(n)
 	}
 
 	reloadInterval := defaultReloadInterval
@@ -91,6 +102,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		Port:               port,
 		DatabaseURL:        strings.TrimSpace(dbURL),
 		DBRole:             dbRole,
+		DBMaxConns:         dbMaxConns,
 		ReloadInterval:     reloadInterval,
 		MaxDepth:           maxDepth,
 		CORSAllowedOrigins: origins,

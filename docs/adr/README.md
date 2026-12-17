@@ -14,4 +14,5 @@
 | [0010](0010-react-and-expo-clients.md) | Build web in React and mobile in React Native (Expo) | Accepted |
 | [0011](0011-single-answer-policy.md) | Enforce a single accepted answer per blank in v1 | Accepted |
 | [0012](0012-contract-change-process.md) | Require ADR proposals before modifying `spec/` outside contract work | Accepted |
-| [0013](0013-hosting-and-deployment.md) | Host DB on Supabase (`ap-southeast-1`), API on Cloud Run (`asia-southeast1`), and web on Vercel | Accepted |
+| [0013](0013-hosting-and-deployment.md) | Host DB on Supabase (`ap-southeast-1`), API on Cloud Run (`asia-southeast1`), and web on Vercel | Superseded by 0014 |
+| [0014](0014-aws-lambda-backend-hosting.md) | Host Go API on AWS Lambda (`ap-southeast-1`) + Function URL for permanent zero-cost hosting | Accepted |
