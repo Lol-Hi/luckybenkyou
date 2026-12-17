@@ -26,7 +26,9 @@ flowchart LR
 ```
 *Stage-by-stage data pipeline from OpenJLPT fetch and template expansion through validation to Postgres loading.*
 
-`data-pipeline/` reads external `OpenJLPT` JSON and local `templates/grammar/` files, then runs normalization, expansion, pool building, and validation internally. Once validated against `spec/`, `load/postgres.py` writes the versioned dataset into `supabase/` `content.*` tables.
+- **Inputs:** Reads external `OpenJLPT` JSON and local `templates/grammar/` files.
+- **Processing:** Normalizes vocabulary, expands templates, builds candidate pools, and detects sibling exclusions inside `data-pipeline/`.
+- **Validation & Load:** Validates all artifacts against `spec/`, then writes versioned rows to `supabase/` `content.*`.
 
 ## Sub-Components
 
@@ -59,7 +61,9 @@ flowchart TD
 ```
 *Expansion of one raw grammar template into deterministic, collision-free `ExpandedGrammarForm` variants.*
 
-`expand_templates` resolves `form`, `forms`, and `vary` expressions against `spec/forms.yaml` aliases. It evaluates `follows` slot links to compute `result_features` and generates collision-free form IDs.
+- **Alias Resolution:** `resolve_alias_expr()` expands `form`, `forms`, and `vary` strings against `spec/forms.yaml`.
+- **Variant Product:** Takes the Cartesian product of expanded slot variants for the template.
+- **Head & IDs:** `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`.
 
 ### Pools, Nested Candidates & Siblings
 - **Purpose:** Precomputes candidate vocab pools, valid nested forms, and sibling particle exclusions.
@@ -108,7 +112,9 @@ sequenceDiagram
 ```
 *Staging load, diff inspection, and atomic promotion flow against Supabase Postgres.*
 
-`cli.py` orchestrates three separate steps through `load/postgres.py` so operators can inspect diffs before promoting. Only `promote_version` touches the `live` pointer, swapping `staging` to `live` inside a single Postgres transaction.
+- **CLI (`cli.py`):** Orchestrates staging load, diff preview, and promotion as separate steps for operator review.
+- **Loader (`load/postgres.py`):** Inserts `staging` rows via pipelined `INSERT` and queries ID diffs against `live`.
+- **Database (`supabase/`):** Swaps `staging` to `live` atomically inside `content.promote_dataset_version`.
 
 ## Testing & Verification
 

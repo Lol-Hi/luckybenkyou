@@ -16,7 +16,7 @@ flowchart TD
 ```
 *One-sentence caption (≤20 words) describing the system overview.*
 
-<!-- 2–3 sentences explaining key interactions, plus brief 1-line role bullets if roles are not covered below. -->
+- <!-- Bullet per component role or interaction (≤20 words per sentence). -->
 
 ## Key Architectural Properties
 
@@ -37,7 +37,7 @@ sequenceDiagram
 ```
 *One-sentence caption (≤20 words) describing the cross-component quiz flow.*
 
-<!-- 2–3 sentences explaining the cross-component boundary, linking to ../backend/dev-guide.md#quiz-request-lifecycle for internals. -->
+- <!-- Bullet per cross-component interaction; link to ../backend/dev-guide.md#quiz-request-lifecycle for internals. -->
 
 ## Components
 

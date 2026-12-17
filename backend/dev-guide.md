@@ -22,7 +22,9 @@ flowchart LR
 ```
 *Package dependencies inside the Go backend from entrypoints and OpenAPI handlers down to Postgres and quiz assembly.*
 
-`cmd/api` and `cmd/lambda` boot the server and delegate all HTTP routing to `internal/api`. Inside `internal/`, `content` reads snapshots from `supabase/` via `store`, while `generator`, `conjugation`, and `blanker` assemble quizzes in memory.
+- **Entrypoints (`cmd/api`, `cmd/lambda`):** Boot the runtime and delegate HTTP routing to `internal/api`.
+- **Snapshot (`content`, `store`):** Read `live` `content.*` tables from `supabase/` into memory.
+- **Assembly (`generator`, `conjugation`, `blanker`):** Sample forms, inflect words, and blank target slots in memory.
 
 ## Sub-Components
 
@@ -58,7 +60,9 @@ flowchart LR
 ```
 *Runtime conjugation pipeline from compiled spec rules through step application to furigana segment alignment.*
 
-At build time, `genrules` compiles `forms.yaml`, `steps.yaml`, and `rules.yaml` into `rules_gen.go`. At request time, `Conjugate` resolves ordered morphological steps, mutates surface and kana strings together, and aligns kanji/okurigana spans.
+- **Build-Time Codegen:** `genrules` compiles `spec/conjugation/` YAML files into `rules_gen.go`.
+- **Step Resolution:** `resolveSteps()` and `applyRuleStep()` mutate surface and kana strings together.
+- **Furigana Split:** `SplitFurigana()` aligns kanji and okurigana spans into `Result.Segments`.
 
 ### Quiz Generator
 - **Purpose:** Filters forms, samples deterministically with PCG, and fills slots recursively.
@@ -101,8 +105,6 @@ sequenceDiagram
     API-->>-Client: 200 OK (Quiz JSON)
 ```
 *Internal backend flow for `POST /v1/quizzes` from OpenAPI validation through snapshot read, generation, conjugation, and blanking.*
-
-`api` handles incoming HTTP requests, reads the active `Snapshot` from `content`, and coordinates `generator` and `blanker` in memory.
 
 - **`api`:** Validates OpenAPI inputs (`level`, `topics`, `quiz_types`, `mode`, `count`, `seed`) and serializes the `Quiz` response.
 - **`content`:** Returns the active immutable `*Snapshot` without blocking or querying Postgres.

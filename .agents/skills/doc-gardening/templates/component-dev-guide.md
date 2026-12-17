@@ -14,7 +14,7 @@ flowchart LR
 ```
 *One-sentence caption (≤20 words) explaining how the sub-components connect.*
 
-<!-- 2–3 sentences explaining how sub-components interact with each other and external components. -->
+- <!-- Bullet per key interaction or sub-component boundary (≤20 words per sentence). -->
 
 ## Sub-Components
 
@@ -22,7 +22,7 @@ flowchart LR
 - **Purpose:** <!-- One sentence. -->
 - **Key files:** [`path/to/file`](path/to/file)
 
-<!-- Add a Mermaid diagram here if this sub-component introduces a new concept, followed by a caption and 2–3 sentence explanation. -->
+<!-- Add a Mermaid diagram here if this sub-component introduces a new concept, followed by a caption and bullet-point explanation. -->
 
 <!-- Short implementation notes (≤20 words/sentence, ≤3 sentences/paragraph; snippets ≤15 lines only if needed). -->
 
@@ -43,7 +43,7 @@ sequenceDiagram
 ```
 *One-sentence caption (≤20 words) explaining the flow.*
 
-<!-- 2–3 sentences explaining key interactions, plus 1-line role bullets if roles are not covered under Sub-Components. -->
+- <!-- Bullet per key step or participant role (≤20 words per sentence). -->
 
 ## Testing & Verification
 

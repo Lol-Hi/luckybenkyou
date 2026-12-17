@@ -81,7 +81,9 @@ erDiagram
 ```
 *Entity-relationship diagram of the versioned `content` schema tables and foreign-key relationships.*
 
-`dataset_versions` partitions all seven child tables via `dataset_version` with `ON DELETE CASCADE`. Each `grammar_templates` row expands into `grammar_forms`, whose `grammar_slots` link to `candidate_pools` (`pool_members`) or nested `slot_grammar_candidates`.
+- **Version Partitioning:** `dataset_versions` partitions all seven child tables via `dataset_version` with `ON DELETE CASCADE`.
+- **Template Expansion:** Each `grammar_templates` row expands into `grammar_forms` with ordered `grammar_slots`.
+- **Slot Filling:** `grammar_slots` branch to `candidate_pools` (`pool_members`) for vocab or `slot_grammar_candidates` for nested forms.
 
 ## `content` Tables
 

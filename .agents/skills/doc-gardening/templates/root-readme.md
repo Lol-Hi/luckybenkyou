@@ -16,7 +16,7 @@ flowchart LR
 ```
 *One-sentence caption (≤20 words) explaining what the architecture diagram shows.*
 
-<!-- 2–3 sentences explaining how contracts, offline processing, database, backend, and clients interact. -->
+- <!-- Bullet per key interaction or component role (≤20 words per sentence). -->
 
 ## Prerequisites
 

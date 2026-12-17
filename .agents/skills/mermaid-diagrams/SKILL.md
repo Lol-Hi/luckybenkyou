@@ -61,7 +61,8 @@ sequenceDiagram
 ```
 *Example sequence diagram showing component box grouping and activation bars.*
 
-`Client` sends a quiz request to `internal/api`, which calls `internal/generator` inside `backend/`. Activation bars highlight each participant's active span, so internal return arrows can stay omitted.
+- **API (`internal/api`):** Receives `POST /v1/quizzes`, delegates to `internal/generator`, and returns `200 OK`.
+- **Generator (`internal/generator`):** Assembles the quiz inside an active lifeline so return arrows stay optional.
 
 ```mermaid
 flowchart LR
@@ -75,7 +76,8 @@ flowchart LR
 ```
 *Example flowchart showing subgraph grouping and wrapped Markdown-string labels.*
 
-`data-pipeline/` groups `fetch/openjlpt.py` and `load/postgres.py` inside one box, dropping the repeated folder prefix. The external arrow shows where data crosses into `supabase/`.
+- **Grouping:** `data-pipeline/` wraps `fetch/openjlpt.py` and `load/postgres.py`, dropping the repeated folder prefix.
+- **Boundary:** The external arrow shows where validated rows cross into `supabase/`.
 
 ## LuckyBenkyou Addendum
 
@@ -83,6 +85,6 @@ flowchart LR
 - **Clarity budget:** Show one concept per diagram with roughly 12 nodes maximum; split larger systems into overview and detail diagrams.
 - **Use real names:** Label nodes with real repository component, package, or file names.
 - **Caption every diagram:** Place a single-sentence italicized caption (20 words or fewer) directly below each diagram.
-- **Accompany with prose:** Follow the caption with a short explanation paragraph (3 sentences max) of key interactions. Add 1-line role bullets if roles are not covered nearby.
+- **Accompany with bullets:** Follow the caption with concise bullet points (1 per key interaction or role). Prefer bullets over multi-sentence paragraphs.
 
 > **LuckyBenkyou note:** Adapted from `softaworks/agent-toolkit` (`skills/mermaid-diagrams`, MIT License, Copyright (c) 2026 Leonardo Flores).

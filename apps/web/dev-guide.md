@@ -22,7 +22,9 @@ flowchart LR
 ```
 *Web and mobile apps share generated OpenAPI types and platform-agnostic quiz logic.*
 
-Both `apps/web/` and `apps/mobile/` depend on `packages/api-client/` for typed HTTP calls and `packages/quiz-core/` for grading and session state. During local frontend development, `api-client/` can target either `backend/` or MSW mock handlers.
+- **Apps (`apps/web/`, `apps/mobile/`):** Render quiz screens while sharing client and grading packages.
+- **Packages (`api-client/`, `quiz-core/`):** Provide typed `/v1/*` HTTP calls, answer grading, and session state.
+- **Backend Target:** `api-client/` calls `backend/` in production or MSW mocks during local development.
 
 ## Sub-Components
 
@@ -63,7 +65,9 @@ stateDiagram-v2
 ```
 *Client quiz session lifecycle driven by `packages/quiz-core/` state helpers.*
 
-`App.tsx` fetches `/v1/meta` for `Setup` and calls `createQuizSession` on `POST /v1/quizzes` success to enter `InProgress`. Each user submission triggers `submitAnswer` and `checkAnswer`, advancing via `nextQuestion` until the last item moves the session to `Completed`.
+- **Setup:** `App.tsx` loads `/v1/meta` and calls `createQuizSession` on `POST /v1/quizzes` success.
+- **InProgress → Answered:** User submissions trigger `submitAnswer()` and `checkAnswer()`.
+- **Completed:** `nextQuestion()` advances items until the last question transitions to the summary view.
 
 ## Testing & Verification
 

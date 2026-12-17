@@ -21,7 +21,9 @@ flowchart LR
 ```
 *Data flows from OpenJLPT and shared contracts through Postgres and the Go API to web and mobile clients.*
 
-`spec/` defines shared schemas, conjugation rules, and the OpenAPI contract for all components. `data-pipeline/` processes OpenJLPT data into versioned `supabase/` tables, which `backend/` reads at startup. Web and mobile clients call `backend/` over REST using shared TypeScript packages.
+- **Contracts (`spec/`):** Defines shared schemas, conjugation rules, and the OpenAPI contract for all components.
+- **Offline Pipeline (`data-pipeline/`):** Processes OpenJLPT data into versioned `supabase/` tables.
+- **Runtime (`backend/` & Clients):** `backend/` reads the live snapshot and serves quizzes over REST to `apps/web/` and `apps/mobile/`.
 
 ## Prerequisites
 

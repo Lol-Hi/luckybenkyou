@@ -32,8 +32,6 @@ flowchart TD
 ```
 *High-level LuckyBenkyou architecture across offline preprocessing, database, runtime API, shared packages, and clients.*
 
-`data-pipeline/` prepares grammatical datasets offline and publishes them to `supabase/`. `backend/` loads the active snapshot into memory and serves `/v1/*` endpoints to `apps/` clients.
-
 - **Contracts (`spec/`):** Defines feature bundles, JSON schemas, conjugation rules, and the OpenAPI v1 spec.
 - **Pipeline (`data-pipeline/`):** Cleans vocabulary, expands grammar templates, and promotes `content.*` datasets.
 - **Database (`supabase/`):** Hosts versioned `content.*` tables, least-privilege roles, and atomic promotion functions.
@@ -64,7 +62,9 @@ sequenceDiagram
 ```
 *Cross-component boundary showing offline snapshot loading from Postgres and in-memory quiz serving.*
 
-`backend/` syncs the `live` `content.*` snapshot from `supabase/` at startup or when `RELOAD_INTERVAL` expires. At request time, `backend/` serves `POST /v1/quizzes` from memory with zero database queries. For internal handler, generator, conjugator, and blanker steps, see [Quiz Request Lifecycle in `backend/dev-guide.md`](../backend/dev-guide.md#quiz-request-lifecycle).
+- **Snapshot Sync:** `backend/` loads the `live` `content.*` dataset from `supabase/` at startup or when `RELOAD_INTERVAL` expires.
+- **Quiz Serving:** `backend/` handles `POST /v1/quizzes` from memory with zero database round-trips.
+- **Internal Details:** See [Quiz Request Lifecycle in `backend/dev-guide.md`](../backend/dev-guide.md#quiz-request-lifecycle) for handler, generator, conjugator, and blanker steps.
 
 ## Components
 
