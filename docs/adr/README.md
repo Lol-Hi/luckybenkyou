@@ -14,3 +14,4 @@
 | [0010](0010-react-and-expo-clients.md) | Build web in React and mobile in React Native (Expo) | Accepted |
 | [0011](0011-single-answer-policy.md) | Enforce a single accepted answer per blank in v1 | Accepted |
 | [0012](0012-contract-change-process.md) | Require ADR proposals before modifying `spec/` outside contract work | Accepted |
+| [0013](0013-hosting-and-deployment.md) | Host DB on Supabase (`ap-southeast-1`), API on Cloud Run (`asia-southeast1`), and web on Vercel | Accepted |

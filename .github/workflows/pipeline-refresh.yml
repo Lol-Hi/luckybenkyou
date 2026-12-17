@@ -23,7 +23,6 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: true
-          working-directory: data-pipeline
 
       - name: Install dependencies
         working-directory: data-pipeline
@@ -82,7 +81,6 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: true
-          working-directory: data-pipeline
 
       - name: Install dependencies
         working-directory: data-pipeline
