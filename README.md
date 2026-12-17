@@ -67,3 +67,9 @@ just spec-check   # available after WP1
 > Contains data from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), which uses JMdict and KANJIDIC2 (EDRDG), Jonathan Waller's JLPT lists, and Tatoeba.
 
 See [docs/acknowledgements.md](docs/acknowledgements.md) for full dataset, upstream source, and MIT agent-skill attributions.
+
+## License
+
+- **Source code:** [MIT License](LICENSE).
+- **Vocabulary data & derivatives:** Sourced from [OpenJLPT](https://github.com/evanclan/OpenJLPT) under **CC BY-SA 4.0** (see [docs/acknowledgements.md](docs/acknowledgements.md) for upstream attributions).
+- **Vendored agent skills:** Licensed under their respective MIT notices in [docs/acknowledgements.md](docs/acknowledgements.md).
