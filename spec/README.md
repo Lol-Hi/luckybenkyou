@@ -1,6 +1,6 @@
 # Shared Contracts (`spec/`)
 
-Single source of truth for LuckyBenkyou across Python (`data-pipeline`), Go (`backend`), and TypeScript (`apps/*`, `packages/*`).
+Single source of truth for LuckyBenkyou across Python (`data-pipeline/`), Go (`backend/`), and TypeScript (`apps/*`, `packages/*`). See [`docs/dev-guide.md`](../docs/dev-guide.md) for how contracts bind the system.
 
 ## Contents
 
