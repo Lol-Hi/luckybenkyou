@@ -10,16 +10,31 @@ flowchart LR
     Tpl["`templates/
     grammar/`"] --> Expand
     subgraph dp["data-pipeline/"]
-        Fetch["fetch/openjlpt.py"] --> Vocab["process/vocab.py"]
-        Expand["process/expand.py"]
-        Vocab --> Pools["process/pools.py"]
-        Expand --> Pools
-        Expand --> Cand["process/candidates.py"]
-        Expand --> Sib["process/siblings.py"]
-        Pools --> Val["validate/validator.py"]
+        subgraph s_fetch["fetch/"]
+            Fetch["openjlpt.py"]
+        end
+        subgraph s_proc["process/"]
+            Vocab["vocab.py"]
+            Expand["expand.py"]
+            Pools["pools.py"]
+            Cand["candidates.py"]
+            Sib["siblings.py"]
+            Vocab --> Pools
+            Expand --> Pools
+            Expand --> Cand
+            Expand --> Sib
+        end
+        subgraph s_val["validate/"]
+            Val["validator.py"]
+        end
+        subgraph s_load["load/"]
+            Load["postgres.py"]
+        end
+        Fetch --> Vocab
+        Pools --> Val
         Cand --> Val
         Sib --> Val
-        Val --> Load["load/postgres.py"]
+        Val --> Load
     end
     Load --> DB[("`supabase/
     content.*`")]
@@ -51,12 +66,14 @@ flowchart LR
 ```mermaid
 flowchart TD
     Raw["`Raw Template
-    (form/forms/vary)`"] --> Alias["resolve_alias_expr()"]
-    Alias --> Prod["`Cartesian Product
-    of Slot Variants`"]
+    (form/forms/vary)`"] --> Alias["`resolve_alias_
+    expr()`"]
+    Alias --> Prod["`Cartesian product
+    of slot variants`"]
     Prod --> Follow["`resolve_result()
     via follows slot`"]
-    Follow --> FormID["`Collision-free form_id
+    Follow --> FormID["`Collision-free
+    form_id
     (template#slots)`"]
 ```
 *Expansion of one raw grammar template into deterministic, collision-free `ExpandedGrammarForm` variants.*
