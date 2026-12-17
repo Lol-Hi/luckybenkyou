@@ -1,6 +1,6 @@
 # Quiz Core Package (`packages/quiz-core/`)
 
-Platform-agnostic TypeScript helpers shared by `apps/web` and `apps/mobile` with zero DOM or React Native dependencies.
+Platform-agnostic TypeScript helpers shared by `apps/web/` and `apps/mobile/` with zero DOM or React Native dependencies. See [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for how client flows use these helpers.
 
 ## Commands
 
@@ -13,6 +13,6 @@ pnpm --filter @luckybenkyou/quiz-core build
 
 ## Exports
 
-- **Answer normalization & grading:** `normalizeAnswer(input)`, `checkAnswer(input, blank)` (NFKC normalization + whitespace collapsing, accepts either `answer` or `answer_kana`).
-- **Furigana segment helpers:** `segmentsToPlainText(segments, filledBlanks?)`, `segmentsToReading(segments, filledReadings?)`.
-- **Quiz session state helpers:** `createQuizSession`, `getCurrentQuizItem`, `submitAnswer`, `nextQuestion`, `getQuizSummary` (with types `QuizSessionState`, `QuizSessionStatus`, `QuizItemResult`, `QuizSummary`).
+- **Answer grading:** `normalizeAnswer(input)` and `checkAnswer(input, blank)` apply NFKC normalization and accept `answer` or `answer_kana`.
+- **Furigana helpers:** `segmentsToPlainText(segments, filledBlanks?)` and `segmentsToReading(segments, filledReadings?)`.
+- **Session state:** `createQuizSession`, `getCurrentQuizItem`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` (plus `QuizSessionState`, `QuizSessionStatus`, `QuizItemResult`, `QuizSummary`).

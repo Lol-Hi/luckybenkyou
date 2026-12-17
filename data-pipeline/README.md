@@ -1,17 +1,20 @@
 # Data Pipeline (`data-pipeline/`)
 
-Python pipeline (`luckybenkyou_pipeline`) that fetches vocabulary from [OpenJLPT](https://github.com/evanclan/OpenJLPT/), normalizes records, expands grammar templates into canonical feature bundles, builds deduplicated candidate pools and feature-aware nested grammar candidates, detects particle sibling `excluded_distractors`, validates output against `spec/`, and loads versioned datasets into Supabase Postgres `content.*` tables.
+Python pipeline (`luckybenkyou_pipeline`) that fetches [OpenJLPT](https://github.com/evanclan/OpenJLPT/) vocabulary and cleans hand-authored grammar templates into validated, versioned datasets. All runtime grammaticality decisions happen here offline before `backend/` reads the data.
+
+## Database Architecture Summary
+
+Processed datasets live in the Postgres `content` schema managed by [`supabase/`](../supabase/README.md). Every content table is partitioned by `dataset_version` with `ON DELETE CASCADE`, and `content` is excluded from PostgREST. `data-pipeline/` writes to `staging` rows as `pipeline_writer` and promotes one version to `live` atomically; see [`docs/data-model.md`](../docs/data-model.md).
 
 ## Setup
 
+### Local
 ```bash
 cd data-pipeline
 uv sync
 ```
 
-## CLI Commands
-
-Run via `uv run pipeline ...` (all DB commands accept `--db-url` or `PIPELINE_DB_URL`):
+Run commands with `uv run pipeline ...` (DB commands accept `--db-url` or `PIPELINE_DB_URL`):
 
 ```bash
 # 1. Fetch OpenJLPT JSON + commit SHA metadata into data/raw/
@@ -36,13 +39,12 @@ uv run pipeline promote --db-url postgresql://postgres:postgres@127.0.0.1:54322/
 uv run pipeline all --levels N5
 ```
 
-## Tests & Quality Checks
-
+#### Testing & Verification
 ```bash
 # Unit + golden tests (offline, zero network)
 uv run pytest tests/unit tests/golden
 
-# Full test suite including Postgres integration test (requires running Supabase/Postgres)
+# Full test suite including Postgres integration test (requires running Supabase)
 PIPELINE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres uv run pytest -v
 
 # Linting, type checking, and dead-code check
@@ -52,9 +54,32 @@ uv run pyright
 uv run vulture src/ --min-confidence 80
 ```
 
-## Layout
+### Cloud
+Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](../.github/workflows/pipeline-refresh.yml) with environment approval. See [Stage 2](../docs/deployment.md#stage-2--provision-supabase--run-database-migrations) and [Stage 3 of the Deployment Runbook](../docs/deployment.md#stage-3--populate-your-first-live-dataset).
 
-- `src/luckybenkyou_pipeline/`: packaged pipeline modules (`cli.py`, `spec.py`, `models/`, `fetch/`, `process/`, `validate/`, `load/`).
-- `templates/grammar/`: hand-authored grammar templates (`n5/core.json`).
-- `tests/`: `unit/`, `golden/`, `integration/`, and frozen `fixtures/`.
-- `data/`: gitignored working directory for fetched and built JSON artifacts (only `.gitkeep` is tracked).
+## High-Level Architecture
+
+- [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT fetcher, template expander, pool/candidate builders, validator, and Postgres loader.
+- [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
+- [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
+- [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
+- [`dev-guide.md`](dev-guide.md): Sub-component internals, data-flow diagrams, and implemented feature log.
+
+## Main Features
+
+- Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
+- Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
+- Builds deduplicated candidate pools and feature-aware nested grammar candidates (`slot_grammar_candidates`).
+- Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
+- Loads versioned staging datasets into Postgres and promotes them atomically after invariant checks.
+
+## Roadmap
+
+### Next
+- Add semantic tagging with `ginza` and `ja_ginza` examples so generated sentences make logical sense.
+- Docs CI checks → [root roadmap](../README.md#docs-ci-checks)
+
+### Later
+- Expand grammar templates to cover JLPT N4 through N1 and beyond.
+- Support additional syllabi such as Minna no Nihongo and Genki.
+- Production deployment follow-ups → [root roadmap](../README.md#production-deployment-follow-ups)

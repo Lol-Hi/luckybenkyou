@@ -1,6 +1,6 @@
 # API Client Package (`packages/api-client/`)
 
-Generated TypeScript OpenAPI types (`openapi-typescript`) and thin fetch wrapper (`openapi-fetch`) shared by `apps/web` and `apps/mobile`.
+Generated TypeScript OpenAPI types (`openapi-typescript`) and fetch wrapper (`openapi-fetch`) shared by `apps/web/` and `apps/mobile/`. Generated from [`spec/openapi/quiz-api.v1.yaml`](../../spec/openapi/quiz-api.v1.yaml); see [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for integration details.
 
 ## Commands
 
@@ -16,5 +16,5 @@ pnpm --filter @luckybenkyou/api-client build
 
 ## Exports
 
-- `createQuizApiClient(baseUrl?, options?)` — returns `{ getHealth, getMeta, createQuiz }` throwing `QuizApiError` on RFC 9457 `ProblemDetails` or HTTP error responses.
-- Domain type aliases from `src/gen/schema.d.ts`: `JLPTLevel`, `QuizType`, `QuizMode`, `HealthResponse`, `MetaResponse`, `CreateQuizRequest`, `Quiz`, `QuizItem`, `Segment`, `Blank`, `Choice`, `BlankHint`, `ProblemDetails`.
+- `createQuizApiClient(baseUrl?, options?)`: Returns `{ getHealth, getMeta, createQuiz }` and throws `QuizApiError` on `ProblemDetails` or HTTP errors.
+- Type aliases from `src/gen/schema.d.ts`: `JLPTLevel`, `QuizType`, `QuizMode`, `HealthResponse`, `MetaResponse`, `CreateQuizRequest`, `Quiz`, `QuizItem`, `Segment`, `Blank`, `Choice`, `BlankHint`, `ProblemDetails`.

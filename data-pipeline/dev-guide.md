@@ -1,0 +1,104 @@
+# Data Pipeline Developer Guide
+
+This guide details the internal stages of `data-pipeline/` (`luckybenkyou_pipeline`). For the system-wide view, see [`docs/dev-guide.md`](../docs/dev-guide.md).
+
+## Overview
+
+```mermaid
+flowchart LR
+    Fetch["fetch/openjlpt.py"] --> Vocab["process/vocab.py"]
+    Templates["templates/grammar/"] --> Expand["process/expand.py"]
+    Vocab --> Pools["process/pools.py"]
+    Expand --> Pools
+    Expand --> Cand["process/candidates.py"]
+    Expand --> Sib["process/siblings.py"]
+    Pools --> Val["validate/validator.py"]
+    Cand --> Val
+    Sib --> Val
+    Val --> Load["load/postgres.py"]
+    Load --> DB[("supabase/ content.*")]
+```
+*Stage-by-stage data pipeline from OpenJLPT fetch and template expansion through validation to Postgres loading.*
+
+## Sub-Components
+
+### CLI & Spec Loader
+- **Purpose:** Exposes `pipeline` subcommands and loads read-only contracts from `spec/`.
+- **Key files:** [`cli.py`](src/luckybenkyou_pipeline/cli.py), [`spec.py`](src/luckybenkyou_pipeline/spec.py), [`models/`](src/luckybenkyou_pipeline/models/filled.py)
+
+`cli.py` wires `fetch`, `build`, `validate`, `load`, `diff`, `promote`, and `all` via Typer. `spec.py` loads `forms.yaml`, conjugation step/rule tables, and JSON schemas into Pydantic models.
+
+### OpenJLPT Fetcher & Vocab Normalizer
+- **Purpose:** Downloads pinned OpenJLPT JSON and normalizes entries into typed vocabulary records.
+- **Key files:** [`fetch/openjlpt.py`](src/luckybenkyou_pipeline/fetch/openjlpt.py), [`process/vocab.py`](src/luckybenkyou_pipeline/process/vocab.py), [`models/vocab.py`](src/luckybenkyou_pipeline/models/vocab.py)
+
+`fetch_openjlpt` resolves the upstream commit SHA and writes `data/raw/metadata.json` alongside level JSON files. `normalize_vocab` maps JMdict POS tags and conjugation classes into `VerbRecord`, `NounRecord`, `AdjectiveRecord`, or `AdverbRecord`.
+
+### Template Expander
+- **Purpose:** Expands compact grammar templates into canonical feature-bundled `ExpandedGrammarForm` variants.
+- **Key files:** [`process/expand.py`](src/luckybenkyou_pipeline/process/expand.py), [`models/template.py`](src/luckybenkyou_pipeline/models/template.py), [`templates/grammar/n5/core.json`](templates/grammar/n5/core.json)
+
+```mermaid
+flowchart TD
+    Raw["Raw Template (form/forms/vary)"] --> Alias["resolve_alias_expr()"]
+    Alias --> Prod["Cartesian Product of Slot Variants"]
+    Prod --> Follow["resolve_result() via follows slot"]
+    Follow --> FormID["Collision-free form_id (template#slots)"]
+```
+*Expansion of one raw grammar template into deterministic, collision-free `ExpandedGrammarForm` variants.*
+
+`expand_templates` resolves `form`, `forms`, and `vary` expressions against `spec/forms.yaml` aliases. It evaluates `follows` slot links to compute `result_features` and generates collision-free form IDs.
+
+### Pools, Nested Candidates & Siblings
+- **Purpose:** Precomputes candidate vocab pools, valid nested forms, and sibling particle exclusions.
+- **Key files:** [`process/pools.py`](src/luckybenkyou_pipeline/process/pools.py), [`process/candidates.py`](src/luckybenkyou_pipeline/process/candidates.py), [`process/siblings.py`](src/luckybenkyou_pipeline/process/siblings.py), [`process/build.py`](src/luckybenkyou_pipeline/process/build.py)
+
+`build_candidate_pools` deduplicates `(role, constraints)` across slots and matches eligible `vocab` IDs. `populate_grammar_candidates` links slots to nested `ExpandedGrammarForm` IDs whose `result_role` and `result_features` satisfy constraints. `populate_excluded_distractors` compares slot signatures across forms so alternative valid particles are excluded as distractors.
+
+### Validator
+- **Purpose:** Validates templates, normalized vocab, and built artifacts against `spec/`.
+- **Key files:** [`validate/validator.py`](src/luckybenkyou_pipeline/validate/validator.py)
+
+`validate_templates_data` checks JSON Schema compliance, `follows` references, and explicit `Particle` slots. `validate_filled_output` checks `filled-grammar.schema.json`, bundle compatibility against `role_shapes` and conjugation steps, and non-empty pools.
+
+### Postgres Loader
+- **Purpose:** Loads staging snapshots into `content.*`, diffs against `live`, and promotes versions atomically.
+- **Key files:** [`load/postgres.py`](src/luckybenkyou_pipeline/load/postgres.py)
+
+`load_to_staging` inserts a `staging` row in `content.dataset_versions` and bulk-loads child tables via pipelined `INSERT`. Pipelined `INSERT` replaced `COPY` for Postgres RLS compatibility. `compute_diff_markdown` summarizes added or removed template, form, vocab, and pool IDs before promotion.
+
+## Key Flows
+
+```mermaid
+sequenceDiagram
+    participant CLI as cli.py
+    participant Loader as load/postgres.py
+    participant DB as Supabase Postgres (content.*)
+
+    CLI->>Loader: load_to_staging(artifact, version_id)
+    Loader->>DB: INSERT dataset_versions (status = staging)
+    Loader->>DB: Pipelined INSERT across 7 child tables
+    CLI->>Loader: compute_diff_markdown(version_id)
+    Loader->>DB: Query staging vs live IDs
+    DB-->>CLI: Markdown diff summary
+    CLI->>Loader: promote_version(version_id)
+    Loader->>DB: SELECT content.promote_dataset_version(version_id)
+    DB-->>CLI: Atomic swap staging -> live
+```
+*Staging load, diff inspection, and atomic promotion flow against Supabase Postgres.*
+
+## Testing & Verification
+
+See [Testing & Verification in README.md](README.md#testing--verification) for exact commands. Unit and golden tests (`tests/unit/`, `tests/golden/`) use frozen fixtures in `tests/fixtures/` with zero network calls. Integration tests (`tests/integration/test_postgres_load.py`) verify staging loads, diffs, and atomic promotion against local Supabase.
+
+## Implemented Features
+
+| ID | Feature | Key files / entry points | Added in |
+|---|---|---|---|
+| `DP-01` | Fetch OpenJLPT vocabulary with commit SHA pinning | [`fetch/openjlpt.py`](src/luckybenkyou_pipeline/fetch/openjlpt.py) | WP3 |
+| `DP-02` | Normalize vocabulary into typed POS records | [`process/vocab.py`](src/luckybenkyou_pipeline/process/vocab.py) | WP3 |
+| `DP-03` | Expand `form`/`forms`/`vary` templates into canonical bundles ([diagram](#template-expander)) | [`process/expand.py`](src/luckybenkyou_pipeline/process/expand.py) | WP3 |
+| `DP-04` | Build deduplicated candidate pools and nested candidates | [`process/pools.py`](src/luckybenkyou_pipeline/process/pools.py), [`process/candidates.py`](src/luckybenkyou_pipeline/process/candidates.py) | WP3 |
+| `DP-05` | Detect sibling particle `excluded_distractors` | [`process/siblings.py`](src/luckybenkyou_pipeline/process/siblings.py) | WP3 |
+| `DP-06` | Validate templates, bundles, and filled output against `spec/` | [`validate/validator.py`](src/luckybenkyou_pipeline/validate/validator.py) | WP3 |
+| `DP-07` | Load staging rows via pipelined `INSERT`, diff, and promote atomically ([diagram](#key-flows)) | [`load/postgres.py`](src/luckybenkyou_pipeline/load/postgres.py) | WP3, #6 |

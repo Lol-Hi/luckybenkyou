@@ -1,14 +1,14 @@
 # Mobile App (`apps/mobile/`)
 
-Cross-platform React Native (Expo + Expo Router) mobile application for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`.
+Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`apps/web/dev-guide.md`](../web/dev-guide.md) for shared frontend architecture and [`apps/web/README.md#roadmap`](../web/README.md#roadmap) for the frontend roadmap.
 
 ## Screens (`app/`)
 
 - `_layout.tsx`: Root `QueryClientProvider`, `SettingsProvider`, `QuizProvider`, and Expo Router `Stack` (`Setup`, `Quiz`, `Summary`, `Settings`).
-- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta` (or offline demo catalog), configures JLPT level, topics, question types (`particle`, `form`), answer mode (`multiple_choice`, `typed`), and question count (`1`–`20`), then starts a quiz via `POST /v1/quizzes`.
-- `quiz.tsx`: **Quiz Runner** — renders native `FuriganaSentence` (`Segment[]`), shows `BlankHint` (`dictionary_form`, `dictionary_reading`, `target_label`) on form questions, supports multiple-choice and typed input validated with `checkAnswer`, and shows immediate feedback.
-- `summary.tsx`: **Results Summary** — score, accuracy %, and item-by-item review with readings.
-- `settings.tsx`: **Settings & About** — persists API Base URL, default mode, default count, show/hide furigana, and offline demo mode via `AsyncStorage`, plus OpenJLPT / EDRDG attribution.
+- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta`, configures quiz options, and starts a session via `POST /v1/quizzes`.
+- `quiz.tsx`: **Quiz Runner** — renders native `FuriganaSentence`, shows `BlankHint` on form blanks, grades answers with `checkAnswer`, and shows feedback.
+- `summary.tsx`: **Results Summary** — shows score, accuracy percentage, and item-by-item review with readings.
+- `settings.tsx`: **Settings & About** — persists API URL, defaults, furigana toggle, and offline demo mode, plus OpenJLPT attribution.
 
 ## Commands
 
@@ -30,4 +30,4 @@ pnpm --filter @luckybenkyou/mobile run knip
 - **iOS Simulator / Web:** `http://localhost:8080` (default)
 - **Android Emulator:** `http://10.0.2.2:8080`
 - **Physical Device:** `http://<your-lan-ip>:8080`
-- **No Backend Running:** Enable **Offline Demo Mode** in the **Settings** screen to practice with built-in sample N5 items.
+- **No Backend Running:** Enable **Offline Demo Mode** in **Settings** to practice with built-in sample N5 items.
