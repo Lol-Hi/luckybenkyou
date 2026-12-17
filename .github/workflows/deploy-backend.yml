@@ -1,12 +1,12 @@
 name: Deploy Backend
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "backend/**"
-      - "spec/**"
-      - ".github/workflows/deploy-backend.yml"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref or SHA to deploy"
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -19,12 +19,13 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DEPLOY == 'true'
     runs-on: ubuntu-latest
     environment: production-deploy
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - uses: actions/setup-go@v5
         with:
@@ -90,9 +91,10 @@ jobs:
           echo "version=${NEW_VERSION}" >> "$GITHUB_OUTPUT"
           echo "Deployed ${FUNCTION_NAME} version ${NEW_VERSION} -> ${SERVICE_URL}"
 
-      - name: Verify /v1/health returns HTTP 200
+      - name: Run post-deploy API smoke tests
         env:
           SERVICE_URL: ${{ steps.deploy.outputs.url }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
         run: |
           status=$(curl --silent --show-error --retry 5 --retry-delay 3 --output /tmp/health.json --write-out "%{http_code}" "${SERVICE_URL}/v1/health")
           cat /tmp/health.json
@@ -101,3 +103,47 @@ jobs:
             echo "Expected HTTP 200 from ${SERVICE_URL}/v1/health, got $status" >&2
             exit 1
           fi
+
+          # Pick first exact origin (skip wildcard patterns) for CORS smoke test.
+          first_origin=""
+          IFS=',' read -ra origins <<< "$CORS_ALLOWED_ORIGINS"
+          for raw in "${origins[@]}"; do
+            trimmed=$(echo "$raw" | xargs)
+            if [ -n "$trimmed" ] && [[ "$trimmed" != *"*"* ]]; then
+              first_origin="$trimmed"
+              break
+            fi
+          done
+
+          if [ -n "$first_origin" ]; then
+            meta_status=$(curl --silent --show-error --retry 3 --retry-delay 2 -D /tmp/meta.headers --output /tmp/meta.json --write-out "%{http_code}" -H "Origin: ${first_origin}" "${SERVICE_URL}/v1/meta")
+          else
+            meta_status=$(curl --silent --show-error --retry 3 --retry-delay 2 -D /tmp/meta.headers --output /tmp/meta.json --write-out "%{http_code}" "${SERVICE_URL}/v1/meta")
+          fi
+          cat /tmp/meta.json
+          echo ""
+          if [ "$meta_status" != "200" ]; then
+            echo "Expected HTTP 200 from ${SERVICE_URL}/v1/meta, got $meta_status" >&2
+            exit 1
+          fi
+          jq -e '.dataset_version and (.levels | length > 0)' /tmp/meta.json >/dev/null
+
+          if [ -n "$first_origin" ]; then
+            if ! grep -iq "^access-control-allow-origin: ${first_origin}" /tmp/meta.headers; then
+              echo "Missing expected Access-Control-Allow-Origin: ${first_origin}" >&2
+              cat /tmp/meta.headers >&2
+              exit 1
+            fi
+          fi
+
+          quiz_status=$(curl --silent --show-error --retry 3 --retry-delay 2 \
+            -H "Content-Type: application/json" \
+            -d '{"level":"N5","count":1}' \
+            --output /tmp/quiz.json --write-out "%{http_code}" "${SERVICE_URL}/v1/quizzes")
+          if [ "$quiz_status" != "200" ]; then
+            cat /tmp/quiz.json >&2
+            echo "Expected HTTP 200 from ${SERVICE_URL}/v1/quizzes, got $quiz_status" >&2
+            exit 1
+          fi
+          jq -e '.items | length == 1' /tmp/quiz.json >/dev/null
+          echo "API smoke tests passed."
