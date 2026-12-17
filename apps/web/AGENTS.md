@@ -18,6 +18,7 @@
 
 ## Skills Guidance
 
+- **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md).
 - **Already-installed authorities (use these directly):**
   - `modern-web-guidance` — HTML/CSS/DOM, forms, `<ruby>` furigana semantics, and accessibility.
   - `chrome-devtools` (`a11y-debugging`, `debug-optimize-lcp`, `memory-leak-debugging`) — live browser debugging and audits only.

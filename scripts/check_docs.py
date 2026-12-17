@@ -53,6 +53,10 @@ GOVERNED_PROSE_DOCS = [
     ".agents/skills/writing-clearly-and-concisely/SKILL.md",
     ".agents/skills/mermaid-diagrams/SKILL.md",
     ".agents/skills/doc-gardening/SKILL.md",
+    ".agents/skills/coding-standards/SKILL.md",
+    ".agents/skills/coding-standards/references/go.md",
+    ".agents/skills/coding-standards/references/python.md",
+    ".agents/skills/coding-standards/references/typescript.md",
 ]
 
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
