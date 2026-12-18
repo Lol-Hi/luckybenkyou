@@ -1,10 +1,9 @@
 import type { QuizMode } from "@luckybenkyou/api-client";
+import { MAX_QUIZ_COUNT, MIN_QUIZ_COUNT } from "@luckybenkyou/quiz-core";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export const SETTINGS_STORAGE_KEY = "luckybenkyou.settings.v1";
 export const DEFAULT_API_BASE_URL = "http://localhost:8080";
-export const MIN_QUIZ_COUNT = 1;
-export const MAX_QUIZ_COUNT = 20;
 
 export interface AppSettings {
   readonly apiBaseUrl: string;
@@ -71,35 +70,38 @@ export function clampQuizCount(value: unknown, fallback = DEFAULT_SETTINGS.defau
   return rounded;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function sanitizeSettings(raw: unknown): AppSettings {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+  if (!isPlainRecord(raw)) {
     return DEFAULT_SETTINGS;
   }
 
-  const record = raw as Record<string, unknown>;
   const apiBaseUrl =
-    typeof record.apiBaseUrl === "string"
-      ? normalizeApiBaseUrl(record.apiBaseUrl)
+    typeof raw.apiBaseUrl === "string"
+      ? normalizeApiBaseUrl(raw.apiBaseUrl)
       : DEFAULT_SETTINGS.apiBaseUrl;
 
   const defaultMode: QuizMode =
-    record.defaultMode === "multiple_choice" || record.defaultMode === "typed"
-      ? record.defaultMode
+    raw.defaultMode === "multiple_choice" || raw.defaultMode === "typed"
+      ? raw.defaultMode
       : DEFAULT_SETTINGS.defaultMode;
 
   const defaultCount = clampQuizCount(
-    record.defaultCount,
+    raw.defaultCount,
     DEFAULT_SETTINGS.defaultCount,
   );
 
   const showFurigana =
-    typeof record.showFurigana === "boolean"
-      ? record.showFurigana
+    typeof raw.showFurigana === "boolean"
+      ? raw.showFurigana
       : DEFAULT_SETTINGS.showFurigana;
 
   const offlineDemoMode =
-    typeof record.offlineDemoMode === "boolean"
-      ? record.offlineDemoMode
+    typeof raw.offlineDemoMode === "boolean"
+      ? raw.offlineDemoMode
       : DEFAULT_SETTINGS.offlineDemoMode;
 
   return {
@@ -125,7 +127,11 @@ export async function loadSettings(
     }
     const parsed: unknown = JSON.parse(raw);
     return sanitizeSettings(parsed);
-  } catch {
+  } catch (error: unknown) {
+    console.warn(
+      `Failed to load settings from ${SETTINGS_STORAGE_KEY}; using defaults.`,
+      error,
+    );
     return DEFAULT_SETTINGS;
   }
 }

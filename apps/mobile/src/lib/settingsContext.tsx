@@ -1,4 +1,11 @@
-import React, { createContext, use, useCallback, useEffect, useState } from "react";
+import React, {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   DEFAULT_SETTINGS,
   loadSettings,
@@ -18,11 +25,16 @@ const SettingsContext = createContext<SettingsContextValue | null>(null);
 export function SettingsProvider({ children }: { readonly children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
+  const settingsRef = useRef<AppSettings>(DEFAULT_SETTINGS);
+  const writeQueueRef = useRef<Promise<AppSettings>>(
+    Promise.resolve(DEFAULT_SETTINGS),
+  );
 
   useEffect(() => {
     let active = true;
     void loadSettings().then((loaded) => {
       if (active) {
+        settingsRef.current = loaded;
         setSettings(loaded);
         setIsLoaded(true);
       }
@@ -32,20 +44,32 @@ export function SettingsProvider({ children }: { readonly children: React.ReactN
     };
   }, []);
 
-  const updateSettings = useCallback(
-    async (patch: Partial<AppSettings>): Promise<AppSettings> => {
-      const next = await saveSettings({ ...settings, ...patch });
-      setSettings(next);
-      return next;
+  const enqueuePersist = useCallback(
+    (computeNext: (current: AppSettings) => AppSettings): Promise<AppSettings> => {
+      const task = writeQueueRef.current
+        .catch(() => settingsRef.current)
+        .then(async () => {
+          const next = await saveSettings(computeNext(settingsRef.current));
+          settingsRef.current = next;
+          setSettings(next);
+          return next;
+        });
+      writeQueueRef.current = task;
+      return task;
     },
-    [settings],
+    [],
   );
 
-  const resetSettings = useCallback(async (): Promise<AppSettings> => {
-    const next = await saveSettings(DEFAULT_SETTINGS);
-    setSettings(next);
-    return next;
-  }, []);
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>): Promise<AppSettings> =>
+      enqueuePersist((current) => ({ ...current, ...patch })),
+    [enqueuePersist],
+  );
+
+  const resetSettings = useCallback(
+    (): Promise<AppSettings> => enqueuePersist(() => DEFAULT_SETTINGS),
+    [enqueuePersist],
+  );
 
   return (
     <SettingsContext.Provider

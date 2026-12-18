@@ -39,12 +39,20 @@ export interface CreateQuizApiClientOptions {
   fetch?: FetchFn;
 }
 
+function hasFetchProperty(obj: object): obj is { readonly fetch: unknown } {
+  return "fetch" in obj;
+}
+
+function isFetchFn(value: unknown): value is FetchFn {
+  return typeof value === "function";
+}
+
 function resolveGlobalFetch(): FetchFn {
-  const candidate = (globalThis as { fetch?: FetchFn }).fetch;
-  if (!candidate) {
+  const root: object = globalThis;
+  if (!hasFetchProperty(root) || !isFetchFn(root.fetch)) {
     throw new Error("globalThis.fetch is not available in this runtime.");
   }
-  return candidate;
+  return root.fetch;
 }
 
 function toApiError(
@@ -57,6 +65,18 @@ function toApiError(
     problem?.title ??
     (statusText ? `Request failed with status ${status}: ${statusText}` : `Request failed with status ${status}`);
   return new QuizApiError(status, message, problem);
+}
+
+function unwrapResponse<T>(result: {
+  data?: T;
+  error?: ProblemDetails;
+  response: { ok: boolean; status: number; statusText: string };
+}): T {
+  const { data, error, response } = result;
+  if (!response.ok || error !== undefined || data === undefined) {
+    throw toApiError(response.status, response.statusText, error);
+  }
+  return data;
 }
 
 /**
@@ -76,29 +96,19 @@ export function createQuizApiClient(
 
   return {
     async getHealth(): Promise<HealthResponse> {
-      const { data, error, response } = await client.GET("/v1/health");
-      if (!response.ok || error !== undefined || data === undefined) {
-        throw toApiError(response.status, response.statusText, error);
-      }
-      return data;
+      return unwrapResponse(await client.GET("/v1/health"));
     },
 
     async getMeta(): Promise<MetaResponse> {
-      const { data, error, response } = await client.GET("/v1/meta");
-      if (!response.ok || error !== undefined || data === undefined) {
-        throw toApiError(response.status, response.statusText, error);
-      }
-      return data;
+      return unwrapResponse(await client.GET("/v1/meta"));
     },
 
     async createQuiz(request: CreateQuizRequest): Promise<Quiz> {
-      const { data, error, response } = await client.POST("/v1/quizzes", {
-        body: request,
-      });
-      if (!response.ok || error !== undefined || data === undefined) {
-        throw toApiError(response.status, response.statusText, error);
-      }
-      return data;
+      return unwrapResponse(
+        await client.POST("/v1/quizzes", {
+          body: request,
+        }),
+      );
     },
   };
 }

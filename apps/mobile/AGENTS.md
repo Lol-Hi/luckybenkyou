@@ -3,7 +3,7 @@
 - **Owned by:** WP8 (Mobile).
 - **Reads (do not edit):** `spec/openapi/`, `packages/*`.
 - **Invariants:**
-  - Share API client types and quiz normalization/state logic via `packages/api-client` and `packages/quiz-core`.
+  - Share API client types, labels, count bounds, attribution, normalization, and session selectors via `packages/api-client` and `packages/quiz-core`.
   - Implement native furigana segment rendering compatible with `Segment` from `spec/openapi/quiz-api.v1.yaml` (`src/components/FuriganaSentence.tsx`).
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the mobile app's Settings / About screen (`app/settings.tsx`).
   - Do **not** add a `build` script to `apps/mobile/package.json` so root `pnpm build` in Linux CI does not attempt native iOS/Android builds.
@@ -23,7 +23,7 @@ pnpm --filter @luckybenkyou/mobile run knip
 
 - **Expo SDK 54 + Expo Router (`typedRoutes: true`):** Routes live in `app/`; shared components, theme, and state helpers live in `src/`.
 - **pnpm Monorepo Metro (`metro.config.js`):** Watches the workspace root and resolves `node_modules` from both `apps/mobile` and the repo root with `unstable_enablePackageExports = true`.
-- **Node Vitest (`vitest.config.ts`):** Aliases `react-native` to `src/__tests__/react-native-stub.ts` so pure helper tests (`settings.ts`, `mockApi.ts`, and `FuriganaSentence.tsx` layout helpers) run in Node without simulator binaries.
+- **Node Vitest (`vitest.config.ts`):** Aliases `react-native` to `src/__tests__/react-native-stub.ts` so pure helper tests (`settings.ts`, `mockApi.ts`, and `src/lib/furigana.ts`) run in Node without simulator binaries.
 
 ## Skills Guidance
 

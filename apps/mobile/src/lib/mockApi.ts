@@ -6,8 +6,10 @@ import {
   type QuizItem,
   type QuizMode,
 } from "@luckybenkyou/api-client";
+import { MAX_QUIZ_COUNT, MIN_QUIZ_COUNT } from "@luckybenkyou/quiz-core";
 
 const MOCK_DATASET_VERSION = "2026-12-01T03:00:00Z_a1b2c3d";
+const DEFAULT_MOCK_SEED = 42;
 
 interface MockCatalogEntry {
   readonly topic: string;
@@ -201,10 +203,17 @@ function adaptItemForMode(
 export function createMockQuiz(request: CreateQuizRequest): Quiz {
   const count = request.count;
   const mode: QuizMode = request.mode ?? "multiple_choice";
-  const seed = request.seed ?? 42;
+  const seed = request.seed ?? DEFAULT_MOCK_SEED;
 
-  if (!Number.isInteger(count) || count < 1 || count > 20) {
-    throw new QuizApiError(400, "count must be an integer between 1 and 20.");
+  if (
+    !Number.isInteger(count) ||
+    count < MIN_QUIZ_COUNT ||
+    count > MAX_QUIZ_COUNT
+  ) {
+    throw new QuizApiError(
+      400,
+      `count must be an integer between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT}.`,
+    );
   }
 
   if (request.level !== "N5") {
@@ -237,7 +246,10 @@ export function createMockQuiz(request: CreateQuizRequest): Quiz {
   }
 
   const items: QuizItem[] = Array.from({ length: count }, (_, index) => {
-    const entry = filtered[index % filtered.length]!;
+    const entry = filtered[index % filtered.length];
+    if (!entry) {
+      throw new QuizApiError(500, "Unexpected empty mock catalog entry.");
+    }
     return adaptItemForMode(entry.item, mode, seed, index);
   });
 
