@@ -77,21 +77,22 @@ func resolveSteps(role string, bundle Bundle) ([]string, error) {
 		return nil, fmt.Errorf("%w: no step branches for (%s, %s)", ErrUnsupportedBundle, role, bundle.Shape)
 	}
 	for _, br := range shapeBranches {
-		if matchesCond(bundle, br.when) {
-			steps := make([]string, 0, len(br.steps))
-			for _, item := range br.steps {
-				if item.always != "" {
-					steps = append(steps, item.always)
-					continue
-				}
-				if matchesCond(bundle, item.cond) {
-					steps = append(steps, item.step)
-				} else if item.elseStep != "" {
-					steps = append(steps, item.elseStep)
-				}
-			}
-			return steps, nil
+		if !matchesCond(bundle, br.when) {
+			continue
 		}
+		steps := make([]string, 0, len(br.steps))
+		for _, item := range br.steps {
+			if item.always != "" {
+				steps = append(steps, item.always)
+				continue
+			}
+			if matchesCond(bundle, item.cond) {
+				steps = append(steps, item.step)
+			} else if item.elseStep != "" {
+				steps = append(steps, item.elseStep)
+			}
+		}
+		return steps, nil
 	}
 	return nil, fmt.Errorf("%w: no matching step branch for (%s, %+v)", ErrUnsupportedBundle, role, bundle)
 }

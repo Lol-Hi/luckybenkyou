@@ -298,123 +298,146 @@ type ruleMatcher struct {
 	writeStringSlice(&b, forms.BundleIDOrder)
 	b.WriteString("\n\n")
 
-	// features
+	if err := writeFeatureSpecs(&b, forms.Features); err != nil {
+		return nil, err
+	}
+	writeRoleShapeSpecs(&b, forms)
+	writeAliasSpecs(&b, aliases)
+	writeRoleShapeSteps(&b, steps.RoleShapeSteps)
+
+	b.WriteString("var supportedClassRoles = ")
+	writeStringMap(&b, classRoles)
+	b.WriteString("\n\n")
+
+	writeConjugationRules(&b, rules.Rules)
+
+	formatted, err := format.Source(b.Bytes())
+	if err != nil {
+		return nil, fmt.Errorf("gofmt generated source: %w\n%s", err, b.String())
+	}
+	return formatted, nil
+}
+
+func writeFeatureSpecs(b *bytes.Buffer, features map[string]featureYAML) error {
 	b.WriteString("var featureSpecs = map[string]featureSpec{\n")
-	for _, fname := range sortedKeys(forms.Features) {
-		f := forms.Features[fname]
+	for _, fname := range sortedKeys(features) {
+		f := features[fname]
 		tokenToVal := make(map[string]string, len(f.V1Supported))
-		for _, v := range f.V1Supported {
-			tok, ok := f.IDTokens[v]
-			if !ok {
-				return nil, fmt.Errorf("feature %q value %q missing id_token", fname, v)
-			}
-			tokenToVal[tok] = v
-		}
-		// Keep only v1Supported idTokens and labels to stay minimal & deterministic.
 		v1IDTokens := make(map[string]string, len(f.V1Supported))
 		v1Labels := make(map[string]string, len(f.V1Supported))
 		for _, v := range f.V1Supported {
-			v1IDTokens[v] = f.IDTokens[v]
+			tok, ok := f.IDTokens[v]
+			if !ok {
+				return fmt.Errorf("feature %q value %q missing id_token", fname, v)
+			}
+			tokenToVal[tok] = v
+			v1IDTokens[v] = tok
 			v1Labels[v] = f.Labels[v]
 		}
-		fmt.Fprintf(&b, "\t%q: {\n", fname)
+		fmt.Fprintf(b, "\t%q: {\n", fname)
 		b.WriteString("\t\tv1Supported: ")
-		writeStringSlice(&b, f.V1Supported)
+		writeStringSlice(b, f.V1Supported)
 		b.WriteString(",\n\t\tidTokens: ")
-		writeStringMap(&b, v1IDTokens)
+		writeStringMap(b, v1IDTokens)
 		b.WriteString(",\n\t\ttokenToVal: ")
-		writeStringMap(&b, tokenToVal)
+		writeStringMap(b, tokenToVal)
 		b.WriteString(",\n\t\tlabels: ")
-		writeStringMap(&b, v1Labels)
+		writeStringMap(b, v1Labels)
 		b.WriteString(",\n\t},\n")
 	}
 	b.WriteString("}\n\n")
+	return nil
+}
 
-	// role_shapes
+func writeRoleShapeSpecs(b *bytes.Buffer, forms *formsSpec) {
 	b.WriteString("var roleShapeSpecs = map[string]map[string]roleShapeSpec{\n")
 	for _, role := range sortedKeys(forms.RoleShapes) {
 		shapes := forms.RoleShapes[role]
-		fmt.Fprintf(&b, "\t%q: {\n", role)
+		fmt.Fprintf(b, "\t%q: {\n", role)
 		for _, shape := range sortedKeys(shapes) {
 			rs := shapes[shape]
 			ordered := orderApplicable(rs.Applicable, forms.BundleIDOrder)
-			fmt.Fprintf(&b, "\t\t%q: {\n", shape)
+			fmt.Fprintf(b, "\t\t%q: {\n", shape)
 			b.WriteString("\t\t\tapplicable: ")
-			writeStringSlice(&b, ordered)
+			writeStringSlice(b, ordered)
 			b.WriteString(",\n\t\t\tdefaults: ")
-			writeStringMap(&b, rs.Defaults)
+			writeStringMap(b, rs.Defaults)
 			b.WriteString(",\n\t\t},\n")
 		}
 		b.WriteString("\t},\n")
 	}
 	b.WriteString("}\n\n")
+}
 
-	// aliases (in YAML declaration order)
+func writeAliasSpecs(b *bytes.Buffer, aliases []aliasEntry) {
 	b.WriteString("var aliasSpecs = []aliasSpec{\n")
 	for _, a := range aliases {
 		b.WriteString("\t{\n")
-		fmt.Fprintf(&b, "\t\tname: %q,\n", a.Name)
-		fmt.Fprintf(&b, "\t\tlabel: %q,\n", a.Label)
+		fmt.Fprintf(b, "\t\tname: %q,\n", a.Name)
+		fmt.Fprintf(b, "\t\tlabel: %q,\n", a.Label)
 		b.WriteString("\t\troles: ")
-		writeStringSlice(&b, a.Roles)
+		writeStringSlice(b, a.Roles)
 		b.WriteString(",\n\t\tfeatures: ")
-		writeStringMap(&b, a.Features)
+		writeStringMap(b, a.Features)
 		b.WriteString(",\n\t},\n")
 	}
 	b.WriteString("}\n\n")
+}
 
-	// role_shape_steps
+func writeRoleShapeSteps(b *bytes.Buffer, roleSteps map[string]map[string][]stepBranchYAML) {
 	b.WriteString("var roleShapeSteps = map[string]map[string][]stepBranch{\n")
-	for _, role := range sortedKeys(steps.RoleShapeSteps) {
-		shapes := steps.RoleShapeSteps[role]
-		fmt.Fprintf(&b, "\t%q: {\n", role)
+	for _, role := range sortedKeys(roleSteps) {
+		shapes := roleSteps[role]
+		fmt.Fprintf(b, "\t%q: {\n", role)
 		for _, shape := range sortedKeys(shapes) {
-			branches := shapes[shape]
-			fmt.Fprintf(&b, "\t\t%q: {\n", shape)
-			for _, br := range branches {
-				b.WriteString("\t\t\t{\n")
-				b.WriteString("\t\t\t\twhen: ")
-				writeStringMap(&b, br.When)
-				b.WriteString(",\n\t\t\t\tsteps: []stepItem{\n")
-				for _, it := range br.Steps {
-					b.WriteString("\t\t\t\t\t{")
-					if it.Always != "" {
-						fmt.Fprintf(&b, "always: %q", it.Always)
-					} else {
-						b.WriteString("cond: ")
-						writeStringMap(&b, it.If)
-						fmt.Fprintf(&b, ", step: %q", it.Step)
-						if it.Else != "" {
-							fmt.Fprintf(&b, ", elseStep: %q", it.Else)
-						}
-					}
-					b.WriteString("},\n")
-				}
-				b.WriteString("\t\t\t\t},\n")
-				b.WriteString("\t\t\t},\n")
+			fmt.Fprintf(b, "\t\t%q: {\n", shape)
+			for _, br := range shapes[shape] {
+				writeStepBranch(b, br)
 			}
 			b.WriteString("\t\t},\n")
 		}
 		b.WriteString("\t},\n")
 	}
 	b.WriteString("}\n\n")
+}
 
-	// supported_classes -> role
-	b.WriteString("var supportedClassRoles = ")
-	writeStringMap(&b, classRoles)
-	b.WriteString("\n\n")
+func writeStepBranch(b *bytes.Buffer, br stepBranchYAML) {
+	b.WriteString("\t\t\t{\n")
+	b.WriteString("\t\t\t\twhen: ")
+	writeStringMap(b, br.When)
+	b.WriteString(",\n\t\t\t\tsteps: []stepItem{\n")
+	for _, it := range br.Steps {
+		writeStepItem(b, it)
+	}
+	b.WriteString("\t\t\t\t},\n")
+	b.WriteString("\t\t\t},\n")
+}
 
-	// conjugation rules
+func writeStepItem(b *bytes.Buffer, it stepItemYAML) {
+	b.WriteString("\t\t\t\t\t{")
+	if it.Always != "" {
+		fmt.Fprintf(b, "always: %q", it.Always)
+	} else {
+		b.WriteString("cond: ")
+		writeStringMap(b, it.If)
+		fmt.Fprintf(b, ", step: %q", it.Step)
+		if it.Else != "" {
+			fmt.Fprintf(b, ", elseStep: %q", it.Else)
+		}
+	}
+	b.WriteString("},\n")
+}
+
+func writeConjugationRules(b *bytes.Buffer, rules map[string]map[string][]ruleMatcherYAML) {
 	b.WriteString("var conjugationRules = map[string]map[string][]ruleMatcher{\n")
-	for _, className := range sortedKeys(rules.Rules) {
-		stepMap := rules.Rules[className]
-		fmt.Fprintf(&b, "\t%q: {\n", className)
+	for _, className := range sortedKeys(rules) {
+		stepMap := rules[className]
+		fmt.Fprintf(b, "\t%q: {\n", className)
 		for _, stepName := range sortedKeys(stepMap) {
-			matchers := stepMap[stepName]
-			fmt.Fprintf(&b, "\t\t%q: {\n", stepName)
-			for _, m := range matchers {
+			fmt.Fprintf(b, "\t\t%q: {\n", stepName)
+			for _, m := range stepMap[stepName] {
 				fmt.Fprintf(
-					&b,
+					b,
 					"\t\t\t{matchSurfaceSuffix: %q, stripSurface: %d, appendSurface: %q, stripReading: %d, appendReading: %q, toClass: %q},\n",
 					m.MatchSurfaceSuffix,
 					m.StripSurface,
@@ -429,10 +452,4 @@ type ruleMatcher struct {
 		b.WriteString("\t},\n")
 	}
 	b.WriteString("}\n")
-
-	formatted, err := format.Source(b.Bytes())
-	if err != nil {
-		return nil, fmt.Errorf("gofmt generated source: %w\n%s", err, b.String())
-	}
-	return formatted, nil
 }

@@ -32,13 +32,13 @@ flowchart LR
 - **Purpose:** Boots the HTTP or Lambda runtime, loads env config, and handles `/v1/*` requests.
 - **Key files:** [`cmd/api/main.go`](cmd/api/main.go), [`cmd/lambda/main.go`](cmd/lambda/main.go), [`internal/config/config.go`](internal/config/config.go), [`internal/api/server.go`](internal/api/server.go), [`internal/api/middleware.go`](internal/api/middleware.go)
 
-`cmd/api` polls for dataset updates in the background and listens on `PORT`. `cmd/lambda` uses `withLazyReload` to check `RELOAD_INTERVAL` per request and adapts HTTP via `lambdaurl.Wrap`. `Server` implements `gen.StrictServerInterface` and returns RFC 9457 `ProblemDetails` on errors.
+`cmd/api` polls for dataset updates in the background and listens on `PORT`. `cmd/lambda` uses `withLazyReload` to check `RELOAD_INTERVAL` per request and adapts HTTP via `lambdaurl.Wrap`. `Server` accepts a `SnapshotProvider`, implements `gen.StrictServerInterface`, and returns RFC 9457 `ProblemDetails` on errors.
 
 ### Snapshot Loader & Manager
 - **Purpose:** Reads the `live` `content.*` dataset into an immutable `Snapshot` and swaps it atomically.
 - **Key files:** [`internal/content/manager.go`](internal/content/manager.go), [`internal/content/loader.go`](internal/content/loader.go), [`internal/content/snapshot.go`](internal/content/snapshot.go), [`internal/store/content.sql.go`](internal/store/content.sql.go)
 
-`PostgresLoader` runs read-only transactions (`SET LOCAL ROLE backend_reader`) via `sqlc` queries. `BuildSnapshot` validates that every form's `bundle_id` is supported by `conjugation.Supports` before activation. `Manager` stores the active `*Snapshot` in `atomic.Pointer` so reads never block.
+`PostgresLoader` runs read-only transactions (`SET LOCAL ROLE backend_reader`) via `sqlc` queries. `BuildSnapshot` validates slot roles (`Role*`) and `bundle_id` support via `conjugation.Supports`. `Manager` stores the active `*Snapshot` in `atomic.Pointer` and bounds each background poll reload with a timeout.
 
 ### Conjugation Engine
 - **Purpose:** Inflects words at runtime from generated `spec/conjugation/` tables and splits furigana spans.

@@ -36,7 +36,7 @@ func (l *PostgresLoader) beginReadOnlyTx(ctx context.Context) (pgx.Tx, error) {
 		AccessMode: pgx.ReadOnly,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("begin read-only tx: %w", err)
 	}
 	if l.dbRole != "" {
 		if _, err := tx.Exec(ctx, "SET LOCAL ROLE "+pgx.Identifier{l.dbRole}.Sanitize()); err != nil {
@@ -60,10 +60,10 @@ func (l *PostgresLoader) LiveVersion(ctx context.Context) (string, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", ErrNoLiveDataset
 		}
-		return "", err
+		return "", fmt.Errorf("get live dataset version: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return "", err
+		return "", fmt.Errorf("commit live version tx: %w", err)
 	}
 	return ver.ID, nil
 }
@@ -72,7 +72,7 @@ func (l *PostgresLoader) LiveVersion(ctx context.Context) (string, error) {
 func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snapshot, error) {
 	tx, err := l.beginReadOnlyTx(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("begin read-only tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
@@ -82,7 +82,7 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNoLiveDataset
 		}
-		return nil, err
+		return nil, fmt.Errorf("get live dataset version: %w", err)
 	}
 	if ver.ID != version {
 		return nil, fmt.Errorf("live version changed from %q to %q during load", version, ver.ID)
@@ -118,7 +118,7 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 	}
 
 	if err := tx.Commit(ctx); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("commit load version %q tx: %w", version, err)
 	}
 
 	return BuildSnapshot(RawData{

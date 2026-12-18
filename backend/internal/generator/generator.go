@@ -42,10 +42,15 @@ type GeneratedItem struct {
 	Slots []FilledSlot
 }
 
+const (
+	pcgStreamSalt         uint64 = 0x9e3779b97f4a7c15
+	nestedFormChanceDenom        = 4
+)
+
 // NewPCG constructs a deterministic math/rand/v2 PCG generator from seed.
 func NewPCG(seed int64) *rand.Rand {
 	u := uint64(seed)
-	return rand.New(rand.NewPCG(u, u^0x9e3779b97f4a7c15))
+	return rand.New(rand.NewPCG(u, u^pcgStreamSalt))
 }
 
 // Generate samples req.Count forms matching req from snap and recursively fills their slots up to maxDepth.
@@ -69,7 +74,7 @@ func Generate(snap *content.Snapshot, req Request, maxDepth int) ([]GeneratedIte
 	items := make([]GeneratedItem, 0, req.Count)
 	for range req.Count {
 		form := matching[rng.IntN(len(matching))]
-		itemSeed := int64(rng.Uint64() & 0x7fffffffffffffff)
+		itemSeed := rng.Int64()
 		filled, err := FillForm(snap, form, itemSeed, maxDepth)
 		if err != nil {
 			return nil, fmt.Errorf("fill form %q: %w", form.ID, err)
@@ -85,6 +90,12 @@ func Generate(snap *content.Snapshot, req Request, maxDepth int) ([]GeneratedIte
 
 // FillForm deterministically fills a single grammar form from itemSeed, bounding recursion at maxDepth.
 func FillForm(snap *content.Snapshot, form *content.Form, itemSeed int64, maxDepth int) ([]FilledSlot, error) {
+	if snap == nil {
+		return nil, fmt.Errorf("snapshot must not be nil")
+	}
+	if form == nil {
+		return nil, fmt.Errorf("form must not be nil")
+	}
 	rng := NewPCG(itemSeed)
 	return fillFormRecursive(snap, form, rng, 0, maxDepth)
 }
@@ -99,7 +110,7 @@ func fillFormRecursive(
 	var out []FilledSlot
 	for _, slot := range form.Slots {
 		switch slot.Role {
-		case "Particle":
+		case content.RoleParticle:
 			out = append(out, FilledSlot{
 				Slot:     slot,
 				Depth:    depth,
@@ -108,80 +119,94 @@ func fillFormRecursive(
 				Segments: []conjugation.Segment{{Text: slot.Surface}},
 			})
 
-		case "Fixed":
-			if slot.LexemeID == "" && slot.LexemeInline == nil {
-				out = append(out, FilledSlot{
-					Slot:     slot,
-					Depth:    depth,
-					Surface:  slot.Surface,
-					Reading:  slot.Reading,
-					Segments: conjugation.SplitFurigana(slot.Surface, slot.Reading),
-				})
-				continue
-			}
-			word, reading, role, conjClass, err := resolveFixedLexeme(snap, slot)
+		case content.RoleFixed:
+			filled, err := fillFixedSlot(snap, slot, depth)
 			if err != nil {
 				return nil, err
 			}
-			res, err := conjugation.Conjugate(word, reading, role, conjClass, slot.Bundle)
-			if err != nil {
-				return nil, fmt.Errorf("conjugate fixed slot %q: %w", slot.SlotID, err)
-			}
-			out = append(out, FilledSlot{
-				Slot:        slot,
-				Depth:       depth,
-				Surface:     res.Surface,
-				Reading:     res.Reading,
-				Segments:    res.Segments,
-				DictWord:    word,
-				DictReading: reading,
-				ConjRole:    role,
-				ConjClass:   conjClass,
-			})
+			out = append(out, filled)
 
-		case "Noun", "Verb", "Adjective", "Adverb":
-			pool := snap.Pools[slot.PoolID]
-			hasPool := pool != nil && len(pool.VocabIDs) > 0
-			usableCands := usableCandidates(snap, slot.GrammarCandidates, depth+1, maxDepth)
-
-			if depth < maxDepth && len(usableCands) > 0 && (!hasPool || rng.IntN(4) == 0) {
-				candForm := usableCands[rng.IntN(len(usableCands))]
-				nested, err := fillFormRecursive(snap, candForm, rng, depth+1, maxDepth)
-				if err != nil {
-					return nil, err
-				}
-				out = append(out, nested...)
-				continue
-			}
-			if !hasPool {
-				return nil, fmt.Errorf("slot %q has no fillable vocab pool or grammar candidates at depth %d", slot.SlotID, depth)
-			}
-			vid := pool.VocabIDs[rng.IntN(len(pool.VocabIDs))]
-			v, ok := snap.VocabByID[vid]
-			if !ok {
-				return nil, fmt.Errorf("missing vocab %q in pool %q", vid, slot.PoolID)
-			}
-			res, err := conjugation.Conjugate(v.Word, v.Reading, v.Role, v.ConjClass, slot.Bundle)
+		case content.RoleNoun, content.RoleVerb, content.RoleAdjective, content.RoleAdverb:
+			filled, err := fillInflectableSlot(snap, slot, rng, depth, maxDepth)
 			if err != nil {
-				return nil, fmt.Errorf("conjugate vocab %q for slot %q: %w", v.ID, slot.SlotID, err)
+				return nil, err
 			}
-			out = append(out, FilledSlot{
-				Slot:        slot,
-				Depth:       depth,
-				Surface:     res.Surface,
-				Reading:     res.Reading,
-				Segments:    res.Segments,
-				DictWord:    v.Word,
-				DictReading: v.Reading,
-				ConjRole:    v.Role,
-				ConjClass:   v.ConjClass,
-			})
+			out = append(out, filled...)
 
 		default:
 			return nil, fmt.Errorf("unsupported slot role %q", slot.Role)
 		}
 	}
 	return out, nil
+}
+
+func fillFixedSlot(snap *content.Snapshot, slot content.Slot, depth int) (FilledSlot, error) {
+	if slot.LexemeID == "" && slot.LexemeInline == nil {
+		return FilledSlot{
+			Slot:     slot,
+			Depth:    depth,
+			Surface:  slot.Surface,
+			Reading:  slot.Reading,
+			Segments: conjugation.SplitFurigana(slot.Surface, slot.Reading),
+		}, nil
+	}
+	word, reading, role, conjClass, err := resolveFixedLexeme(snap, slot)
+	if err != nil {
+		return FilledSlot{}, err
+	}
+	return conjugateToSlot(slot, depth, word, reading, role, conjClass)
+}
+
+func fillInflectableSlot(
+	snap *content.Snapshot,
+	slot content.Slot,
+	rng *rand.Rand,
+	depth int,
+	maxDepth int,
+) ([]FilledSlot, error) {
+	pool := snap.Pools[slot.PoolID]
+	hasPool := pool != nil && len(pool.VocabIDs) > 0
+	usableCands := usableCandidates(snap, slot.GrammarCandidates, depth+1, maxDepth)
+
+	if depth < maxDepth && len(usableCands) > 0 && (!hasPool || rng.IntN(nestedFormChanceDenom) == 0) {
+		candForm := usableCands[rng.IntN(len(usableCands))]
+		nested, err := fillFormRecursive(snap, candForm, rng, depth+1, maxDepth)
+		if err != nil {
+			return nil, fmt.Errorf("fill nested form %q for slot %q: %w", candForm.ID, slot.SlotID, err)
+		}
+		return nested, nil
+	}
+	if !hasPool {
+		return nil, fmt.Errorf("slot %q has no fillable vocab pool or grammar candidates at depth %d", slot.SlotID, depth)
+	}
+	vid := pool.VocabIDs[rng.IntN(len(pool.VocabIDs))]
+	v, ok := snap.VocabByID[vid]
+	if !ok {
+		return nil, fmt.Errorf("missing vocab %q in pool %q", vid, slot.PoolID)
+	}
+	filled, err := conjugateToSlot(slot, depth, v.Word, v.Reading, v.Role, v.ConjClass)
+	if err != nil {
+		return nil, fmt.Errorf("vocab %q: %w", v.ID, err)
+	}
+	return []FilledSlot{filled}, nil
+}
+
+func conjugateToSlot(slot content.Slot, depth int, word, reading, role, conjClass string) (FilledSlot, error) {
+	res, err := conjugation.Conjugate(word, reading, role, conjClass, slot.Bundle)
+	if err != nil {
+		return FilledSlot{}, fmt.Errorf("conjugate slot %q: %w", slot.SlotID, err)
+	}
+	return FilledSlot{
+		Slot:        slot,
+		Depth:       depth,
+		Surface:     res.Surface,
+		Reading:     res.Reading,
+		Segments:    res.Segments,
+		DictWord:    word,
+		DictReading: reading,
+		ConjRole:    role,
+		ConjClass:   conjClass,
+	}, nil
 }
 
 func resolveFixedLexeme(snap *content.Snapshot, slot content.Slot) (word, reading, role, conjClass string, err error) {
@@ -258,7 +283,7 @@ func usableCandidates(snap *content.Snapshot, candIDs []string, nextDepth, maxDe
 func formCanFill(snap *content.Snapshot, form *content.Form, depth, maxDepth int) bool {
 	for _, slot := range form.Slots {
 		switch slot.Role {
-		case "Noun", "Verb", "Adjective", "Adverb":
+		case content.RoleNoun, content.RoleVerb, content.RoleAdjective, content.RoleAdverb:
 			pool := snap.Pools[slot.PoolID]
 			hasPool := pool != nil && len(pool.VocabIDs) > 0
 			if hasPool {

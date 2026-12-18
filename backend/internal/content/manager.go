@@ -2,22 +2,24 @@ package content
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 )
 
+const defaultPollReloadTimeout = 30 * time.Second
+
 // Manager holds the active immutable Snapshot behind an atomic pointer
 // and coordinates periodic or on-demand reloads.
 type Manager struct {
-	loader              SnapshotLoader
-	logger              *slog.Logger
-	snap                atomic.Pointer[Snapshot]
-	mu                  sync.Mutex
-	now                 func() time.Time
-	lastChecked         time.Time
-	lastCheckedUnixNano atomic.Int64
+	loader      SnapshotLoader
+	logger      *slog.Logger
+	snap        atomic.Pointer[Snapshot]
+	mu          sync.Mutex
+	now         func() time.Time
+	lastChecked atomic.Pointer[time.Time]
 }
 
 // NewManager creates a Manager backed by loader.
@@ -38,8 +40,15 @@ func (m *Manager) Current() *Snapshot {
 }
 
 func (m *Manager) setLastChecked(t time.Time) {
-	m.lastChecked = t
-	m.lastCheckedUnixNano.Store(t.UnixNano())
+	m.lastChecked.Store(&t)
+}
+
+func (m *Manager) isFresh(interval time.Duration) bool {
+	if m.snap.Load() == nil || interval <= 0 {
+		return false
+	}
+	last := m.lastChecked.Load()
+	return last != nil && m.now().Sub(*last) < interval
 }
 
 // ReloadIfChanged checks the live dataset version and atomically swaps in a new Snapshot
@@ -54,16 +63,14 @@ func (m *Manager) ReloadIfChanged(ctx context.Context) (bool, error) {
 // ReloadIfStale checks the live dataset version at most once per interval when a snapshot is
 // already loaded. If no snapshot is loaded yet, it always attempts to load.
 func (m *Manager) ReloadIfStale(ctx context.Context, interval time.Duration) (bool, error) {
-	if m.snap.Load() != nil && interval > 0 {
-		if last := m.lastCheckedUnixNano.Load(); last > 0 && m.now().Sub(time.Unix(0, last)) < interval {
-			return false, nil
-		}
+	if m.isFresh(interval) {
+		return false, nil
 	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if m.snap.Load() != nil && interval > 0 && !m.lastChecked.IsZero() && m.now().Sub(m.lastChecked) < interval {
+	if m.isFresh(interval) {
 		return false, nil
 	}
 
@@ -73,7 +80,7 @@ func (m *Manager) ReloadIfStale(ctx context.Context, interval time.Duration) (bo
 func (m *Manager) reloadLocked(ctx context.Context) (bool, error) {
 	liveVersion, err := m.loader.LiveVersion(ctx)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("fetch live dataset version: %w", err)
 	}
 
 	if cur := m.snap.Load(); cur != nil && cur.DatasetVersion == liveVersion {
@@ -83,7 +90,7 @@ func (m *Manager) reloadLocked(ctx context.Context) (bool, error) {
 
 	nextSnap, err := m.loader.LoadVersion(ctx, liveVersion)
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("load dataset version %q: %w", liveVersion, err)
 	}
 
 	m.snap.Store(nextSnap)
@@ -98,8 +105,15 @@ func (m *Manager) reloadLocked(ctx context.Context) (bool, error) {
 
 // StartPolling launches a background goroutine that polls for dataset version changes
 // every interval until ctx is canceled. The returned channel closes when polling stops.
+// When interval <= 0, polling is disabled and an already-closed channel is returned.
 func (m *Manager) StartPolling(ctx context.Context, interval time.Duration) <-chan struct{} {
 	done := make(chan struct{})
+	if interval <= 0 {
+		close(done)
+		return done
+	}
+
+	tickTimeout := min(interval, defaultPollReloadTimeout)
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(interval)
@@ -110,9 +124,11 @@ func (m *Manager) StartPolling(ctx context.Context, interval time.Duration) <-ch
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				if _, err := m.ReloadIfChanged(ctx); err != nil {
+				tickCtx, cancel := context.WithTimeout(ctx, tickTimeout)
+				if _, err := m.ReloadIfChanged(tickCtx); err != nil {
 					m.logger.Error("content snapshot reload failed", "error", err)
 				}
+				cancel()
 			}
 		}
 	}()

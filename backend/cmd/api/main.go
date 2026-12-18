@@ -16,6 +16,11 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
 )
 
+const (
+	snapshotInitTimeout = 10 * time.Second
+	httpShutdownTimeout = 10 * time.Second
+)
+
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -30,7 +35,16 @@ func main() {
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := pgxpool.New(rootCtx, cfg.DatabaseURL)
+	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
+	if err != nil {
+		logger.Error("failed to parse database config", "error", err)
+		os.Exit(1)
+	}
+	if cfg.DBMaxConns > 0 {
+		poolCfg.MaxConns = cfg.DBMaxConns
+	}
+
+	pool, err := pgxpool.NewWithConfig(rootCtx, poolCfg)
 	if err != nil {
 		logger.Error("failed to create database pool", "error", err)
 		os.Exit(1)
@@ -40,7 +54,7 @@ func main() {
 	loader := content.NewPostgresLoader(pool, cfg.DBRole)
 	mgr := content.NewManager(loader, logger)
 
-	initCtx, cancelInit := context.WithTimeout(rootCtx, 10*time.Second)
+	initCtx, cancelInit := context.WithTimeout(rootCtx, snapshotInitTimeout)
 	if _, err := mgr.ReloadIfChanged(initCtx); err != nil {
 		logger.Warn("initial content snapshot load failed; will retry in background", "error", err)
 	}
@@ -84,7 +98,7 @@ func main() {
 		logger.Info("shutdown signal received")
 	}
 
-	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), httpShutdownTimeout)
 	defer cancelShutdown()
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		logger.Error("graceful shutdown failed", "error", err)

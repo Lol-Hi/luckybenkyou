@@ -82,143 +82,181 @@ func blankerTestSnapshot(t *testing.T) *content.Snapshot {
 	return snap
 }
 
-func TestBlankParticleRespectsExcludedDistractorsAndUniqueChoices(t *testing.T) {
+func TestBlank(t *testing.T) {
 	snap := blankerTestSnapshot(t)
-	form := snap.FormsByID["n1-wa-n2#n1=bare|n2=bare"]
+	particleForm := snap.FormsByID["n1-wa-n2#n1=bare|n2=bare"]
+	verbForm := snap.FormsByID["v-hou-ga-ii#v1=ta|ii=polite"]
 
-	for seed := int64(1); seed <= 100; seed++ {
-		filled, err := generator.FillForm(snap, form, seed, 1)
-		if err != nil {
-			t.Fatalf("FillForm failed: %v", err)
-		}
-		item := generator.GeneratedItem{Form: form, Seed: seed, Slots: filled}
-		blanked, err := Blank(snap, item, []string{"particle"}, ModeMultipleChoice)
-		if err != nil {
-			t.Fatalf("Blank failed: %v", err)
-		}
+	t.Run("particle respects excluded distractors and unique choices", func(t *testing.T) {
+		for seed := int64(1); seed <= 100; seed++ {
+			filled, err := generator.FillForm(snap, particleForm, seed, 1)
+			if err != nil {
+				t.Fatalf("FillForm failed: %v", err)
+			}
+			item := generator.GeneratedItem{Form: particleForm, Seed: seed, Slots: filled}
+			blanked, err := Blank(snap, item, []string{QuizTypeParticle}, ModeMultipleChoice)
+			if err != nil {
+				t.Fatalf("Blank failed: %v", err)
+			}
+			if len(blanked.Blanks) != 1 {
+				t.Fatalf("len(Blanks) = %d, want 1", len(blanked.Blanks))
+			}
+			b := blanked.Blanks[0]
+			if b.Type != QuizTypeParticle || b.Answer != "は" || b.AnswerKana != "は" {
+				t.Fatalf("unexpected blank %+v", b)
+			}
+			if b.Hint != nil {
+				t.Errorf("expected nil Hint for particle blank, got %+v", b.Hint)
+			}
 
-		if len(blanked.Blanks) != 1 {
-			t.Fatalf("len(Blanks) = %d, want 1", len(blanked.Blanks))
-		}
-		b := blanked.Blanks[0]
-		if b.Type != "particle" || b.Answer != "は" || b.AnswerKana != "は" {
-			t.Fatalf("unexpected blank %+v", b)
-		}
-		if b.Hint != nil {
-			t.Errorf("expected nil Hint for particle blank, got %+v", b.Hint)
-		}
-
-		blankSegCount := 0
-		for _, seg := range blanked.Segments {
-			if seg.BlankID != "" {
-				blankSegCount++
-				if seg.BlankID != b.ID || seg.Text != "____" {
-					t.Errorf("unexpected blank segment %+v", seg)
+			blankSegCount := 0
+			for _, seg := range blanked.Segments {
+				if seg.BlankID != "" {
+					blankSegCount++
+					if seg.BlankID != b.ID || seg.Text != "____" {
+						t.Errorf("unexpected blank segment %+v", seg)
+					}
 				}
 			}
-		}
-		if blankSegCount != 1 {
-			t.Fatalf("blank segment count = %d, want 1", blankSegCount)
-		}
-
-		if len(b.Choices) < 2 || len(b.Choices) > 4 {
-			t.Fatalf("len(Choices) = %d, want 2..4", len(b.Choices))
-		}
-		seen := make(map[string]bool)
-		foundAnswer := false
-		for _, ch := range b.Choices {
-			if ch.Surface == "が" || ch.Surface == "も" {
-				t.Fatalf("excluded distractor %q appeared in choices: %+v", ch.Surface, b.Choices)
+			if blankSegCount != 1 {
+				t.Fatalf("blank segment count = %d, want 1", blankSegCount)
 			}
-			if seen[ch.Surface] {
-				t.Fatalf("duplicate choice surface %q in %+v", ch.Surface, b.Choices)
+
+			if len(b.Choices) < 2 || len(b.Choices) > 4 {
+				t.Fatalf("len(Choices) = %d, want 2..4", len(b.Choices))
 			}
-			seen[ch.Surface] = true
-			if ch.Surface == b.Answer {
-				foundAnswer = true
+			seen := make(map[string]bool)
+			foundAnswer := false
+			for _, ch := range b.Choices {
+				if ch.Surface == "が" || ch.Surface == "も" {
+					t.Fatalf("excluded distractor %q appeared in choices: %+v", ch.Surface, b.Choices)
+				}
+				if seen[ch.Surface] {
+					t.Fatalf("duplicate choice surface %q in %+v", ch.Surface, b.Choices)
+				}
+				seen[ch.Surface] = true
+				if ch.Surface == b.Answer {
+					foundAnswer = true
+				}
+			}
+			if !foundAnswer {
+				t.Fatalf("answer %q not found in choices %+v", b.Answer, b.Choices)
 			}
 		}
-		if !foundAnswer {
-			t.Fatalf("answer %q not found in choices %+v", b.Answer, b.Choices)
+	})
+
+	t.Run("form populates hint and unique choices", func(t *testing.T) {
+		for seed := int64(1); seed <= 50; seed++ {
+			filled, err := generator.FillForm(snap, verbForm, seed, 1)
+			if err != nil {
+				t.Fatalf("FillForm failed: %v", err)
+			}
+			item := generator.GeneratedItem{Form: verbForm, Seed: seed, Slots: filled}
+			blanked, err := Blank(snap, item, []string{QuizTypeForm}, ModeMultipleChoice)
+			if err != nil {
+				t.Fatalf("Blank failed: %v", err)
+			}
+			b := blanked.Blanks[0]
+			if b.Type != QuizTypeForm {
+				t.Fatalf("Type = %q, want %s", b.Type, QuizTypeForm)
+			}
+			if b.Answer != "会った" || b.AnswerKana != "あった" {
+				t.Fatalf("Answer = %q (%q), want 会った (あった)", b.Answer, b.AnswerKana)
+			}
+			if b.Hint == nil {
+				t.Fatal("Hint is nil for form blank")
+			}
+			wantLabel := conjugation.HintLabel(content.RoleVerb, verbForm.Slots[0].Bundle, verbForm.Slots[0].Alias)
+			if b.Hint.DictionaryForm != "会う" || b.Hint.DictionaryReading != "あう" || b.Hint.TargetLabel != wantLabel {
+				t.Errorf("unexpected Hint %+v, want 会う/あう/%s", b.Hint, wantLabel)
+			}
+			if len(b.Choices) != 4 {
+				t.Fatalf("len(Choices) = %d, want 4", len(b.Choices))
+			}
+			seen := make(map[string]bool)
+			surfaces := make([]string, 0, len(b.Choices))
+			for _, ch := range b.Choices {
+				if seen[ch.Surface] {
+					t.Fatalf("duplicate choice surface %q", ch.Surface)
+				}
+				seen[ch.Surface] = true
+				surfaces = append(surfaces, ch.Surface)
+			}
+			if !slices.Contains(surfaces, b.Answer) {
+				t.Fatalf("answer %q missing from choices %v", b.Answer, surfaces)
+			}
 		}
-	}
-}
+	})
 
-func TestBlankFormPopulatesHintAndUniqueChoices(t *testing.T) {
-	snap := blankerTestSnapshot(t)
-	form := snap.FormsByID["v-hou-ga-ii#v1=ta|ii=polite"]
-
-	for seed := int64(1); seed <= 50; seed++ {
-		filled, err := generator.FillForm(snap, form, seed, 1)
+	t.Run("typed mode omits choices and is deterministic", func(t *testing.T) {
+		filled, err := generator.FillForm(snap, verbForm, 42, 1)
 		if err != nil {
 			t.Fatalf("FillForm failed: %v", err)
 		}
-		item := generator.GeneratedItem{Form: form, Seed: seed, Slots: filled}
-		blanked, err := Blank(snap, item, []string{"form"}, ModeMultipleChoice)
+		item := generator.GeneratedItem{Form: verbForm, Seed: 42, Slots: filled}
+
+		a, err := Blank(snap, item, []string{QuizTypeForm}, ModeTyped)
 		if err != nil {
-			t.Fatalf("Blank failed: %v", err)
+			t.Fatalf("Blank(typed) failed: %v", err)
 		}
-		b := blanked.Blanks[0]
-		if b.Type != "form" {
-			t.Fatalf("Type = %q, want form", b.Type)
+		if a.Blanks[0].Choices != nil {
+			t.Errorf("expected nil Choices in typed mode, got %+v", a.Blanks[0].Choices)
 		}
-		if b.Answer != "会った" || b.AnswerKana != "あった" {
-			t.Fatalf("Answer = %q (%q), want 会った (あった)", b.Answer, b.AnswerKana)
+		if a.Blanks[0].Hint == nil {
+			t.Errorf("expected Hint to remain populated in typed mode")
 		}
-		if b.Hint == nil {
-			t.Fatal("Hint is nil for form blank")
-		}
-		wantLabel := conjugation.HintLabel("Verb", form.Slots[0].Bundle, form.Slots[0].Alias)
-		if b.Hint.DictionaryForm != "会う" || b.Hint.DictionaryReading != "あう" || b.Hint.TargetLabel != wantLabel {
-			t.Errorf("unexpected Hint %+v, want 会う/あう/%s", b.Hint, wantLabel)
-		}
-		if len(b.Choices) != 4 {
-			t.Fatalf("len(Choices) = %d, want 4", len(b.Choices))
-		}
-		seen := make(map[string]bool)
-		surfaces := make([]string, 0, len(b.Choices))
-		for _, ch := range b.Choices {
-			if seen[ch.Surface] {
-				t.Fatalf("duplicate choice surface %q", ch.Surface)
-			}
-			seen[ch.Surface] = true
-			surfaces = append(surfaces, ch.Surface)
-		}
-		if !slices.Contains(surfaces, b.Answer) {
-			t.Fatalf("answer %q missing from choices %v", b.Answer, surfaces)
-		}
-	}
-}
 
-func TestBlankTypedModeOmitsChoicesAndIsDeterministic(t *testing.T) {
-	snap := blankerTestSnapshot(t)
-	form := snap.FormsByID["v-hou-ga-ii#v1=ta|ii=polite"]
-	filled, err := generator.FillForm(snap, form, 42, 1)
-	if err != nil {
-		t.Fatalf("FillForm failed: %v", err)
-	}
-	item := generator.GeneratedItem{Form: form, Seed: 42, Slots: filled}
+		b1, err := Blank(snap, item, nil, ModeMultipleChoice)
+		if err != nil {
+			t.Fatalf("Blank(mc 1) failed: %v", err)
+		}
+		b2, err := Blank(snap, item, nil, ModeMultipleChoice)
+		if err != nil {
+			t.Fatalf("Blank(mc 2) failed: %v", err)
+		}
+		if !reflect.DeepEqual(b1, b2) {
+			t.Fatalf("Blank is not deterministic:\nfirst:  %+v\nsecond: %+v", b1, b2)
+		}
+	})
 
-	a, err := Blank(snap, item, []string{"form"}, ModeTyped)
-	if err != nil {
-		t.Fatalf("Blank(typed) failed: %v", err)
-	}
-	if a.Blanks[0].Choices != nil {
-		t.Errorf("expected nil Choices in typed mode, got %+v", a.Blanks[0].Choices)
-	}
-	if a.Blanks[0].Hint == nil {
-		t.Errorf("expected Hint to remain populated in typed mode")
-	}
+	t.Run("error and validation paths", func(t *testing.T) {
+		filled, err := generator.FillForm(snap, particleForm, 1, 1)
+		if err != nil {
+			t.Fatalf("FillForm failed: %v", err)
+		}
+		validItem := generator.GeneratedItem{Form: particleForm, Seed: 1, Slots: filled}
 
-	b1, err := Blank(snap, item, nil, ModeMultipleChoice)
-	if err != nil {
-		t.Fatalf("Blank(mc 1) failed: %v", err)
-	}
-	b2, err := Blank(snap, item, nil, ModeMultipleChoice)
-	if err != nil {
-		t.Fatalf("Blank(mc 2) failed: %v", err)
-	}
-	if !reflect.DeepEqual(b1, b2) {
-		t.Fatalf("Blank is not deterministic:\nfirst:  %+v\nsecond: %+v", b1, b2)
-	}
+		errCases := []struct {
+			name      string
+			item      generator.GeneratedItem
+			quizTypes []string
+			mode      string
+		}{
+			{
+				name:      "nil form",
+				item:      generator.GeneratedItem{Form: nil, Seed: 1, Slots: filled},
+				quizTypes: []string{QuizTypeParticle},
+				mode:      ModeMultipleChoice,
+			},
+			{
+				name:      "unsupported mode",
+				item:      validItem,
+				quizTypes: []string{QuizTypeParticle},
+				mode:      "bogus_mode",
+			},
+			{
+				name:      "no matching slot",
+				item:      validItem,
+				quizTypes: []string{QuizTypeForm},
+				mode:      ModeMultipleChoice,
+			},
+		}
+		for _, tc := range errCases {
+			t.Run(tc.name, func(t *testing.T) {
+				if _, err := Blank(snap, tc.item, tc.quizTypes, tc.mode); err == nil {
+					t.Fatalf("expected error for %s, got nil", tc.name)
+				}
+			})
+		}
+	})
 }

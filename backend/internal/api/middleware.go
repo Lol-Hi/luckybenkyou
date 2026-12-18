@@ -76,6 +76,11 @@ func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
+const (
+	corsAllowedMethods = "GET, POST, OPTIONS"
+	corsAllowedHeaders = "Content-Type, Authorization"
+)
+
 type originRule struct {
 	exact      string
 	scheme     string
@@ -104,13 +109,21 @@ func compileOriginRules(allowedOrigins []string) (bool, []originRule) {
 	return false, rules
 }
 
+func parseOriginURL(raw string) (*url.URL, bool) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, false
+	}
+	return u, true
+}
+
 func parseWildcardOriginRule(pattern string) (originRule, bool) {
 	if strings.Count(pattern, "*") != 1 {
 		return originRule{}, false
 	}
 	const placeholder = "wildcard-placeholder"
-	u, err := url.Parse(strings.Replace(pattern, "*", placeholder, 1))
-	if err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+	u, ok := parseOriginURL(strings.Replace(pattern, "*", placeholder, 1))
+	if !ok {
 		return originRule{}, false
 	}
 	host := strings.ToLower(u.Hostname())
@@ -142,33 +155,44 @@ func isSingleDNSLabel(s string) bool {
 }
 
 func matchOrigin(origin string, rules []originRule) bool {
+	parsed, parsedOK := parseOriginURL(origin)
 	for _, r := range rules {
-		if !r.isWildcard {
-			if origin == r.exact {
-				return true
-			}
-			continue
+		if !r.isWildcard && origin == r.exact {
+			return true
 		}
-		u, err := url.Parse(origin)
-		if err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
-			continue
-		}
-		if strings.ToLower(u.Scheme) != r.scheme || u.Port() != r.port {
-			continue
-		}
-		host := strings.ToLower(u.Hostname())
-		if len(host) <= len(r.hostPrefix)+len(r.hostSuffix) {
-			continue
-		}
-		if !strings.HasPrefix(host, r.hostPrefix) || !strings.HasSuffix(host, r.hostSuffix) {
-			continue
-		}
-		middle := host[len(r.hostPrefix) : len(host)-len(r.hostSuffix)]
-		if isSingleDNSLabel(middle) {
+		if r.isWildcard && parsedOK && matchWildcardOrigin(parsed, r) {
 			return true
 		}
 	}
 	return false
+}
+
+func matchWildcardOrigin(u *url.URL, r originRule) bool {
+	if strings.ToLower(u.Scheme) != r.scheme || u.Port() != r.port {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if len(host) <= len(r.hostPrefix)+len(r.hostSuffix) {
+		return false
+	}
+	if !strings.HasPrefix(host, r.hostPrefix) || !strings.HasSuffix(host, r.hostSuffix) {
+		return false
+	}
+	middle := host[len(r.hostPrefix) : len(host)-len(r.hostSuffix)]
+	return isSingleDNSLabel(middle)
+}
+
+func resolveAllowedOrigin(origin string, allowAll bool, rules []originRule) (allowed string, vary bool) {
+	if origin == "" {
+		return "", false
+	}
+	if allowAll {
+		return "*", false
+	}
+	if matchOrigin(origin, rules) {
+		return origin, true
+	}
+	return "", false
 }
 
 // CORS adds Cross-Origin Resource Sharing headers for configured origins and handles preflight OPTIONS requests.
@@ -176,18 +200,13 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 	allowAll, rules := compileOriginRules(allowedOrigins)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			origin := r.Header.Get("Origin")
-			if origin != "" {
-				if allowAll {
-					w.Header().Set("Access-Control-Allow-Origin", "*")
-					w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-					w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-				} else if matchOrigin(origin, rules) {
-					w.Header().Set("Access-Control-Allow-Origin", origin)
+			if allowed, vary := resolveAllowedOrigin(r.Header.Get("Origin"), allowAll, rules); allowed != "" {
+				w.Header().Set("Access-Control-Allow-Origin", allowed)
+				if vary {
 					w.Header().Add("Vary", "Origin")
-					w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-					w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 				}
+				w.Header().Set("Access-Control-Allow-Methods", corsAllowedMethods)
+				w.Header().Set("Access-Control-Allow-Headers", corsAllowedHeaders)
 			}
 
 			if r.Method == http.MethodOptions {

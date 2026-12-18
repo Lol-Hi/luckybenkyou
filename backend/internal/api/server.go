@@ -16,21 +16,31 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 )
 
+const (
+	minQuizCount = 1
+	maxQuizCount = 20
+)
+
+// SnapshotProvider supplies the current immutable content snapshot.
+type SnapshotProvider interface {
+	Current() *content.Snapshot
+}
+
 // Options configures HTTP router middleware.
 type Options struct {
 	AllowedOrigins []string
 	Logger         *slog.Logger
 }
 
-// Server implements gen.StrictServerInterface backed by an in-memory content.Manager.
+// Server implements gen.StrictServerInterface backed by a SnapshotProvider.
 type Server struct {
-	snapshots *content.Manager
+	snapshots SnapshotProvider
 	maxDepth  int
 	logger    *slog.Logger
 }
 
-// NewServer creates a Server with the given snapshot manager, recursion depth bound, and logger.
-func NewServer(snapshots *content.Manager, maxDepth int, logger *slog.Logger) *Server {
+// NewServer creates a Server with the given snapshot provider, recursion depth bound, and logger.
+func NewServer(snapshots SnapshotProvider, maxDepth int, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -80,9 +90,14 @@ func problemDetails(status int, title, detail, instance string) gen.ProblemDetai
 }
 
 func writeProblem(w http.ResponseWriter, status int, title, detail, instance string) {
+	body, err := json.Marshal(problemDetails(status, title, detail, instance))
+	if err != nil {
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(problemDetails(status, title, detail, instance))
+	_, _ = w.Write(body)
 }
 
 // GetHealth handles GET /v1/health.
@@ -131,6 +146,15 @@ func (s *Server) GetMeta(_ context.Context, _ gen.GetMetaRequestObject) (gen.Get
 	}, nil
 }
 
+type quizParams struct {
+	level     string
+	topics    []string
+	quizTypes []string
+	count     int
+	mode      gen.QuizMode
+	seed      int64
+}
+
 // CreateQuiz handles POST /v1/quizzes.
 func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestObject) (gen.CreateQuizResponseObject, error) {
 	snap := s.snapshots.Current()
@@ -142,54 +166,17 @@ func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestOb
 		}, nil
 	}
 
-	if request.Body == nil {
-		return badRequestQuiz("Request body is required"), nil
-	}
-	req := request.Body
-
-	if !isValidLevel(req.Level) {
-		return badRequestQuiz(fmt.Sprintf("Invalid JLPT level %q", req.Level)), nil
-	}
-	if req.Count < 1 || req.Count > 20 {
-		return badRequestQuiz("count must be between 1 and 20"), nil
-	}
-
-	mode := gen.MultipleChoice
-	if req.Mode != nil {
-		if *req.Mode != gen.MultipleChoice && *req.Mode != gen.Typed {
-			return badRequestQuiz(fmt.Sprintf("Invalid quiz mode %q", *req.Mode)), nil
-		}
-		mode = *req.Mode
-	}
-
-	var quizTypes []string
-	if req.QuizTypes != nil {
-		for _, qt := range *req.QuizTypes {
-			if qt != gen.Particle && qt != gen.Form {
-				return badRequestQuiz(fmt.Sprintf("Invalid quiz_type %q", qt)), nil
-			}
-			quizTypes = append(quizTypes, string(qt))
-		}
-	}
-
-	var topics []string
-	if req.Topics != nil {
-		topics = *req.Topics
-	}
-
-	var seed int64
-	if req.Seed != nil {
-		seed = *req.Seed
-	} else {
-		seed = int64(rand.Uint64() & 0x7fffffffffffffff)
+	params, badReq := parseCreateQuizRequest(request.Body)
+	if badReq != nil {
+		return *badReq, nil
 	}
 
 	generated, err := generator.Generate(snap, generator.Request{
-		Level:     string(req.Level),
-		Topics:    topics,
-		QuizTypes: quizTypes,
-		Count:     req.Count,
-		Seed:      seed,
+		Level:     params.level,
+		Topics:    params.topics,
+		QuizTypes: params.quizTypes,
+		Count:     params.count,
+		Seed:      params.seed,
 	}, s.maxDepth)
 	if err != nil {
 		if errors.Is(err, generator.ErrNoMatchingForms) {
@@ -200,33 +187,102 @@ func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestOb
 			}, nil
 		}
 		s.logger.ErrorContext(ctx, "failed to generate quiz", "error", err)
-		return gen.CreateQuiz500ApplicationProblemPlusJSONResponse{
-			InternalErrorApplicationProblemPlusJSONResponse: gen.InternalErrorApplicationProblemPlusJSONResponse(
-				problemDetails(http.StatusInternalServerError, "Internal Server Error", "Failed to generate quiz", "/v1/quizzes"),
-			),
-		}, nil
+		return internalQuizError("Failed to generate quiz"), nil
 	}
 
+	items, errResp := s.blankGeneratedItems(ctx, snap, generated, params.quizTypes, params.mode)
+	if errResp != nil {
+		return *errResp, nil
+	}
+
+	return gen.CreateQuiz200JSONResponse{
+		Id:             fmt.Sprintf("quiz_%d_%s", params.seed, snap.DatasetVersion),
+		DatasetVersion: snap.DatasetVersion,
+		Mode:           params.mode,
+		Items:          items,
+	}, nil
+}
+
+func parseCreateQuizRequest(req *gen.CreateQuizRequest) (quizParams, *gen.CreateQuiz400ApplicationProblemPlusJSONResponse) {
+	if req == nil {
+		resp := badRequestQuiz("Request body is required")
+		return quizParams{}, &resp
+	}
+	if !isValidLevel(req.Level) {
+		resp := badRequestQuiz(fmt.Sprintf("Invalid JLPT level %q", req.Level))
+		return quizParams{}, &resp
+	}
+	if req.Count < minQuizCount || req.Count > maxQuizCount {
+		resp := badRequestQuiz(fmt.Sprintf("count must be between %d and %d", minQuizCount, maxQuizCount))
+		return quizParams{}, &resp
+	}
+
+	mode := gen.MultipleChoice
+	if req.Mode != nil {
+		if *req.Mode != gen.MultipleChoice && *req.Mode != gen.Typed {
+			resp := badRequestQuiz(fmt.Sprintf("Invalid quiz mode %q", *req.Mode))
+			return quizParams{}, &resp
+		}
+		mode = *req.Mode
+	}
+
+	var quizTypes []string
+	if req.QuizTypes != nil {
+		for _, qt := range *req.QuizTypes {
+			if qt != gen.Particle && qt != gen.Form {
+				resp := badRequestQuiz(fmt.Sprintf("Invalid quiz_type %q", qt))
+				return quizParams{}, &resp
+			}
+			quizTypes = append(quizTypes, string(qt))
+		}
+	}
+
+	var topics []string
+	if req.Topics != nil {
+		topics = *req.Topics
+	}
+
+	seed := rand.Int64()
+	if req.Seed != nil {
+		seed = *req.Seed
+	}
+
+	return quizParams{
+		level:     string(req.Level),
+		topics:    topics,
+		quizTypes: quizTypes,
+		count:     req.Count,
+		mode:      mode,
+		seed:      seed,
+	}, nil
+}
+
+func (s *Server) blankGeneratedItems(
+	ctx context.Context,
+	snap *content.Snapshot,
+	generated []generator.GeneratedItem,
+	quizTypes []string,
+	mode gen.QuizMode,
+) ([]gen.QuizItem, *gen.CreateQuiz500ApplicationProblemPlusJSONResponse) {
 	items := make([]gen.QuizItem, 0, len(generated))
 	for _, gItem := range generated {
 		bItem, err := blanker.Blank(snap, gItem, quizTypes, string(mode))
 		if err != nil {
 			s.logger.ErrorContext(ctx, "failed to blank quiz item", "form_id", gItem.Form.ID, "error", err)
-			return gen.CreateQuiz500ApplicationProblemPlusJSONResponse{
-				InternalErrorApplicationProblemPlusJSONResponse: gen.InternalErrorApplicationProblemPlusJSONResponse(
-					problemDetails(http.StatusInternalServerError, "Internal Server Error", "Failed to build quiz blanks", "/v1/quizzes"),
-				),
-			}, nil
+			resp := internalQuizError("Failed to build quiz blanks")
+			return nil, &resp
 		}
 		items = append(items, toAPIQuizItem(bItem))
 	}
+	return items, nil
+}
 
-	return gen.CreateQuiz200JSONResponse{
-		Id:             fmt.Sprintf("quiz_%d_%s", seed, snap.DatasetVersion),
-		DatasetVersion: snap.DatasetVersion,
-		Mode:           mode,
-		Items:          items,
-	}, nil
+func internalQuizError(detail string) gen.CreateQuiz500ApplicationProblemPlusJSONResponse {
+	return gen.CreateQuiz500ApplicationProblemPlusJSONResponse{
+		InternalErrorApplicationProblemPlusJSONResponse: gen.InternalErrorApplicationProblemPlusJSONResponse(
+			problemDetails(http.StatusInternalServerError, "Internal Server Error", detail, "/v1/quizzes"),
+		),
+	}
 }
 
 func badRequestQuiz(detail string) gen.CreateQuiz400ApplicationProblemPlusJSONResponse {
@@ -263,30 +319,7 @@ func toAPIQuizItem(item blanker.BlankedItem) gen.QuizItem {
 
 	blanks := make([]gen.Blank, 0, len(item.Blanks))
 	for _, b := range item.Blanks {
-		apiBlank := gen.Blank{
-			Id:         b.ID,
-			Type:       gen.QuizType(b.Type),
-			Answer:     b.Answer,
-			AnswerKana: b.AnswerKana,
-		}
-		if b.Hint != nil {
-			apiBlank.Hint = &gen.BlankHint{
-				DictionaryForm:    b.Hint.DictionaryForm,
-				DictionaryReading: b.Hint.DictionaryReading,
-				TargetLabel:       b.Hint.TargetLabel,
-			}
-		}
-		if b.Choices != nil {
-			choices := make([]gen.Choice, 0, len(b.Choices))
-			for _, ch := range b.Choices {
-				choices = append(choices, gen.Choice{
-					Surface: ch.Surface,
-					Reading: ch.Reading,
-				})
-			}
-			apiBlank.Choices = &choices
-		}
-		blanks = append(blanks, apiBlank)
+		blanks = append(blanks, toAPIBlank(b))
 	}
 
 	return gen.QuizItem{
@@ -295,4 +328,31 @@ func toAPIQuizItem(item blanker.BlankedItem) gen.QuizItem {
 		Segments: segments,
 		Blanks:   blanks,
 	}
+}
+
+func toAPIBlank(b blanker.BlankSpec) gen.Blank {
+	apiBlank := gen.Blank{
+		Id:         b.ID,
+		Type:       gen.QuizType(b.Type),
+		Answer:     b.Answer,
+		AnswerKana: b.AnswerKana,
+	}
+	if b.Hint != nil {
+		apiBlank.Hint = &gen.BlankHint{
+			DictionaryForm:    b.Hint.DictionaryForm,
+			DictionaryReading: b.Hint.DictionaryReading,
+			TargetLabel:       b.Hint.TargetLabel,
+		}
+	}
+	if b.Choices != nil {
+		choices := make([]gen.Choice, 0, len(b.Choices))
+		for _, ch := range b.Choices {
+			choices = append(choices, gen.Choice{
+				Surface: ch.Surface,
+				Reading: ch.Reading,
+			})
+		}
+		apiBlank.Choices = &choices
+	}
+	return apiBlank
 }
