@@ -6,6 +6,7 @@
   - Never commit generated files under `data-pipeline/data/` (ADR 0009); keep only `data-pipeline/data/.gitkeep` tracked.
   - Unit and golden tests must never make live HTTP requests; use frozen OpenJLPT fixtures (`tests/fixtures/openjlpt-n5-sample.json`).
   - Validate every template and output bundle against `spec/forms.yaml`, `spec/conjugation/rules.yaml`, and `spec/schemas/*.schema.json`.
+  - Enforce PEP 257 / Google-style docstrings via Ruff `D` rules in `src/` (`tests/` is exempted).
   - Use `uv`, `pytest`, `ruff`, `pyright`, and `vulture` as documented below.
 
 ## Exact Verification Commands
