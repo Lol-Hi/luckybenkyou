@@ -20,6 +20,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
      - Concise *what & why* (following `writing-clearly-and-concisely`).
      - A descriptive file-by-file **Review Guide** stating the purpose of changes in each mentioned file and the exact logic, schema, API, or security invariants to inspect.
      - A GitHub-compatible **Mermaid diagram** (following `mermaid-diagrams`, with italicized caption and bullet walkthrough) whenever introducing or modifying a workflow, lifecycle, or cross-component interaction.
+     - Focused **UI screenshots** for user-visible frontend PRs, captured from deterministic mock/demo runs and attached via `gh pr create --attach` / `gh pr edit --attach` (never committing PNGs to Git; see [`apps/web/AGENTS.md`](apps/web/AGENTS.md) and [`apps/mobile/AGENTS.md`](apps/mobile/AGENTS.md)).
      - Exact verification evidence and risks, prerequisites, or follow-ups.
 
 ## Branch & Port Isolation Policy

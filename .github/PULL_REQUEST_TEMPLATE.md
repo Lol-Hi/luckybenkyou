@@ -6,6 +6,9 @@
 |---|---|---|
 | <!-- `path/to/file` --> | <!-- Why this file changed --> | <!-- Specific logic, edge cases, schema, API, or security invariants to inspect --> |
 
+### Screenshots (UI changes)
+<!-- For user-visible frontend PRs, capture 1–4 focused PNGs from deterministic mock/demo runs into `/tmp/luckybenkyou-pr-shots/` (never commit PNGs to Git) and attach inline via `gh pr create --attach` / `gh pr edit --attach`. Otherwise replace with: N/A — no visual UI change. -->
+
 ### Workflow Diagram (if adding or changing a workflow)
 <!-- If adding or changing a workflow, lifecycle, CI/CD pipeline, or cross-component interaction, include a GitHub-compatible Mermaid diagram per .agents/skills/mermaid-diagrams/SKILL.md with an italicized caption and concise bullet walkthrough. Otherwise replace with: N/A — no new or changed workflow. -->
 
@@ -24,3 +27,4 @@
 - [ ] Docs updated via `doc-gardening` (or `Docs: N/A — <reason>`)
 - [ ] New or changed public functions follow [`code-documentation`](.agents/skills/code-documentation/SKILL.md)
 - [ ] Review Guide explains each key file's purpose and logic to inspect (plus a Mermaid diagram if a workflow was added or changed)
+- [ ] Relevant UI screenshots attached via `gh --attach` for visual changes (or `N/A — no visual UI change`)
