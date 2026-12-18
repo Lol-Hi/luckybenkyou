@@ -23,7 +23,7 @@ flowchart LR
 *Web and mobile apps share generated OpenAPI types and platform-agnostic quiz logic.*
 
 - **Apps (`apps/web/`, `apps/mobile/`):** Render quiz screens while sharing client and grading packages.
-- **Packages (`api-client/`, `quiz-core/`):** Provide typed `/v1/*` HTTP calls, answer grading, and session state.
+- **Packages (`api-client/`, `quiz-core/`):** Provide typed `/v1/*` HTTP calls, shared domain constants, answer grading, and session selectors.
 - **Backend Target:** `api-client/` calls `backend/` in production or MSW mocks during local development.
 
 ## Sub-Components
@@ -41,10 +41,10 @@ flowchart LR
 `createQuizApiClient` wraps `openapi-fetch` and throws `QuizApiError` on `ProblemDetails` or HTTP errors. When `VITE_USE_MOCKS=true`, `src/main.tsx` starts the MSW service worker before mounting React.
 
 ### Shared Quiz Core (`packages/quiz-core/`)
-- **Purpose:** Holds pure TypeScript grading, furigana text helpers, and quiz state transitions.
+- **Purpose:** Canonical owner of domain labels, quiz count bounds, OpenJLPT attribution, grading, furigana helpers, and session selectors. Both `apps/web/` and `apps/mobile/` depend on it.
 - **Key files:** [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts)
 
-`normalizeAnswer` applies NFKC normalization and whitespace collapsing, while `checkAnswer` accepts either `answer` or `answer_kana`. `createQuizSession`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` drive quiz state without DOM or React Native dependencies.
+`normalizeAnswer` applies NFKC normalization, and `checkAnswer` accepts `answer` or `answer_kana`. `createQuizSession`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` manage session state. `getLastReviewedResult`, `getActiveChoices`, `buildReviewedBlankFill`, and `getResultBlankHint` derive UI view models.
 
 ### Mobile App (`apps/mobile/`)
 - **Purpose:** Expo Router React Native app reusing `api-client` and `quiz-core` across iOS, Android, and web.

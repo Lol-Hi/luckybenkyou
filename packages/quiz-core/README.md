@@ -1,6 +1,6 @@
 # Quiz Core Package (`packages/quiz-core/`)
 
-Platform-agnostic TypeScript helpers shared by `apps/web/` and `apps/mobile/` with zero DOM or React Native dependencies. See [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for how client flows use these helpers.
+Platform-agnostic TypeScript helpers shared by `apps/web/` and `apps/mobile/` with zero DOM or React Native dependencies. Both apps depend on `packages/quiz-core` as the single source of truth for domain constants and quiz logic. See [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for how client flows use these helpers.
 
 ## Commands
 
@@ -13,6 +13,8 @@ pnpm --filter @luckybenkyou/quiz-core build
 
 ## Exports
 
+- **Domain constants & labels:** `MIN_QUIZ_COUNT`, `MAX_QUIZ_COUNT`, `TOPIC_LABELS`, `QUIZ_TYPE_LABELS`, `QUIZ_MODE_LABELS`, `OPENJLPT_ATTRIBUTION`, and `formatTopicLabel(topic)`.
 - **Answer grading:** `normalizeAnswer(input)` and `checkAnswer(input, blank)` apply NFKC normalization and accept `answer` or `answer_kana`.
 - **Furigana helpers:** `segmentsToPlainText(segments, filledBlanks?)` and `segmentsToReading(segments, filledReadings?)`.
 - **Session state:** `createQuizSession`, `getCurrentQuizItem`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` (plus `QuizSessionState`, `QuizSessionStatus`, `QuizItemResult`, `QuizSummary`).
+- **Session view-model selectors:** `getLastReviewedResult`, `getActiveChoices`, `buildReviewedBlankFill`, and `getResultBlankHint` (plus `BlankFill`).
