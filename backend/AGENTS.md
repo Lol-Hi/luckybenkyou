@@ -23,7 +23,7 @@ Run from `backend/`:
 - **Full tests including Postgres integration (`seed-v1` + `DB_ROLE=backend_reader`):**
   `BACKEND_TEST_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres" /opt/homebrew/bin/go test -count=1 -race -v ./...`
 - **Static analysis & binary builds:**
-  `/opt/homebrew/bin/go vet ./... && /opt/homebrew/bin/go build ./cmd/api && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 /opt/homebrew/bin/go build -tags lambda.norpc -ldflags="-s -w" -o /tmp/bootstrap ./cmd/lambda`
+  `/opt/homebrew/bin/go vet ./... && /opt/homebrew/bin/go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./... && /opt/homebrew/bin/go build ./cmd/api && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 /opt/homebrew/bin/go build -tags lambda.norpc -ldflags="-s -w" -o /tmp/bootstrap ./cmd/lambda`
 - **Conjugation fuzz & benchmark:**
   `/opt/homebrew/bin/go test -fuzz=FuzzConjugate -fuzztime=5s ./internal/conjugation && /opt/homebrew/bin/go test -bench=. ./internal/conjugation/...`
 
