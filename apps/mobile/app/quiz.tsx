@@ -1,4 +1,11 @@
-import { getCurrentQuizItem } from "@luckybenkyou/quiz-core";
+import type { Blank, Choice } from "@luckybenkyou/api-client";
+import {
+  buildReviewedBlankFill,
+  getActiveChoices,
+  getCurrentQuizItem,
+  getLastReviewedResult,
+  type QuizItemResult,
+} from "@luckybenkyou/quiz-core";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -9,13 +16,266 @@ import {
   View,
   useColorScheme,
 } from "react-native";
-import {
-  FuriganaSentence,
-  type BlankFill,
-} from "../src/components/FuriganaSentence";
+import { FuriganaSentence } from "../src/components/FuriganaSentence";
 import { useQuizStore } from "../src/lib/quizStore";
 import { useSettings } from "../src/lib/settingsContext";
-import { getThemeColors } from "../src/theme/colors";
+import { getThemeColors, type ThemeColors } from "../src/theme/colors";
+
+interface ChoiceColors {
+  readonly borderColor: string;
+  readonly backgroundColor: string;
+  readonly textColor: string;
+}
+
+function getChoiceColors(
+  isReviewed: boolean,
+  isSelected: boolean,
+  isCorrectChoice: boolean,
+  colors: ThemeColors,
+): ChoiceColors {
+  if (!isReviewed) {
+    return {
+      borderColor: colors.border,
+      backgroundColor: colors.secondarySurface,
+      textColor: colors.text,
+    };
+  }
+  if (isCorrectChoice) {
+    return {
+      borderColor: colors.success,
+      backgroundColor: colors.successSubtle,
+      textColor: colors.success,
+    };
+  }
+  if (isSelected) {
+    return {
+      borderColor: colors.error,
+      backgroundColor: colors.errorSubtle,
+      textColor: colors.error,
+    };
+  }
+  return {
+    borderColor: colors.border,
+    backgroundColor: colors.secondarySurface,
+    textColor: colors.text,
+  };
+}
+
+function ChoiceList({
+  choices,
+  blank,
+  lastResult,
+  isAnswering,
+  showFurigana,
+  colors,
+  onSelectChoice,
+}: {
+  readonly choices: readonly Choice[];
+  readonly blank: Blank;
+  readonly lastResult: QuizItemResult | undefined;
+  readonly isAnswering: boolean;
+  readonly showFurigana: boolean;
+  readonly colors: ThemeColors;
+  readonly onSelectChoice: (surface: string) => void;
+}) {
+  const isReviewed = lastResult !== undefined;
+
+  return (
+    <View style={{ gap: 10 }}>
+      {choices.map((choice) => {
+        const isSelected = lastResult?.userAnswer === choice.surface;
+        const isCorrectChoice = choice.surface === blank.answer;
+        const choiceColors = getChoiceColors(
+          isReviewed,
+          isSelected,
+          isCorrectChoice,
+          colors,
+        );
+
+        return (
+          <Pressable
+            key={choice.surface}
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: !isAnswering,
+              selected: isSelected,
+            }}
+            disabled={!isAnswering}
+            onPress={() => onSelectChoice(choice.surface)}
+            style={({ pressed }) => ({
+              paddingHorizontal: 14,
+              paddingVertical: 14,
+              borderRadius: 12,
+              borderCurve: "continuous",
+              borderWidth: 1.5,
+              borderColor: choiceColors.borderColor,
+              backgroundColor: choiceColors.backgroundColor,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              opacity: pressed && isAnswering ? 0.75 : 1,
+            })}
+          >
+            <Text
+              style={{
+                fontSize: 18,
+                fontWeight: "600",
+                color: choiceColors.textColor,
+              }}
+            >
+              {choice.surface}
+            </Text>
+            {showFurigana && choice.reading !== choice.surface && (
+              <Text style={{ fontSize: 14, color: colors.secondaryText }}>
+                ({choice.reading})
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function TypedAnswerSection({
+  typedInput,
+  inputError,
+  isAnswering,
+  colors,
+  onChangeText,
+  onSubmit,
+}: {
+  readonly typedInput: string;
+  readonly inputError: string | null;
+  readonly isAnswering: boolean;
+  readonly colors: ThemeColors;
+  readonly onChangeText: (value: string) => void;
+  readonly onSubmit: () => void;
+}) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
+        Your answer
+      </Text>
+      <Text style={{ fontSize: 13, color: colors.secondaryText }}>
+        Enter kanji or hiragana (full-width and extra spaces are normalized).
+      </Text>
+      <TextInput
+        accessibilityLabel="Your answer"
+        autoCapitalize="none"
+        autoCorrect={false}
+        editable={isAnswering}
+        returnKeyType="done"
+        onSubmitEditing={onSubmit}
+        placeholder="Type your answer..."
+        placeholderTextColor={colors.secondaryText}
+        value={typedInput}
+        onChangeText={onChangeText}
+        style={{
+          minHeight: 48,
+          borderRadius: 10,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: inputError ? colors.error : colors.border,
+          backgroundColor: colors.secondarySurface,
+          color: colors.text,
+          fontSize: 18,
+          paddingHorizontal: 14,
+          paddingVertical: 10,
+        }}
+      />
+
+      {inputError && (
+        <Text selectable style={{ fontSize: 13, color: colors.error, fontWeight: "500" }}>
+          {inputError}
+        </Text>
+      )}
+
+      {isAnswering && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onSubmit}
+          style={({ pressed }) => ({
+            paddingVertical: 14,
+            borderRadius: 12,
+            borderCurve: "continuous",
+            backgroundColor: colors.primary,
+            alignItems: "center",
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
+            Check Answer
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function AnswerFeedbackCard({
+  result,
+  isLastQuestion,
+  colors,
+  onNext,
+}: {
+  readonly result: QuizItemResult;
+  readonly isLastQuestion: boolean;
+  readonly colors: ThemeColors;
+  readonly onNext: () => void;
+}) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View
+        style={{
+          padding: 14,
+          borderRadius: 12,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: result.isCorrect ? colors.success : colors.error,
+          backgroundColor: result.isCorrect ? colors.successSubtle : colors.errorSubtle,
+          gap: 4,
+        }}
+      >
+        <Text
+          selectable
+          style={{
+            fontSize: 15,
+            fontWeight: "700",
+            color: result.isCorrect ? colors.success : colors.error,
+          }}
+        >
+          {result.isCorrect ? "✓ Correct!" : "✕ Incorrect"}
+        </Text>
+        <Text selectable style={{ fontSize: 15, color: colors.text }}>
+          {result.isCorrect
+            ? `Answer: ${result.expectedAnswer}`
+            : `You answered "${result.userAnswer}". Correct answer: ${result.expectedAnswer}`}
+          {result.expectedKana !== result.expectedAnswer
+            ? ` (${result.expectedKana})`
+            : ""}
+        </Text>
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={onNext}
+        style={({ pressed }) => ({
+          paddingVertical: 14,
+          borderRadius: 12,
+          borderCurve: "continuous",
+          backgroundColor: colors.primary,
+          alignItems: "center",
+          opacity: pressed ? 0.85 : 1,
+        })}
+      >
+        <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
+          {isLastQuestion ? "View Summary" : "Next Question"}
+        </Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function QuizScreen() {
   const router = useRouter();
@@ -26,11 +286,6 @@ export default function QuizScreen() {
 
   const [typedInput, setTypedInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTypedInput("");
-    setInputError(null);
-  }, [session?.currentIndex]);
 
   useEffect(() => {
     if (session?.status === "completed") {
@@ -79,24 +334,12 @@ export default function QuizScreen() {
 
   const total = session.quiz.items.length;
   const questionNumber = session.currentIndex + 1;
-  const lastResult =
-    session.status === "reviewed"
-      ? session.results[session.results.length - 1]
-      : undefined;
-
-  const filledBlanks: Record<string, BlankFill> | undefined = lastResult
-    ? {
-        [blank.id]: {
-          text: blank.answer,
-          state: lastResult.isCorrect ? "correct" : "incorrect",
-        },
-      }
+  const lastResult = getLastReviewedResult(session);
+  const filledBlanks = lastResult
+    ? buildReviewedBlankFill(blank, lastResult)
     : undefined;
-
-  const isMultipleChoice =
-    session.quiz.mode === "multiple_choice" &&
-    Array.isArray(blank.choices) &&
-    blank.choices.length > 0;
+  const activeChoices = getActiveChoices(session.quiz.mode, blank);
+  const isAnswering = session.status === "answering";
 
   const progressRatio =
     total > 0
@@ -104,7 +347,7 @@ export default function QuizScreen() {
       : 0;
 
   function handleTypedSubmit() {
-    if (!session || session.status !== "answering" || !blank) {
+    if (!isAnswering || !blank) {
       return;
     }
 
@@ -118,11 +361,8 @@ export default function QuizScreen() {
   }
 
   function handleNext() {
-    if (questionNumber >= total) {
-      advanceQuestion();
-      router.replace("/summary");
-      return;
-    }
+    setTypedInput("");
+    setInputError(null);
     advanceQuestion();
   }
 
@@ -246,179 +486,37 @@ export default function QuizScreen() {
           )}
         </View>
 
-        {isMultipleChoice ? (
-          <View style={{ gap: 10 }}>
-            {blank.choices!.map((choice) => {
-              const isSelected = lastResult?.userAnswer === choice.surface;
-              const isCorrectChoice = choice.surface === blank.answer;
-
-              let borderColor = colors.border;
-              let backgroundColor = colors.secondarySurface;
-              let textColor = colors.text;
-
-              if (session.status === "reviewed") {
-                if (isCorrectChoice) {
-                  borderColor = colors.success;
-                  backgroundColor = colors.successSubtle;
-                  textColor = colors.success;
-                } else if (isSelected) {
-                  borderColor = colors.error;
-                  backgroundColor = colors.errorSubtle;
-                  textColor = colors.error;
-                }
-              }
-
-              return (
-                <Pressable
-                  key={choice.surface}
-                  accessibilityRole="button"
-                  accessibilityState={{
-                    disabled: session.status !== "answering",
-                    selected: isSelected,
-                  }}
-                  disabled={session.status !== "answering"}
-                  onPress={() => submitCurrentAnswer(choice.surface, blank.id)}
-                  style={({ pressed }) => ({
-                    paddingHorizontal: 14,
-                    paddingVertical: 14,
-                    borderRadius: 12,
-                    borderCurve: "continuous",
-                    borderWidth: 1.5,
-                    borderColor,
-                    backgroundColor,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    opacity: pressed && session.status === "answering" ? 0.75 : 1,
-                  })}
-                >
-                  <Text style={{ fontSize: 18, fontWeight: "600", color: textColor }}>
-                    {choice.surface}
-                  </Text>
-                  {settings.showFurigana && choice.reading !== choice.surface && (
-                    <Text style={{ fontSize: 14, color: colors.secondaryText }}>
-                      ({choice.reading})
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
+        {activeChoices ? (
+          <ChoiceList
+            choices={activeChoices}
+            blank={blank}
+            lastResult={lastResult}
+            isAnswering={isAnswering}
+            showFurigana={settings.showFurigana}
+            colors={colors}
+            onSelectChoice={(surface) => submitCurrentAnswer(surface, blank.id)}
+          />
         ) : (
-          <View style={{ gap: 10 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Your answer
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-              Enter kanji or hiragana (full-width and extra spaces are normalized).
-            </Text>
-            <TextInput
-              accessibilityLabel="Your answer"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={session.status === "answering"}
-              returnKeyType="done"
-              onSubmitEditing={handleTypedSubmit}
-              placeholder="Type your answer..."
-              placeholderTextColor={colors.secondaryText}
-              value={typedInput}
-              onChangeText={(value) => {
-                setInputError(null);
-                setTypedInput(value);
-              }}
-              style={{
-                minHeight: 48,
-                borderRadius: 10,
-                borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: inputError ? colors.error : colors.border,
-                backgroundColor: colors.secondarySurface,
-                color: colors.text,
-                fontSize: 18,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-              }}
-            />
-
-            {inputError && (
-              <Text selectable style={{ fontSize: 13, color: colors.error, fontWeight: "500" }}>
-                {inputError}
-              </Text>
-            )}
-
-            {session.status === "answering" && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleTypedSubmit}
-                style={({ pressed }) => ({
-                  paddingVertical: 14,
-                  borderRadius: 12,
-                  borderCurve: "continuous",
-                  backgroundColor: colors.primary,
-                  alignItems: "center",
-                  opacity: pressed ? 0.85 : 1,
-                })}
-              >
-                <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-                  Check Answer
-                </Text>
-              </Pressable>
-            )}
-          </View>
+          <TypedAnswerSection
+            typedInput={typedInput}
+            inputError={inputError}
+            isAnswering={isAnswering}
+            colors={colors}
+            onChangeText={(value) => {
+              setInputError(null);
+              setTypedInput(value);
+            }}
+            onSubmit={handleTypedSubmit}
+          />
         )}
 
         {lastResult && (
-          <View style={{ gap: 12 }}>
-            <View
-              style={{
-                padding: 14,
-                borderRadius: 12,
-                borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: lastResult.isCorrect ? colors.success : colors.error,
-                backgroundColor: lastResult.isCorrect
-                  ? colors.successSubtle
-                  : colors.errorSubtle,
-                gap: 4,
-              }}
-            >
-              <Text
-                selectable
-                style={{
-                  fontSize: 15,
-                  fontWeight: "700",
-                  color: lastResult.isCorrect ? colors.success : colors.error,
-                }}
-              >
-                {lastResult.isCorrect ? "✓ Correct!" : "✕ Incorrect"}
-              </Text>
-              <Text selectable style={{ fontSize: 15, color: colors.text }}>
-                {lastResult.isCorrect
-                  ? `Answer: ${lastResult.expectedAnswer}`
-                  : `You answered "${lastResult.userAnswer}". Correct answer: ${lastResult.expectedAnswer}`}
-                {lastResult.expectedKana !== lastResult.expectedAnswer
-                  ? ` (${lastResult.expectedKana})`
-                  : ""}
-              </Text>
-            </View>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleNext}
-              style={({ pressed }) => ({
-                paddingVertical: 14,
-                borderRadius: 12,
-                borderCurve: "continuous",
-                backgroundColor: colors.primary,
-                alignItems: "center",
-                opacity: pressed ? 0.85 : 1,
-              })}
-            >
-              <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-                {questionNumber === total ? "View Summary" : "Next Question"}
-              </Text>
-            </Pressable>
-          </View>
+          <AnswerFeedbackCard
+            result={lastResult}
+            isLastQuestion={questionNumber === total}
+            colors={colors}
+            onNext={handleNext}
+          />
         )}
       </View>
     </ScrollView>

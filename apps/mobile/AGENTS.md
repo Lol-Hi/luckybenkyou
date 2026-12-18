@@ -23,7 +23,7 @@ pnpm --filter @luckybenkyou/mobile run knip
 
 - **Expo SDK 54 + Expo Router (`typedRoutes: true`):** Routes live in `app/`; shared components, theme, and state helpers live in `src/`.
 - **pnpm Monorepo Metro (`metro.config.js`):** Watches the workspace root and resolves `node_modules` from both `apps/mobile` and the repo root with `unstable_enablePackageExports = true`.
-- **Node Vitest (`vitest.config.ts`):** Aliases `react-native` to `src/__tests__/react-native-stub.ts` so pure helper tests (`settings.ts`, `mockApi.ts`, and `FuriganaSentence.tsx` layout helpers) run in Node without simulator binaries.
+- **Node Vitest (`vitest.config.ts`):** Aliases `react-native` to `src/__tests__/react-native-stub.ts` so pure helper tests (`settings.ts`, `mockApi.ts`, and `src/lib/furigana.ts`) run in Node without simulator binaries.
 
 ## Skills Guidance
 

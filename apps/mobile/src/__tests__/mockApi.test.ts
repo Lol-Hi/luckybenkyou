@@ -9,6 +9,13 @@ import {
 import { describe, expect, it } from "vitest";
 import { createMockQuiz, getMockMeta } from "../lib/mockApi";
 
+function expectDefined<T>(value: T | undefined, label: string): T {
+  if (value === undefined) {
+    throw new Error(`Expected ${label} to be defined`);
+  }
+  return value;
+}
+
 describe("mockApi and quiz-core integration", () => {
   it("returns valid N5 metadata matching the OpenAPI contract", () => {
     const meta = getMockMeta();
@@ -78,8 +85,14 @@ describe("mockApi and quiz-core integration", () => {
       count: 2,
     });
 
-    const firstBlank = quiz.items[0]!.blanks[0]!;
-    const secondBlank = quiz.items[1]!.blanks[0]!;
+    const firstBlank = expectDefined(
+      quiz.items[0]?.blanks[0],
+      "quiz.items[0].blanks[0]",
+    );
+    const secondBlank = expectDefined(
+      quiz.items[1]?.blanks[0],
+      "quiz.items[1].blanks[0]",
+    );
 
     expect(checkAnswer("  を ", firstBlank)).toBe(true);
     expect(checkAnswer(secondBlank.answer_kana, secondBlank)).toBe(true);
