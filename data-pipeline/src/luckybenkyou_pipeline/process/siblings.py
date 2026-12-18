@@ -9,6 +9,7 @@ from luckybenkyou_pipeline.models.filled import ExpandedGrammarForm, ExpandedSlo
 
 
 def _slot_signature(slot: ExpandedSlot) -> tuple[object, ...]:
+    """Return a hashable structural key for comparing non-target slots across forms."""
     lex_json = (
         json.dumps(slot.lexeme.model_dump(), sort_keys=True, ensure_ascii=False)
         if slot.lexeme is not None
@@ -28,7 +29,15 @@ def _slot_signature(slot: ExpandedSlot) -> tuple[object, ...]:
 def populate_excluded_distractors(
     forms: list[ExpandedGrammarForm],
 ) -> list[ExpandedGrammarForm]:
-    """Populate excluded_distractors on Particle slots from sibling forms."""
+    """Populate excluded_distractors on Particle slots from sibling forms.
+
+    Args:
+        forms: Expanded grammar forms.
+
+    Returns:
+        Updated list of forms where each ``Particle`` slot lists sorted surfaces
+        of sibling forms that differ only at that particle position.
+    """
     buckets: dict[tuple[int, int, tuple[tuple[object, ...], ...]], set[str]] = defaultdict(set)
     signatures: dict[tuple[str, int], tuple[int, int, tuple[tuple[object, ...], ...]]] = {}
 

@@ -38,7 +38,16 @@ class ValidationIssueError(ValueError):
 
 
 def validate_vocab(vocab: Sequence[VocabRecord], spec: LoadedSpec) -> None:
-    """Validate that all normalized vocab records use supported conjugation classes."""
+    """Validate that all normalized vocab records use supported conjugation classes.
+
+    Args:
+        vocab: Normalized vocabulary records to check.
+        spec: Loaded contract bundle containing ``supported_classes``.
+
+    Raises:
+        ValidationIssueError: If a duplicate vocab ID or unsupported
+            ``conj_class`` is found.
+    """
     seen_ids: set[str] = set()
     for record in vocab:
         if record.id in seen_ids:
@@ -117,7 +126,19 @@ def validate_templates_data(
     raw_templates: list[dict[str, Any]],
     spec: LoadedSpec,
 ) -> list[GrammarTemplate]:
-    """Validate raw template JSON objects against schema and spec/forms.yaml."""
+    """Validate raw template JSON objects against schema and spec/forms.yaml.
+
+    Args:
+        raw_templates: Raw template dictionaries parsed from JSON files.
+        spec: Loaded contract bundle from ``spec/``.
+
+    Returns:
+        Validated :class:`GrammarTemplate` models.
+
+    Raises:
+        ValidationIssueError: If JSON Schema validation, Pydantic parsing,
+            uniqueness, slot checks, or dry-run expansion fails.
+    """
     try:
         jsonschema.validate(instance=raw_templates, schema=spec.schemas["grammar-template"])
     except jsonschema.ValidationError as exc:
@@ -140,7 +161,21 @@ def load_and_validate_templates(
     spec: LoadedSpec,
     levels: Sequence[str] | None = None,
 ) -> tuple[list[GrammarTemplate], dict[str, dict[str, Any]]]:
-    """Load all *.json template files recursively, validate them, and optionally filter levels."""
+    """Load all *.json template files recursively, validate them, and optionally filter levels.
+
+    Args:
+        templates_dir: Root directory containing template JSON files.
+        spec: Loaded contract bundle from ``spec/``.
+        levels: Optional JLPT level filter (e.g. ``["N5"]``). All templates are
+            validated before filtering.
+
+    Returns:
+        Tuple of ``(selected_templates, raw_templates_by_id)``.
+
+    Raises:
+        ValidationIssueError: If no JSON files exist, a file is not a JSON array,
+            or any template fails validation.
+    """
     files = sorted(templates_dir.rglob("*.json"))
     if not files:
         raise ValidationIssueError(f"No template JSON files found under {templates_dir}")
@@ -173,6 +208,7 @@ def _validate_bundle_against_role_shapes(
     bundle_id: str,
     context: str,
 ) -> None:
+    """Verify features match role_shapes in spec/forms.yaml and equal bundle_id."""
     shape = features.get("shape")
     role_shapes = spec.forms["role_shapes"].get(role, {})
     if not shape or shape not in role_shapes:
@@ -215,6 +251,7 @@ def _validate_slot_bundle_id(
     form_id: str,
     slot: ExpandedSlot,
 ) -> None:
+    """Validate that an expanded slot's features and bundle_id are consistent."""
     if slot.features is None:
         return
     if slot.bundle_id is None:
@@ -349,7 +386,21 @@ def validate_filled_output(
     spec: LoadedSpec,
     vocab: Sequence[VocabRecord] | None = None,
 ) -> FilledGrammarOutput:
-    """Validate filled grammar output against filled-grammar.schema.json and semantic rules."""
+    """Validate filled grammar output against filled-grammar.schema.json and semantic rules.
+
+    Args:
+        filled_data: Raw filled-grammar dictionary or :class:`FilledGrammarOutput` model.
+        spec: Loaded contract bundle from ``spec/``.
+        vocab: Optional normalized vocab records used to verify pool and
+            ``lexeme_id`` references.
+
+    Returns:
+        Validated :class:`FilledGrammarOutput` model.
+
+    Raises:
+        ValidationIssueError: If JSON Schema validation or any semantic
+            referential/bundle check fails.
+    """
     payload = (
         filled_data.model_dump(exclude_none=True)
         if isinstance(filled_data, FilledGrammarOutput)

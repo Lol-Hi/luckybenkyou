@@ -66,7 +66,18 @@ class _ResolvedLexeme:
 
 
 def compute_bundle_id(spec: LoadedSpec, bundle: dict[str, str] | FeatureBundle) -> str:
-    """Compute canonical dot-separated bundle_id per spec/forms.yaml bundle_id_order."""
+    """Compute canonical dot-separated bundle_id per spec/forms.yaml bundle_id_order.
+
+    Args:
+        spec: Loaded contract bundle containing ``bundle_id_order`` and token maps.
+        bundle: Feature mapping or :class:`FeatureBundle` to encode.
+
+    Returns:
+        Canonical dot-separated bundle identifier.
+
+    Raises:
+        ValueError: If any feature value lacks an ``id_token`` in ``spec/forms.yaml``.
+    """
     bundle_dict = (
         bundle.model_dump(exclude_none=True) if isinstance(bundle, FeatureBundle) else bundle
     )
@@ -83,7 +94,20 @@ def compute_bundle_id(spec: LoadedSpec, bundle: dict[str, str] | FeatureBundle) 
 
 
 def resolve_alias_expr(spec: LoadedSpec, role: str, expr: str) -> dict[str, str]:
-    """Resolve an alias or '+'-joined alias combination into a full feature bundle."""
+    """Resolve an alias or '+'-joined alias combination into a full feature bundle.
+
+    Args:
+        spec: Loaded contract bundle from ``spec/``.
+        role: Target grammatical role (for example, ``"Verb"``).
+        expr: Alias name or ``+``-delimited alias composition expression.
+
+    Returns:
+        Full feature dictionary with ``shape`` and all applicable defaults filled.
+
+    Raises:
+        ValueError: If an alias is unknown, invalid for ``role``, resolves no
+            shape, or introduces features inapplicable to ``(role, shape)``.
+    """
     aliases = spec.forms["aliases"]
     merged: dict[str, str] = {}
     for raw_token in expr.split(spec.forms["composition_rules"]["plus_separator"]):
@@ -121,6 +145,7 @@ def resolve_alias_expr(spec: LoadedSpec, role: str, expr: str) -> dict[str, str]
 def _resolve_matching_alias(
     spec: LoadedSpec, role: str, bundle: dict[str, str], preferred_expr: str
 ) -> str | None:
+    """Find a canonical alias matching bundle, preferring preferred_expr if equivalent."""
     try:
         if resolve_alias_expr(spec, role, preferred_expr) == bundle:
             return preferred_expr
@@ -223,13 +248,21 @@ def _expand_slot_bundles(
     forms: list[str] | None,
     vary: Sequence[str] | Mapping[str, Sequence[str]] | None,
 ) -> list[_ExpandedBundle]:
+    """Expand form/forms expressions with optional vary axes into deduplicated bundles."""
     exprs = [form] if form is not None else (forms or [])
     candidates = _generate_bundle_candidates(spec, role, exprs, vary)
     return _deduplicate_expanded_bundles(spec, role, candidates)
 
 
 def pool_spec_for_slot(slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot) -> PoolSpec:
-    """Compute canonical deduplicated pool ID and constraints for an inflectable slot."""
+    """Compute canonical deduplicated pool ID and constraints for an inflectable slot.
+
+    Args:
+        slot: Inflectable template slot definition.
+
+    Returns:
+        Canonical :class:`PoolSpec` with deterministic ``pool_id`` and constraints.
+    """
     if isinstance(slot, NounSlot):
         subtypes = sorted(slot.valid_subtypes)
         return PoolSpec(
@@ -277,6 +310,7 @@ def _resolve_fixed_lexeme(
     lexeme: str | InlineLexemeSpec,
     vocab_index: dict[tuple[str, str], VocabRecord],
 ) -> _ResolvedLexeme:
+    """Resolve a FixedLexemeSlot reference to a vocab_id or inline lexeme fallback."""
     if isinstance(lexeme, InlineLexemeSpec):
         inline = InlineLexeme(
             word=lexeme.word,
@@ -476,7 +510,20 @@ def expand_templates(
     vocab: list[VocabRecord],
     spec: LoadedSpec,
 ) -> list[ExpandedGrammarForm]:
-    """Expand raw grammar templates into collision-free ExpandedGrammarForms."""
+    """Expand raw grammar templates into collision-free ExpandedGrammarForms.
+
+    Args:
+        templates: Validated grammar templates to expand.
+        vocab: Normalized vocabulary records used to resolve fixed lexeme references.
+        spec: Loaded contract bundle from ``spec/``.
+
+    Returns:
+        Expanded grammar forms with deterministic form IDs and resolved results.
+
+    Raises:
+        ValueError: If two expanded forms produce colliding IDs or a template's
+            result declaration is invalid.
+    """
     vocab_index: dict[tuple[str, str], VocabRecord] = {
         (v.word, v.conj_class): v for v in vocab
     }

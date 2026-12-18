@@ -75,6 +75,7 @@ def _base_fields(raw: RawOpenJLPTEntry) -> dict[str, Any]:
 
 
 def _convert_verb_records(raw: RawOpenJLPTEntry) -> list[VocabRecord]:
+    """Convert verb POS tags on an OpenJLPT entry into VerbRecord instances."""
     is_transitive = "vt" in raw.pos
     is_intransitive = "vi" in raw.pos
     records: list[VocabRecord] = []
@@ -99,6 +100,7 @@ def _convert_verb_records(raw: RawOpenJLPTEntry) -> list[VocabRecord]:
 
 
 def _convert_non_verb_records(raw: RawOpenJLPTEntry) -> list[VocabRecord]:
+    """Convert noun, adjective, and adverb POS tags on an OpenJLPT entry into records."""
     base = _base_fields(raw)
     records: list[VocabRecord] = []
 
@@ -130,7 +132,15 @@ def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
 
 
 def normalize_vocab(raw_entries: Iterable[dict[str, Any]]) -> list[VocabRecord]:
-    """Convert raw OpenJLPT entries into deduplicated normalized VocabRecords."""
+    """Convert raw OpenJLPT entries into deduplicated normalized VocabRecords.
+
+    Args:
+        raw_entries: Raw OpenJLPT vocabulary JSON dictionaries.
+
+    Returns:
+        Deduplicated list of normalized :data:`VocabRecord` instances ordered by
+        first appearance.
+    """
     seen: set[str] = set()
     records: list[VocabRecord] = []
     for entry in raw_entries:

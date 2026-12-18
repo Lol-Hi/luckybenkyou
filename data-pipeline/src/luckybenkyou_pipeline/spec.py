@@ -13,7 +13,16 @@ import yaml
 
 @dataclass(frozen=True)
 class LoadedSpec:
-    """Loaded contract files and deterministic hash from spec/."""
+    """Loaded contract files and deterministic hash from spec/.
+
+    Attributes:
+        spec_version: Semantic version string declared in ``forms.yaml``.
+        forms: Parsed contents of ``spec/forms.yaml``.
+        supported_classes: Conjugation classes declared in ``conjugation/rules.yaml``.
+        schemas: Loaded JSON Schema mappings keyed by ``grammar-template`` and
+            ``filled-grammar``.
+        spec_hash: Combined SHA-256 hex digest of all loaded spec files.
+    """
 
     spec_version: str
     forms: dict[str, Any]
@@ -23,7 +32,11 @@ class LoadedSpec:
 
 
 def default_spec_dir() -> Path:
-    """Resolve the repository's spec/ directory from CWD or package location."""
+    """Resolve the repository's spec/ directory from CWD or package location.
+
+    Returns:
+        Absolute path to the ``spec/`` directory.
+    """
     for candidate in (Path("spec"), Path("../spec")):
         if candidate.is_dir() and (candidate / "forms.yaml").is_file():
             return candidate.resolve()
@@ -31,7 +44,15 @@ def default_spec_dir() -> Path:
 
 
 def load_spec(spec_dir: Path | None = None) -> LoadedSpec:
-    """Load forms.yaml, conjugation/rules.yaml, and JSON schemas from spec_dir."""
+    """Load forms.yaml, conjugation/rules.yaml, and JSON schemas from spec_dir.
+
+    Args:
+        spec_dir: Optional path to the ``spec/`` directory. Defaults to
+            :func:`default_spec_dir`.
+
+    Returns:
+        Parsed contract bundle with deterministic ``spec_hash``.
+    """
     resolved = (spec_dir or default_spec_dir()).resolve()
     forms_path = resolved / "forms.yaml"
     rules_path = resolved / "conjugation/rules.yaml"

@@ -26,6 +26,7 @@ class InlineLexemeSpec(BaseModel):
 
 
 class _FormSpecMixin(BaseModel):
+    """Shared form/forms XOR and vary fields for inflectable and fixed-lexeme slots."""
     form: str | None = Field(default=None, min_length=1)
     forms: list[str] | None = Field(default=None, min_length=1)
     vary: VarySpec | None = None
@@ -40,6 +41,8 @@ class _FormSpecMixin(BaseModel):
 
 
 class NounSlot(_FormSpecMixin):
+    """Inflectable noun slot constrained by JMdict noun subtypes."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -49,6 +52,8 @@ class NounSlot(_FormSpecMixin):
 
 
 class VerbSlot(_FormSpecMixin):
+    """Inflectable verb slot constrained by transitivity."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -58,6 +63,8 @@ class VerbSlot(_FormSpecMixin):
 
 
 class AdjectiveSlot(_FormSpecMixin):
+    """Inflectable adjective slot optionally constrained by adjective classes."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -67,6 +74,8 @@ class AdjectiveSlot(_FormSpecMixin):
 
 
 class AdverbSlot(_FormSpecMixin):
+    """Inflectable adverb slot."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -75,6 +84,8 @@ class AdverbSlot(_FormSpecMixin):
 
 
 class ParticleSlot(BaseModel):
+    """Fixed particle slot with an explicit surface and optional reading."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -85,6 +96,8 @@ class ParticleSlot(BaseModel):
 
 
 class FixedSurfaceSlot(BaseModel):
+    """Non-inflecting fixed surface slot."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -94,6 +107,8 @@ class FixedSurfaceSlot(BaseModel):
 
 
 class FixedLexemeSlot(_FormSpecMixin):
+    """Fixed lexeme slot that inflects according to a referenced or inline lexeme."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -111,6 +126,7 @@ class FixedLexemeSlot(_FormSpecMixin):
 
 
 def _slot_discriminator(value: Any) -> str:
+    """Resolve the tagged union key for a template slot dict or model instance."""
     if isinstance(value, dict):
         role = value.get("role")
         if role == "Fixed":
@@ -135,12 +151,16 @@ TemplateSlot = Annotated[
 
 
 class FollowResult(BaseModel):
+    """Result declaration that inherits role and features from a head slot."""
+
     model_config = ConfigDict(extra="forbid")
 
     follows: str = Field(pattern=r"^[a-z0-9_]+$")
 
 
 class ExplicitResult(BaseModel):
+    """Result declaration with explicit grammatical role, form, and constraints."""
+
     model_config = ConfigDict(extra="forbid")
 
     role: InflectableRole

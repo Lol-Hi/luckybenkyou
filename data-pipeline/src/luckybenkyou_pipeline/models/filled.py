@@ -60,7 +60,23 @@ class InlineLexeme(BaseModel):
 
 
 class ExpandedSlot(BaseModel):
-    """Single expanded slot inside an ExpandedGrammarForm."""
+    """Single expanded slot inside an ExpandedGrammarForm.
+
+    Attributes:
+        id: Slot identifier within the form.
+        role: Grammatical role of the slot.
+        pool: Candidate pool ID for inflectable slots.
+        surface: Fixed surface text for ``Particle`` or ``Fixed`` surface slots.
+        reading: Kana reading for ``Particle`` or ``Fixed`` surface slots.
+        lexeme_id: Referenced vocab ID for ``Fixed`` lexeme slots found in vocab.
+        lexeme: Inline lexeme metadata when not referencing a vocab record.
+        features: Canonical feature bundle for inflectable or fixed-lexeme slots.
+        bundle_id: Dot-separated canonical feature bundle identifier.
+        alias: Matching alias expression from ``spec/forms.yaml``, if any.
+        quiz: Quiz types enabled for this slot.
+        excluded_distractors: Particle surfaces from sibling forms to exclude.
+        grammar_candidates: Nested form IDs valid to fill this slot.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -80,7 +96,15 @@ class ExpandedSlot(BaseModel):
 
 
 class ExpandedResult(BaseModel):
-    """Grammatical result of an expanded grammar form."""
+    """Grammatical result of an expanded grammar form.
+
+    Attributes:
+        role: Resulting inflectable role of the whole grammar form.
+        head: Slot ID followed when declared via ``FollowResult``, else ``None``.
+        features: Resulting canonical feature bundle.
+        bundle_id: Dot-separated canonical bundle identifier for ``features``.
+        constraints: Optional role-specific constraints propagated from the head or result.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

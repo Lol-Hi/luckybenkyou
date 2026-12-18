@@ -35,6 +35,7 @@ app = typer.Typer(
 
 
 def _default_pipeline_root() -> Path:
+    """Resolve the data-pipeline root directory from CWD or package location."""
     for candidate in (Path("templates/grammar"), Path("data-pipeline/templates/grammar")):
         if candidate.is_dir():
             return candidate.resolve().parents[1]
@@ -66,6 +67,7 @@ def _require_db_url(db_url: str | None) -> str:
 
 
 def _read_raw_vocab_and_ref(data_dir: Path, levels: list[str]) -> tuple[list[dict[str, Any]], str]:
+    """Load raw OpenJLPT vocab entries for levels and openjlpt_ref from metadata.json."""
     raw_dir = data_dir / "raw"
     entries: list[dict[str, Any]] = []
     for level in levels:
@@ -85,6 +87,7 @@ def _read_raw_vocab_and_ref(data_dir: Path, levels: list[str]) -> tuple[list[dic
 
 
 def _write_build_outputs(artifact: BuildArtifact, data_dir: Path) -> None:
+    """Write vocab.json, filled_grammar.json, and manifest.json to data_dir."""
     data_dir.mkdir(parents=True, exist_ok=True)
     vocab_payload = [v.model_dump() for v in artifact.vocab]
     (data_dir / "vocab.json").write_text(
@@ -107,6 +110,7 @@ def _load_artifact_from_disk(
     templates_dir: Path,
     spec_dir: Path,
 ) -> BuildArtifact:
+    """Reconstruct a BuildArtifact from built JSON files and raw templates on disk."""
     spec = load_spec(spec_dir)
     vocab_path = data_dir / "vocab.json"
     filled_path = data_dir / "filled_grammar.json"
@@ -136,7 +140,9 @@ def _load_artifact_from_disk(
 @app.command("fetch")
 def cmd_fetch(
     levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
-    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
+    data_dir: Annotated[
+        Path | None, typer.Option("--data-dir", help="Pipeline data directory")
+    ] = None,
     ref: Annotated[str, typer.Option("--ref", help="OpenJLPT git ref")] = DEFAULT_REF,
 ) -> None:
     """Fetch OpenJLPT vocabulary JSON and commit metadata."""
@@ -151,9 +157,15 @@ def cmd_fetch(
 @app.command("build")
 def cmd_build(
     levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
-    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
-    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
-    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+    templates_dir: Annotated[
+        Path | None, typer.Option("--templates-dir", help="Grammar templates directory")
+    ] = None,
+    data_dir: Annotated[
+        Path | None, typer.Option("--data-dir", help="Pipeline data directory")
+    ] = None,
+    spec_dir: Annotated[
+        Path | None, typer.Option("--spec-dir", help="Shared spec directory")
+    ] = None,
 ) -> None:
     """Normalize vocab, expand templates, compute pools/candidates/siblings, and validate."""
     parsed_levels = _parse_levels(levels)
@@ -180,9 +192,15 @@ def cmd_build(
 
 @app.command("validate")
 def cmd_validate(
-    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
-    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
-    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
+    templates_dir: Annotated[
+        Path | None, typer.Option("--templates-dir", help="Grammar templates directory")
+    ] = None,
+    data_dir: Annotated[
+        Path | None, typer.Option("--data-dir", help="Pipeline data directory")
+    ] = None,
+    spec_dir: Annotated[
+        Path | None, typer.Option("--spec-dir", help="Shared spec directory")
+    ] = None,
 ) -> None:
     """Validate all templates and built artifacts (if present) against spec/."""
     resolved_templates = templates_dir or _default_templates_dir()
@@ -210,11 +228,22 @@ def cmd_validate(
 
 @app.command("load")
 def cmd_load(
-    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
-    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
-    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
-    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
-    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
+    templates_dir: Annotated[
+        Path | None, typer.Option("--templates-dir", help="Grammar templates directory")
+    ] = None,
+    data_dir: Annotated[
+        Path | None, typer.Option("--data-dir", help="Pipeline data directory")
+    ] = None,
+    spec_dir: Annotated[
+        Path | None, typer.Option("--spec-dir", help="Shared spec directory")
+    ] = None,
+    db_url: Annotated[
+        str | None,
+        typer.Option("--db-url", envvar="PIPELINE_DB_URL", help="Postgres connection URL"),
+    ] = None,
+    version_id: Annotated[
+        str | None, typer.Option("--version-id", help="Explicit staging dataset version ID")
+    ] = None,
 ) -> None:
     """Load built artifacts into Postgres content.* staging tables."""
     resolved_db = _require_db_url(db_url)
@@ -229,11 +258,18 @@ def cmd_load(
 
 @app.command("diff")
 def cmd_diff(
-    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
-    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
-    output: Annotated[Path | None, typer.Option("--output")] = None,
+    db_url: Annotated[
+        str | None,
+        typer.Option("--db-url", envvar="PIPELINE_DB_URL", help="Postgres connection URL"),
+    ] = None,
+    version_id: Annotated[
+        str | None, typer.Option("--version-id", help="Staging dataset version ID to compare")
+    ] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output", help="Append the Markdown diff to this file")
+    ] = None,
 ) -> None:
-    """Compute a Markdown diff summary comparing staging vs live dataset version."""
+    """Compute a Markdown diff comparing staging vs live version, appending to --output if set."""
     resolved_db = _require_db_url(db_url)
     markdown = compute_diff_markdown(resolved_db, staging_version_id=version_id)
     if output is not None:
@@ -245,8 +281,13 @@ def cmd_diff(
 
 @app.command("promote")
 def cmd_promote(
-    version_id: Annotated[str, typer.Option("--version-id")],
-    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+    version_id: Annotated[
+        str, typer.Option("--version-id", help="Staging dataset version ID to promote")
+    ],
+    db_url: Annotated[
+        str | None,
+        typer.Option("--db-url", envvar="PIPELINE_DB_URL", help="Postgres connection URL"),
+    ] = None,
 ) -> None:
     """Atomically promote a staging dataset_version to live."""
     resolved_db = _require_db_url(db_url)
@@ -256,10 +297,15 @@ def cmd_promote(
 
 @app.command("prune")
 def cmd_prune(
-    keep: Annotated[int, typer.Option("--keep", min=0)] = 3,
-    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
+    keep: Annotated[
+        int, typer.Option("--keep", min=0, help="Number of newest retired versions to retain")
+    ] = 3,
+    db_url: Annotated[
+        str | None,
+        typer.Option("--db-url", envvar="PIPELINE_DB_URL", help="Postgres connection URL"),
+    ] = None,
 ) -> None:
-    """Delete old retired dataset versions, keeping the newest ``keep``."""
+    """Delete old retired dataset versions, keeping the newest keep."""
     resolved_db = _require_db_url(db_url)
     deleted = prune_retired_versions(resolved_db, keep=keep)
     typer.echo(f"Pruned {deleted} retired dataset version(s) (kept newest {keep})")
@@ -268,13 +314,26 @@ def cmd_prune(
 @app.command("all")
 def cmd_all(
     levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
-    templates_dir: Annotated[Path | None, typer.Option("--templates-dir")] = None,
-    data_dir: Annotated[Path | None, typer.Option("--data-dir")] = None,
-    spec_dir: Annotated[Path | None, typer.Option("--spec-dir")] = None,
-    db_url: Annotated[str | None, typer.Option("--db-url", envvar="PIPELINE_DB_URL")] = None,
-    version_id: Annotated[str | None, typer.Option("--version-id")] = None,
-    ref: Annotated[str, typer.Option("--ref")] = DEFAULT_REF,
-    promote: Annotated[bool, typer.Option("--promote")] = False,
+    templates_dir: Annotated[
+        Path | None, typer.Option("--templates-dir", help="Grammar templates directory")
+    ] = None,
+    data_dir: Annotated[
+        Path | None, typer.Option("--data-dir", help="Pipeline data directory")
+    ] = None,
+    spec_dir: Annotated[
+        Path | None, typer.Option("--spec-dir", help="Shared spec directory")
+    ] = None,
+    db_url: Annotated[
+        str | None,
+        typer.Option("--db-url", envvar="PIPELINE_DB_URL", help="Postgres connection URL"),
+    ] = None,
+    version_id: Annotated[
+        str | None, typer.Option("--version-id", help="Explicit staging dataset version ID")
+    ] = None,
+    ref: Annotated[str, typer.Option("--ref", help="OpenJLPT git ref")] = DEFAULT_REF,
+    promote: Annotated[
+        bool, typer.Option("--promote", help="Promote loaded staging version to live")
+    ] = False,
 ) -> None:
     """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
     resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
@@ -308,5 +367,5 @@ def cmd_all(
 
 
 def main() -> None:
-    """Entrypoint for console_scripts."""
+    """Run the Typer CLI application."""
     app()
