@@ -5,7 +5,16 @@ import type {
   QuizMode,
   QuizType,
 } from "@luckybenkyou/api-client";
+import {
+  MAX_QUIZ_COUNT,
+  MIN_QUIZ_COUNT,
+  QUIZ_MODE_LABELS,
+  QUIZ_TYPE_LABELS,
+  formatTopicLabel,
+} from "@luckybenkyou/quiz-core";
 import { useId, useState, type FormEvent } from "react";
+
+const DEFAULT_QUIZ_COUNT = 2;
 
 interface QuizSetupProps {
   readonly meta?: MetaResponse;
@@ -15,34 +24,6 @@ interface QuizSetupProps {
   readonly isStarting: boolean;
   readonly startError: Error | null;
   readonly onStartQuiz: (request: CreateQuizRequest) => void;
-}
-
-const TOPIC_LABELS: Record<string, string> = {
-  copula: "Copula (だ / です)",
-  particles: "Particles (助詞)",
-  "transitive-verbs": "Transitive Verbs",
-  adjectives: "Adjectives (い / な)",
-  advice: "Advice (〜ほうがいい)",
-};
-
-const QUIZ_TYPE_LABELS: Record<QuizType, string> = {
-  particle: "Particle",
-  form: "Conjugated form",
-};
-
-const QUIZ_MODE_LABELS: Record<QuizMode, string> = {
-  multiple_choice: "Multiple choice",
-  typed: "Typed input",
-};
-
-function formatTopicLabel(topic: string): string {
-  return (
-    TOPIC_LABELS[topic] ??
-    topic
-      .split("-")
-      .map((part) => (part[0] ? part[0].toUpperCase() + part.slice(1) : part))
-      .join(" ")
-  );
 }
 
 export function QuizSetup({
@@ -60,7 +41,7 @@ export function QuizSetup({
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<QuizType[] | null>(null);
   const [selectedMode, setSelectedMode] = useState<QuizMode | null>(null);
-  const [count, setCount] = useState<number>(2);
+  const [count, setCount] = useState<number | "">(DEFAULT_QUIZ_COUNT);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   if (isLoadingMeta) {
@@ -90,8 +71,9 @@ export function QuizSetup({
     );
   }
 
+  const defaultQuizTypes = meta.quiz_types;
   const activeLevel = selectedLevel ?? meta.levels[0] ?? "N5";
-  const activeTypes = selectedTypes ?? [...meta.quiz_types];
+  const activeTypes = selectedTypes ?? [...defaultQuizTypes];
   const activeMode = selectedMode ?? meta.quiz_modes[0] ?? "multiple_choice";
 
   function toggleTopic(topic: string) {
@@ -103,7 +85,7 @@ export function QuizSetup({
   function toggleQuizType(quizType: QuizType) {
     setValidationError(null);
     setSelectedTypes((prev) => {
-      const current = prev ?? [...meta!.quiz_types];
+      const current = prev ?? [...defaultQuizTypes];
       return current.includes(quizType)
         ? current.filter((item) => item !== quizType)
         : [...current, quizType];
@@ -118,8 +100,15 @@ export function QuizSetup({
       return;
     }
 
-    if (!Number.isInteger(count) || count < 1 || count > 20) {
-      setValidationError("Question count must be between 1 and 20.");
+    if (
+      typeof count !== "number" ||
+      !Number.isInteger(count) ||
+      count < MIN_QUIZ_COUNT ||
+      count > MAX_QUIZ_COUNT
+    ) {
+      setValidationError(
+        `Question count must be between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT}.`,
+      );
       return;
     }
 
@@ -217,22 +206,22 @@ export function QuizSetup({
         <div className="field-stack">
           <label htmlFor={countId}>Number of questions</label>
           <span id={countHintId} className="field-hint">
-            Choose between 1 and 20 questions.
+            Choose between {MIN_QUIZ_COUNT} and {MAX_QUIZ_COUNT} questions.
           </span>
           <input
             id={countId}
             name="count"
             type="number"
             inputMode="numeric"
-            min={1}
-            max={20}
+            min={MIN_QUIZ_COUNT}
+            max={MAX_QUIZ_COUNT}
             required
             aria-describedby={countHintId}
-            value={Number.isNaN(count) ? "" : count}
+            value={count}
             onChange={(event) => {
               setValidationError(null);
               const parsed = event.currentTarget.valueAsNumber;
-              setCount(Number.isNaN(parsed) ? 0 : parsed);
+              setCount(Number.isNaN(parsed) ? "" : parsed);
             }}
           />
         </div>

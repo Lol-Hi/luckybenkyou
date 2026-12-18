@@ -24,12 +24,21 @@ const queryClient = new QueryClient({
   },
 });
 
-void enableMocking().then(() => {
-  createRoot(document.getElementById("root")!).render(
-    <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <App />
-      </QueryClientProvider>
-    </StrictMode>,
-  );
-});
+void enableMocking()
+  .then(() => {
+    const rootEl = document.getElementById("root");
+    if (!rootEl) {
+      throw new Error('Root element "#root" not found.');
+    }
+
+    createRoot(rootEl).render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <App />
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+  })
+  .catch((error: unknown) => {
+    console.error("Failed to bootstrap LuckyBenkyou:", error);
+  });

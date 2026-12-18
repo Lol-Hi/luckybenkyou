@@ -1,9 +1,5 @@
 import type { Segment } from "@luckybenkyou/api-client";
-
-export interface BlankFill {
-  readonly text: string;
-  readonly state: "correct" | "incorrect" | "neutral";
-}
+import type { BlankFill } from "@luckybenkyou/quiz-core";
 
 interface FuriganaSentenceProps {
   readonly segments: readonly Segment[];
