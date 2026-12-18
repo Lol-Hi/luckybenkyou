@@ -15,10 +15,8 @@ import yaml
 class LoadedSpec:
     """Loaded contract files and deterministic hash from spec/."""
 
-    spec_dir: Path
     spec_version: str
     forms: dict[str, Any]
-    rules: dict[str, Any]
     supported_classes: frozenset[str]
     schemas: dict[str, dict[str, Any]]
     spec_hash: str
@@ -57,10 +55,8 @@ def load_spec(spec_dir: Path | None = None) -> LoadedSpec:
         hasher.update(blob)
 
     return LoadedSpec(
-        spec_dir=resolved,
         spec_version=str(forms_data["spec_version"]),
         forms=forms_data,
-        rules=rules_data,
         supported_classes=frozenset(rules_data["supported_classes"]),
         schemas=schemas,
         spec_hash=hasher.hexdigest(),

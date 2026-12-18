@@ -122,7 +122,6 @@ def _slot_discriminator(value: Any) -> str:
     return str(role)
 
 
-FixedSlot = FixedSurfaceSlot | FixedLexemeSlot
 TemplateSlot = Annotated[
     Annotated[NounSlot, Tag("Noun")]
     | Annotated[VerbSlot, Tag("Verb")]

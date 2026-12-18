@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,6 +12,8 @@ from pathlib import Path
 import httpx
 
 DEFAULT_REF = "main"
+COMMIT_RESOLVE_TIMEOUT_SECONDS = 15.0
+FETCH_TIMEOUT_SECONDS = 30.0
 JSDELIVR_URL_TEMPLATE = "https://cdn.jsdelivr.net/gh/evanclan/OpenJLPT@{ref}/data/json/vocab/{level}.json"
 GITHUB_COMMIT_URL_TEMPLATE = "https://api.github.com/repos/evanclan/OpenJLPT/commits/{ref}"
 
@@ -30,16 +33,14 @@ def _resolve_commit_ref(client: httpx.Client, ref: str) -> str | None:
         resp = client.get(
             GITHUB_COMMIT_URL_TEMPLATE.format(ref=ref),
             headers={"Accept": "application/vnd.github+json"},
-            timeout=15.0,
+            timeout=COMMIT_RESOLVE_TIMEOUT_SECONDS,
         )
-        if resp.status_code == 200:
-            payload = resp.json()
-            sha = payload.get("sha")
-            if isinstance(sha, str) and sha:
-                return sha
     except httpx.HTTPError:
         return None
-    return None
+    if resp.status_code != 200:
+        return None
+    sha = resp.json().get("sha")
+    return sha if isinstance(sha, str) and sha else None
 
 
 def fetch_openjlpt(
@@ -56,9 +57,11 @@ def fetch_openjlpt(
     raw_dir = data_dir / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
-    own_client = client is None
-    http = client or httpx.Client(timeout=30.0)
-    try:
+    with (
+        nullcontext(client)
+        if client is not None
+        else httpx.Client(timeout=FETCH_TIMEOUT_SECONDS)
+    ) as http:
         commit_sha = _resolve_commit_ref(http, ref)
         raw_files: dict[str, Path] = {}
         etags: list[str] = []
@@ -97,6 +100,3 @@ def fetch_openjlpt(
             raw_files=raw_files,
             metadata_path=metadata_path,
         )
-    finally:
-        if own_client:
-            http.close()

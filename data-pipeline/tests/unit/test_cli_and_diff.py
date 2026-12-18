@@ -3,6 +3,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+import luckybenkyou_pipeline.cli as cli_module
 from luckybenkyou_pipeline.cli import app
 from luckybenkyou_pipeline.load.postgres import VersionSnapshot, format_diff_markdown
 
@@ -106,3 +107,21 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
         ],
     )
     assert val_res.exit_code == 0, val_res.output
+
+
+def test_cli_all_promote_without_db_url_fails_fast(monkeypatch: object) -> None:
+    import pytest
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    monkeypatch.delenv("PIPELINE_DB_URL", raising=False)
+
+    def fail_if_called(*args: object, **kwargs: object) -> object:
+        raise AssertionError("fetch_openjlpt / build_dataset must not run when --promote lacks db")
+
+    monkeypatch.setattr(cli_module, "fetch_openjlpt", fail_if_called)
+    monkeypatch.setattr(cli_module, "build_dataset", fail_if_called)
+
+    runner = CliRunner()
+    res = runner.invoke(app, ["all", "--promote"])
+    assert res.exit_code != 0
+    assert "--promote requires --db-url or PIPELINE_DB_URL" in res.output

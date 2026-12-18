@@ -6,6 +6,7 @@ from luckybenkyou_pipeline.load.postgres import (
     format_diff_markdown,
     load_to_staging,
     promote_version,
+    prune_retired_versions,
 )
 
 __all__ = [
@@ -14,4 +15,5 @@ __all__ = [
     "format_diff_markdown",
     "load_to_staging",
     "promote_version",
+    "prune_retired_versions",
 ]

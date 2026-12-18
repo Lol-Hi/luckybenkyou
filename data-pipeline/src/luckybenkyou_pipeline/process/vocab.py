@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any, cast
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict
 
 from luckybenkyou_pipeline.models.vocab import (
     AdjectiveRecord,
@@ -16,7 +18,7 @@ from luckybenkyou_pipeline.models.vocab import (
 )
 
 NOUN_POS: tuple[NounSubtype, ...] = ("n", "n-pref", "n-suf", "num", "pn")
-NOUN_POS_SET = frozenset(NOUN_POS)
+_NOUN_SUBTYPE_MAP: dict[str, NounSubtype] = {pos: pos for pos in NOUN_POS}
 
 VERB_POS = frozenset(
     {
@@ -45,82 +47,84 @@ ADJ_POS = frozenset({"adj-i", "adj-ix", "adj-na"})
 ADV_POS = frozenset({"adv", "adv-to"})
 
 
-def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
-    pos_list: list[str] = list(entry["pos"])
-    base_id = str(entry["id"])
-    jmdict_id = int(entry["jmdict_id"])
-    word = str(entry["word"])
-    reading = str(entry["reading"])
-    romaji = str(entry["romaji"])
-    meanings = [str(m) for m in entry["meanings"]]
-    jlpt_level = cast(JLPTLevel, str(entry["level"]))
+class RawOpenJLPTEntry(BaseModel):
+    """Typed representation of a raw OpenJLPT JSON vocabulary entry."""
 
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    jmdict_id: int
+    word: str
+    reading: str
+    romaji: str
+    meanings: list[str]
+    pos: list[str]
+    level: JLPTLevel
+
+
+def _base_fields(raw: RawOpenJLPTEntry) -> dict[str, Any]:
+    return {
+        "openjlpt_id": raw.id,
+        "jmdict_id": raw.jmdict_id,
+        "word": raw.word,
+        "reading": raw.reading,
+        "romaji": raw.romaji,
+        "meanings": raw.meanings,
+        "jlpt_level": raw.level,
+    }
+
+
+def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
+    raw = RawOpenJLPTEntry.model_validate(entry)
+    base = _base_fields(raw)
     results: list[VocabRecord] = []
 
-    for verb_class in (p for p in pos_list if p in VERB_POS):
+    for verb_class in (p for p in raw.pos if p in VERB_POS):
         is_vs = verb_class == "vs"
         results.append(
             VerbRecord(
-                id=f"{base_id}:verb",
-                openjlpt_id=base_id,
-                jmdict_id=jmdict_id,
-                word=f"{word}する" if is_vs else word,
-                reading=f"{reading}する" if is_vs else reading,
-                romaji=f"{romaji}suru" if is_vs else romaji,
-                meanings=meanings,
+                id=f"{raw.id}:verb",
+                openjlpt_id=raw.id,
+                jmdict_id=raw.jmdict_id,
+                word=f"{raw.word}する" if is_vs else raw.word,
+                reading=f"{raw.reading}する" if is_vs else raw.reading,
+                romaji=f"{raw.romaji}suru" if is_vs else raw.romaji,
+                meanings=raw.meanings,
                 conj_class=verb_class,
-                jlpt_level=jlpt_level,
-                is_transitive="vt" in pos_list,
-                is_intransitive="vi" in pos_list,
+                jlpt_level=raw.level,
+                is_transitive="vt" in raw.pos,
+                is_intransitive="vi" in raw.pos,
             )
         )
 
     noun_subtypes: list[NounSubtype] = [
-        cast(NounSubtype, p) for p in pos_list if p in NOUN_POS_SET
+        _NOUN_SUBTYPE_MAP[p] for p in raw.pos if p in _NOUN_SUBTYPE_MAP
     ]
     if noun_subtypes:
         results.append(
             NounRecord(
-                id=f"{base_id}:noun",
-                openjlpt_id=base_id,
-                jmdict_id=jmdict_id,
-                word=word,
-                reading=reading,
-                romaji=romaji,
-                meanings=meanings,
+                id=f"{raw.id}:noun",
                 conj_class="n",
-                jlpt_level=jlpt_level,
                 noun_subtypes=noun_subtypes,
+                **base,
             )
         )
 
-    for adj_class in (p for p in pos_list if p in ADJ_POS):
+    for adj_class in (p for p in raw.pos if p in ADJ_POS):
         results.append(
             AdjectiveRecord(
-                id=f"{base_id}:adj",
-                openjlpt_id=base_id,
-                jmdict_id=jmdict_id,
-                word=word,
-                reading=reading,
-                romaji=romaji,
-                meanings=meanings,
+                id=f"{raw.id}:adj",
                 conj_class=adj_class,
-                jlpt_level=jlpt_level,
+                **base,
             )
         )
 
-    for adv_class in (p for p in pos_list if p in ADV_POS):
+    for adv_class in (p for p in raw.pos if p in ADV_POS):
         results.append(
             AdverbRecord(
-                id=f"{base_id}:adv",
-                openjlpt_id=base_id,
-                jmdict_id=jmdict_id,
-                word=word,
-                reading=reading,
-                romaji=romaji,
-                meanings=meanings,
+                id=f"{raw.id}:adv",
                 conj_class=adv_class,
-                jlpt_level=jlpt_level,
+                **base,
             )
         )
 

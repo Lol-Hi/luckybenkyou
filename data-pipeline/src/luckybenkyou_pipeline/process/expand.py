@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 from luckybenkyou_pipeline.models.filled import (
     ExpandedGrammarForm,
@@ -18,7 +19,6 @@ from luckybenkyou_pipeline.models.filled import (
 from luckybenkyou_pipeline.models.template import (
     AdjectiveSlot,
     AdverbSlot,
-    ExplicitResult,
     FixedLexemeSlot,
     FixedSurfaceSlot,
     FollowResult,
@@ -48,6 +48,21 @@ class _ResolvedSlotVariant:
     constraints: dict[str, Any] | None
     display_name: str
     effective_role: InflectableRole | None
+
+
+@dataclass(frozen=True)
+class _ExpandedBundle:
+    bundle: dict[str, str]
+    bundle_id: str
+    alias: str | None
+
+
+@dataclass(frozen=True)
+class _ResolvedLexeme:
+    lexeme_id: str | None
+    inline: InlineLexeme | None
+    role: InflectableRole
+    display_word: str
 
 
 def compute_bundle_id(spec: LoadedSpec, bundle: dict[str, str] | FeatureBundle) -> str:
@@ -126,61 +141,67 @@ def _resolve_matching_alias(
     return None
 
 
+def _build_vary_map(
+    spec: LoadedSpec,
+    role: InflectableRole,
+    shape: str,
+    vary: Sequence[str] | Mapping[str, Sequence[str]],
+) -> dict[str, list[str]]:
+    features_meta = spec.forms["features"]
+    applicable = set(spec.forms["role_shapes"][role][shape]["applicable"])
+
+    if isinstance(vary, Sequence):
+        vary_map: dict[str, list[str]] = {}
+        for feat in vary:
+            if feat not in applicable:
+                raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
+            vary_map[feat] = list(features_meta[feat]["v1_supported"])
+        return vary_map
+
+    vary_map = {}
+    for feat, vals in vary.items():
+        if feat not in applicable:
+            raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
+        supported = set(features_meta[feat]["v1_supported"])
+        for val in vals:
+            if val not in supported:
+                raise ValueError(f"vary value {feat}={val!r} is not v1_supported")
+        vary_map[feat] = list(vals)
+    return vary_map
+
+
 def _expand_slot_bundles(
     spec: LoadedSpec,
     role: InflectableRole,
     form: str | None,
     forms: list[str] | None,
-    vary: list[str] | dict[str, list[str]] | None,
-) -> list[tuple[dict[str, str], str, str | None]]:
+    vary: Sequence[str] | Mapping[str, Sequence[str]] | None,
+) -> list[_ExpandedBundle]:
     exprs = [form] if form is not None else (forms or [])
     base_pairs = [(resolve_alias_expr(spec, role, expr), expr) for expr in exprs]
 
-    expanded: list[tuple[dict[str, str], str, str | None]] = []
-    seen_bundle_ids: set[str] = set()
-
+    candidates: list[tuple[dict[str, str], str]] = []
     if not vary:
-        for bundle, expr in base_pairs:
-            bid = compute_bundle_id(spec, bundle)
-            if bid not in seen_bundle_ids:
-                seen_bundle_ids.add(bid)
-                alias = _resolve_matching_alias(spec, role, bundle, expr)
-                expanded.append((bundle, bid, alias))
-        return expanded
+        candidates = base_pairs
+    else:
+        for base, expr in base_pairs:
+            vary_map = _build_vary_map(spec, role, base["shape"], vary)
+            keys = list(vary_map.keys())
+            for combo in itertools.product(*(vary_map[k] for k in keys)):
+                bundle = dict(base)
+                for k, val in zip(keys, combo, strict=True):
+                    bundle[k] = val
+                candidates.append((bundle, expr))
 
-    features_meta = spec.forms["features"]
-    role_shapes = spec.forms["role_shapes"][role]
-
-    for base, expr in base_pairs:
-        shape = base["shape"]
-        applicable = set(role_shapes[shape]["applicable"])
-        if isinstance(vary, list):
-            vary_map: dict[str, list[str]] = {}
-            for feat in vary:
-                if feat not in applicable:
-                    raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
-                vary_map[feat] = list(features_meta[feat]["v1_supported"])
-        else:
-            vary_map = vary
-            for feat, vals in vary_map.items():
-                if feat not in applicable:
-                    raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
-                supported = set(features_meta[feat]["v1_supported"])
-                for val in vals:
-                    if val not in supported:
-                        raise ValueError(f"vary value {feat}={val!r} is not v1_supported")
-
-        keys = list(vary_map.keys())
-        for combo in itertools.product(*(vary_map[k] for k in keys)):
-            bundle = dict(base)
-            for k, val in zip(keys, combo, strict=True):
-                bundle[k] = val
-            bid = compute_bundle_id(spec, bundle)
-            if bid not in seen_bundle_ids:
-                seen_bundle_ids.add(bid)
-                alias = _resolve_matching_alias(spec, role, bundle, expr)
-                expanded.append((bundle, bid, alias))
-
+    expanded: list[_ExpandedBundle] = []
+    seen_bundle_ids: set[str] = set()
+    for bundle, expr in candidates:
+        bid = compute_bundle_id(spec, bundle)
+        if bid in seen_bundle_ids:
+            continue
+        seen_bundle_ids.add(bid)
+        alias = _resolve_matching_alias(spec, role, bundle, expr)
+        expanded.append(_ExpandedBundle(bundle=bundle, bundle_id=bid, alias=alias))
     return expanded
 
 
@@ -232,7 +253,7 @@ def _display_slot_name(slot_id: str) -> str:
 def _resolve_fixed_lexeme(
     lexeme: str | InlineLexemeSpec,
     vocab_index: dict[tuple[str, str], VocabRecord],
-) -> tuple[str | None, InlineLexeme | None, InflectableRole, str]:
+) -> _ResolvedLexeme:
     if isinstance(lexeme, InlineLexemeSpec):
         inline = InlineLexeme(
             word=lexeme.word,
@@ -240,12 +261,22 @@ def _resolve_fixed_lexeme(
             conj_class=lexeme.conj_class,
             role=lexeme.role,
         )
-        return None, inline, lexeme.role, lexeme.word
+        return _ResolvedLexeme(
+            lexeme_id=None,
+            inline=inline,
+            role=lexeme.role,
+            display_word=lexeme.word,
+        )
 
     word, conj_class = lexeme.split(":", 1)
     matched = vocab_index.get((word, conj_class))
     if matched is not None:
-        return matched.id, None, matched.role, matched.word
+        return _ResolvedLexeme(
+            lexeme_id=matched.id,
+            inline=None,
+            role=matched.role,
+            display_word=matched.word,
+        )
 
     inferred_role = _infer_role_from_conj_class(conj_class)
     inline = InlineLexeme(
@@ -254,7 +285,74 @@ def _resolve_fixed_lexeme(
         conj_class=conj_class,
         role=inferred_role,
     )
-    return None, inline, inferred_role, word
+    return _ResolvedLexeme(
+        lexeme_id=None,
+        inline=inline,
+        role=inferred_role,
+        display_word=word,
+    )
+
+
+def _expand_fixed_lexeme_slot(
+    slot: FixedLexemeSlot,
+    vocab_index: dict[tuple[str, str], VocabRecord],
+    spec: LoadedSpec,
+) -> list[_ResolvedSlotVariant]:
+    resolved = _resolve_fixed_lexeme(slot.lexeme, vocab_index)
+    bundles = _expand_slot_bundles(spec, resolved.role, slot.form, slot.forms, slot.vary)
+    quiz_list: list[QuizType] = list(slot.quiz) if slot.quiz is not None else []
+    return [
+        _ResolvedSlotVariant(
+            slot=ExpandedSlot(
+                id=slot.id,
+                role="Fixed",
+                lexeme_id=resolved.lexeme_id,
+                lexeme=resolved.inline,
+                features=FeatureBundle.model_validate(eb.bundle),
+                bundle_id=eb.bundle_id,
+                alias=eb.alias,
+                quiz=quiz_list,
+            ),
+            constraints=None,
+            display_name=f"{resolved.display_word}({eb.alias or eb.bundle_id})",
+            effective_role=resolved.role,
+        )
+        for eb in bundles
+    ]
+
+
+def _expand_inflectable_slot(
+    slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot,
+    spec: LoadedSpec,
+) -> list[_ResolvedSlotVariant]:
+    pool_spec = pool_spec_for_slot(slot)
+    bundles = _expand_slot_bundles(spec, slot.role, slot.form, slot.forms, slot.vary)
+    slot_title = _display_slot_name(slot.id)
+    variants: list[_ResolvedSlotVariant] = []
+    for eb in bundles:
+        quiz_list: list[QuizType] = (
+            list(slot.quiz)
+            if slot.quiz is not None
+            else ([] if eb.bundle["shape"] == "bare" else ["form"])
+        )
+        variants.append(
+            _ResolvedSlotVariant(
+                slot=ExpandedSlot(
+                    id=slot.id,
+                    role=slot.role,
+                    pool=pool_spec.pool_id,
+                    features=FeatureBundle.model_validate(eb.bundle),
+                    bundle_id=eb.bundle_id,
+                    alias=eb.alias,
+                    quiz=quiz_list,
+                    grammar_candidates=[],
+                ),
+                constraints=pool_spec.constraints,
+                display_name=f"{slot_title}({eb.alias or eb.bundle_id})",
+                effective_role=slot.role,
+            )
+        )
+    return variants
 
 
 def _expand_single_slot(
@@ -297,73 +395,9 @@ def _expand_single_slot(
         ]
 
     if isinstance(slot, FixedLexemeSlot):
-        lexeme_id, lexeme_inline, lex_role, display_word = _resolve_fixed_lexeme(
-            slot.lexeme, vocab_index
-        )
-        bundles = _expand_slot_bundles(
-            spec,
-            lex_role,
-            slot.form,
-            slot.forms,
-            cast(list[str] | dict[str, list[str]] | None, slot.vary),
-        )
-        variants: list[_ResolvedSlotVariant] = []
-        for bundle, bid, alias in bundles:
-            quiz_list: list[QuizType] = list(slot.quiz) if slot.quiz is not None else []
-            variants.append(
-                _ResolvedSlotVariant(
-                    slot=ExpandedSlot(
-                        id=slot.id,
-                        role="Fixed",
-                        lexeme_id=lexeme_id,
-                        lexeme=lexeme_inline,
-                        features=FeatureBundle.model_validate(bundle),
-                        bundle_id=bid,
-                        alias=alias,
-                        quiz=quiz_list,
-                    ),
-                    constraints=None,
-                    display_name=f"{display_word}({alias or bid})",
-                    effective_role=lex_role,
-                )
-            )
-        return variants
+        return _expand_fixed_lexeme_slot(slot, vocab_index, spec)
 
-    # NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot
-    pool_spec = pool_spec_for_slot(slot)
-    bundles = _expand_slot_bundles(
-        spec,
-        slot.role,
-        slot.form,
-        slot.forms,
-        cast(list[str] | dict[str, list[str]] | None, slot.vary),
-    )
-    variants = []
-    slot_title = _display_slot_name(slot.id)
-    for bundle, bid, alias in bundles:
-        quiz_list = (
-            list(slot.quiz)
-            if slot.quiz is not None
-            else ([] if bundle["shape"] == "bare" else ["form"])
-        )
-        variants.append(
-            _ResolvedSlotVariant(
-                slot=ExpandedSlot(
-                    id=slot.id,
-                    role=slot.role,
-                    pool=pool_spec.pool_id,
-                    features=FeatureBundle.model_validate(bundle),
-                    bundle_id=bid,
-                    alias=alias,
-                    quiz=quiz_list,
-                    grammar_candidates=[],
-                ),
-                constraints=pool_spec.constraints,
-                display_name=f"{slot_title}({alias or bid})",
-                effective_role=slot.role,
-            )
-        )
-    return variants
+    return _expand_inflectable_slot(slot, spec)
 
 
 def _resolve_result(
@@ -395,7 +429,6 @@ def _resolve_result(
             constraints=target.constraints,
         )
 
-    assert isinstance(res, ExplicitResult)
     bundle = resolve_alias_expr(spec, res.role, res.form)
     bid = compute_bundle_id(spec, bundle)
     constraints: dict[str, Any] | None = None
