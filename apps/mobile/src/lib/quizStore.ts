@@ -7,6 +7,9 @@ import {
 } from "@luckybenkyou/quiz-core";
 import React, { createContext, use, useCallback, useState } from "react";
 
+/**
+ * Context value exposing the active quiz session state and session actions.
+ */
 interface QuizStoreContextValue {
   readonly session: QuizSessionState | null;
   readonly startQuiz: (quiz: Quiz) => void;
@@ -17,6 +20,12 @@ interface QuizStoreContextValue {
 
 const QuizStoreContext = createContext<QuizStoreContextValue | null>(null);
 
+/**
+ * Provides the active quiz session state and transition actions to descendant screens.
+ *
+ * @param props - Component props containing child elements to wrap.
+ * @returns Context provider element wrapping `children`.
+ */
 export function QuizProvider({ children }: { readonly children: React.ReactNode }) {
   const [session, setSession] = useState<QuizSessionState | null>(null);
 
@@ -51,6 +60,12 @@ export function QuizProvider({ children }: { readonly children: React.ReactNode 
   );
 }
 
+/**
+ * Reads the active quiz session context.
+ *
+ * @returns Current quiz session state and dispatch actions.
+ * @throws `Error` when called outside a `QuizProvider`.
+ */
 export function useQuizStore(): QuizStoreContextValue {
   const value = use(QuizStoreContext);
   if (!value) {

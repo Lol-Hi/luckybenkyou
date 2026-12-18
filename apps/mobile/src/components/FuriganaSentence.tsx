@@ -9,10 +9,17 @@ import {
 } from "../lib/furigana";
 import { getThemeColors, type ThemeColors } from "../theme/colors";
 
+/**
+ * Props for `FuriganaSentence`.
+ */
 interface FuriganaSentenceProps {
+  /** Ordered sentence segments from the quiz item. */
   readonly segments: readonly Segment[];
+  /** Optional map of blank IDs to user or expected fills for inline display. */
   readonly filledBlanks?: Readonly<Record<string, BlankFill>>;
+  /** Whether ruby readings are rendered above kanji segments (defaults to `true`). */
   readonly showFurigana?: boolean;
+  /** Base font size in points for sentence text (defaults to `22`). */
   readonly fontSize?: number;
 }
 
@@ -24,6 +31,13 @@ interface BlankPalette {
 
 const RUBY_ROW_HEIGHT = 15;
 
+/**
+ * Maps a blank's display state to its background, border, and foreground theme colors.
+ *
+ * @param state - Visual state of the blank (`"empty"`, `"correct"`, `"incorrect"`, or `"neutral"`).
+ * @param colors - Active theme color palette.
+ * @returns Resolved color tuple for the blank pill.
+ */
 function getBlankPalette(
   state: BlankDisplayState,
   colors: ThemeColors,
@@ -68,6 +82,13 @@ interface TokenViewProps {
   readonly colors: ThemeColors;
 }
 
+/**
+ * Renders a single `FuriganaToken` (ruby-annotated kanji, plain character, or blank pill)
+ * with consistent vertical baseline alignment.
+ *
+ * @param props - Token payload, layout sizing, furigana visibility, and theme colors.
+ * @returns Aligned token view element.
+ */
 function FuriganaTokenView({
   token,
   showFurigana,
@@ -185,6 +206,13 @@ function FuriganaTokenView({
   }
 }
 
+/**
+ * Renders a Japanese quiz sentence with optional ruby-over-kanji furigana,
+ * character-level line wrapping, inline blank pills, and screen-reader labels.
+ *
+ * @param props - Sentence segments, optional blank fills, furigana toggle, and font size.
+ * @returns Accessible wrapping sentence container.
+ */
 export function FuriganaSentence({
   segments,
   filledBlanks,

@@ -8,6 +8,13 @@ import { QuizProvider } from "../src/lib/quizStore";
 import { SettingsProvider } from "../src/lib/settingsContext";
 import { getThemeColors } from "../src/theme/colors";
 
+/**
+ * Root Expo Router layout configuring safe-area, React Query, settings, quiz
+ * session providers, and the themed stack navigator (`index`, `quiz`, `summary`,
+ * and `settings`).
+ *
+ * @returns Root provider tree and stack navigator.
+ */
 export default function RootLayout() {
   const [queryClient] = useState(
     () =>

@@ -10,6 +10,13 @@ import { useQuizStore } from "../src/lib/quizStore";
 import { useSettings } from "../src/lib/settingsContext";
 import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
+/**
+ * Displays a single reviewed quiz item with its filled sentence, user answer,
+ * expected answer, and optional dictionary-form grammar hint.
+ *
+ * @param props - Graded item result, zero-based index, furigana toggle, and theme colors.
+ * @returns Item review card.
+ */
 function ReviewItemCard({
   result,
   index,
@@ -111,6 +118,12 @@ function ReviewItemCard({
   );
 }
 
+/**
+ * Quiz summary screen (`/summary`). Shows total score, accuracy percentage,
+ * per-item review cards, and a button to reset state and start a new quiz.
+ *
+ * @returns Summary screen element, or an empty-state prompt when no session exists.
+ */
 export default function SummaryScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();

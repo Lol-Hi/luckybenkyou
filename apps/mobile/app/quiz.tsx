@@ -27,6 +27,16 @@ interface ChoiceColors {
   readonly textColor: string;
 }
 
+/**
+ * Resolves border, background, and text colors for a multiple-choice option
+ * based on whether the question is reviewed, selected, and correct.
+ *
+ * @param isReviewed - Whether the current question has been submitted for review.
+ * @param isSelected - Whether this option matches the user's submitted answer.
+ * @param isCorrectChoice - Whether this option is the expected answer.
+ * @param colors - Active theme color palette.
+ * @returns Color triple for the choice button.
+ */
 function getChoiceColors(
   isReviewed: boolean,
   isSelected: boolean,
@@ -61,6 +71,13 @@ function getChoiceColors(
   };
 }
 
+/**
+ * Renders multiple-choice answer buttons with optional furigana readings and
+ * post-submission correctness highlighting.
+ *
+ * @param props - Choice options, target blank, review state, and selection callback.
+ * @returns Vertical list of choice buttons.
+ */
 function ChoiceList({
   choices,
   blank,
@@ -137,6 +154,13 @@ function ChoiceList({
   );
 }
 
+/**
+ * Renders the free-text answer input, validation error banner, and submit
+ * button for typed-mode questions.
+ *
+ * @param props - Controlled input value, validation error, answering state, and callbacks.
+ * @returns Typed-answer input section.
+ */
 function TypedAnswerSection({
   typedInput,
   inputError,
@@ -213,6 +237,13 @@ function TypedAnswerSection({
   );
 }
 
+/**
+ * Displays correctness feedback, expected answer details, and the next-question
+ * or summary navigation button after an answer is submitted.
+ *
+ * @param props - Graded item result, last-question flag, theme colors, and advance callback.
+ * @returns Feedback card and advance button.
+ */
 function AnswerFeedbackCard({
   result,
   isLastQuestion,
@@ -277,6 +308,13 @@ function AnswerFeedbackCard({
   );
 }
 
+/**
+ * Active quiz screen (`/quiz`). Presents one question at a time in either
+ * multiple-choice or typed mode, displays immediate answer feedback, and
+ * redirects to `/summary` upon completion.
+ *
+ * @returns Quiz screen element, or an empty-session fallback when no quiz is active.
+ */
 export default function QuizScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();

@@ -13,6 +13,9 @@ import {
   type AppSettings,
 } from "./settings";
 
+/**
+ * Context value exposing persisted app settings, load state, and serialized mutators.
+ */
 interface SettingsContextValue {
   readonly settings: AppSettings;
   readonly isLoaded: boolean;
@@ -22,6 +25,13 @@ interface SettingsContextValue {
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+/**
+ * Provides persisted `AppSettings` loaded on mount and serialized update/reset
+ * actions to descendant screens.
+ *
+ * @param props - Component props containing child elements to wrap.
+ * @returns Context provider element wrapping `children`.
+ */
 export function SettingsProvider({ children }: { readonly children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -44,6 +54,10 @@ export function SettingsProvider({ children }: { readonly children: React.ReactN
     };
   }, []);
 
+  /**
+   * Serializes settings writes through `writeQueueRef` so rapid sequential
+   * updates cannot overwrite each other out of order.
+   */
   const enqueuePersist = useCallback(
     (computeNext: (current: AppSettings) => AppSettings): Promise<AppSettings> => {
       const task = writeQueueRef.current
@@ -85,6 +99,12 @@ export function SettingsProvider({ children }: { readonly children: React.ReactN
   );
 }
 
+/**
+ * Reads the persisted app settings context.
+ *
+ * @returns Current settings, hydration flag, and async update/reset mutators.
+ * @throws `Error` when called outside a `SettingsProvider`.
+ */
 export function useSettings(): SettingsContextValue {
   const value = use(SettingsContext);
   if (!value) {

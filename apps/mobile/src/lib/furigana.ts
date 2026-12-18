@@ -1,8 +1,14 @@
 import type { Segment } from "@luckybenkyou/api-client";
 import { segmentsToPlainText, type BlankFill } from "@luckybenkyou/quiz-core";
 
+/**
+ * Visual state applied to a sentence blank token during answering and review.
+ */
 export type BlankDisplayState = "empty" | "correct" | "incorrect" | "neutral";
 
+/**
+ * Renderable token produced from a sentence segment for native ruby layout.
+ */
 export type FuriganaToken =
   | {
       readonly kind: "ruby";
@@ -23,13 +29,22 @@ export type FuriganaToken =
       readonly state: BlankDisplayState;
     };
 
+/**
+ * Options controlling furigana visibility and filled-blank substitution.
+ */
 interface BuildFuriganaTokensOptions {
+  /** Whether ruby readings are shown above kanji segments (defaults to `true`). */
   readonly showFurigana?: boolean;
+  /** Map of blank IDs to user or expected fills to display inline. */
   readonly filledBlanks?: Readonly<Record<string, BlankFill>>;
 }
 
 /**
  * Resolves the display text and visual state for a blank segment.
+ *
+ * @param segment - Sentence segment containing an optional `blank_id` and fallback text.
+ * @param filledBlanks - Map of blank IDs to submitted or reviewed fills.
+ * @returns Display text and state (`"empty"` with `"____"` fallback when unfilled).
  */
 export function resolveBlankDisplay(
   segment: Segment,
@@ -51,9 +66,13 @@ export function resolveBlankDisplay(
 }
 
 /**
- * Converts OpenAPI sentence `Segment[]` into layout tokens for native
+ * Converts OpenAPI sentence segments into layout tokens for native
  * ruby-over-kanji rendering, optional furigana suppression, and character-level
  * wrapping of plain kana runs.
+ *
+ * @param segments - Ordered sentence segments from a quiz item.
+ * @param options - Optional furigana visibility and blank fill overrides.
+ * @returns Flat token list ready for `FuriganaSentence` rendering.
  */
 export function buildFuriganaTokens(
   segments: readonly Segment[],
@@ -101,7 +120,12 @@ export function buildFuriganaTokens(
 }
 
 /**
- * Produces a screen-reader-friendly string for a segmented Japanese sentence.
+ * Produces a screen-reader-friendly string for a segmented Japanese sentence,
+ * substituting filled blank text or `"blank"` for unfilled blanks.
+ *
+ * @param segments - Ordered sentence segments from a quiz item.
+ * @param filledBlanks - Map of blank IDs to submitted or reviewed fills.
+ * @returns Plain-text sentence suitable for accessibility labels.
  */
 export function formatFuriganaAccessibilityLabel(
   segments: readonly Segment[],
