@@ -19,18 +19,33 @@ import {
 } from "react";
 import { FuriganaSentence } from "./FuriganaSentence.js";
 
+/** Props for {@link QuizRunner}. */
 interface QuizRunnerProps {
+  /** Active quiz session state (`answering` or `reviewed`). */
   readonly session: QuizSessionState;
+  /** Callback invoked when the learner submits an answer for a blank. */
   readonly onSubmitAnswer: (answer: string, blankId?: string) => void;
+  /** Callback invoked to advance to the next question or summary view. */
   readonly onNextQuestion: () => void;
 }
 
+/** Parameters used to derive the visual state class for a choice button. */
 interface ChoiceStateParams {
+  /** Current quiz session status. */
   readonly status: QuizSessionStatus;
+  /** Whether this choice matches the blank's canonical answer. */
   readonly isCorrectChoice: boolean;
+  /** Whether this choice was selected by the learner. */
   readonly isSelected: boolean;
 }
 
+/**
+ * Computes the CSS modifier class for a multiple-choice button once the
+ * question enters `"reviewed"` status.
+ *
+ * @param params - Choice evaluation state.
+ * @returns CSS modifier class name, or `""` while answering or unselected.
+ */
 function getChoiceStateClass({
   status,
   isCorrectChoice,
@@ -48,15 +63,27 @@ function getChoiceStateClass({
   return "";
 }
 
+/** Props for {@link ChoiceList}. */
 interface ChoiceListProps {
+  /** Selectable answer choices for the current blank. */
   readonly choices: readonly Choice[];
+  /** Identifier of the target blank. */
   readonly blankId: string;
+  /** Canonical surface answer used to highlight the correct choice on review. */
   readonly correctAnswer: string;
+  /** Current quiz session status. */
   readonly status: QuizSessionStatus;
+  /** Recorded result for the current question when in `"reviewed"` status. */
   readonly lastResult: QuizItemResult | undefined;
+  /** Callback invoked when a choice button is clicked. */
   readonly onSelectChoice: (surface: string, blankId: string) => void;
 }
 
+/**
+ * Renders the multiple-choice option grid with accessible review states.
+ *
+ * @param props - Component props.
+ */
 function ChoiceList({
   choices,
   blankId,
@@ -106,15 +133,29 @@ function ChoiceList({
   );
 }
 
+/** Props for {@link TypedAnswerForm}. */
 interface TypedAnswerFormProps {
+  /** Current controlled text input value. */
   readonly value: string;
+  /** Validation error message, or `null` if valid. */
   readonly error: string | null;
+  /** Whether the input is disabled (e.g., after submitting for review). */
   readonly disabled: boolean;
+  /** Whether the submit button should be rendered. */
   readonly showSubmit: boolean;
+  /** Callback invoked when the input text changes. */
   readonly onChange: (value: string) => void;
+  /** Form submission handler. */
   readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
+/**
+ * Controlled Japanese text-input form for `"typed"` quiz mode.
+ * Guards against premature submission on `Enter` while an IME composition
+ * (`event.nativeEvent.isComposing`) is active.
+ *
+ * @param props - Component props.
+ */
 function TypedAnswerForm({
   value,
   error,
@@ -175,13 +216,24 @@ function TypedAnswerForm({
   );
 }
 
+/** Props for {@link AnswerFeedback}. */
 interface AnswerFeedbackProps {
+  /** Evaluation result for the just-answered question. */
   readonly result: QuizItemResult;
+  /** Whether the current question is the final item in the quiz. */
   readonly isLastQuestion: boolean;
+  /** Ref attached to the primary advance button for focus management on review. */
   readonly nextButtonRef: RefObject<HTMLButtonElement | null>;
+  /** Callback invoked when advancing to the next question or summary. */
   readonly onNext: () => void;
 }
 
+/**
+ * Displays immediate correctness feedback, expected reading, and the
+ * button to advance to the next question or final summary.
+ *
+ * @param props - Component props.
+ */
 function AnswerFeedback({
   result,
   isLastQuestion,
@@ -238,6 +290,12 @@ function AnswerFeedback({
   );
 }
 
+/**
+ * Interactive question runner that renders the current sentence prompt, grammar hint,
+ * multiple-choice or typed answer controls, and post-submission review feedback.
+ *
+ * @param props - Component props.
+ */
 export function QuizRunner({
   session,
   onSubmitAnswer,

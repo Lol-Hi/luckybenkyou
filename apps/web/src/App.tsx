@@ -14,6 +14,10 @@ import { QuizSetup } from "./components/QuizSetup.js";
 import { QuizSummary } from "./components/QuizSummary.js";
 import { quizApi } from "./lib/api.js";
 
+/**
+ * Top-level LuckyBenkyou application shell coordinating metadata loading,
+ * quiz setup, active question progression, and summary review.
+ */
 export function App() {
   const [session, setSession] = useState<QuizSessionState | null>(null);
 

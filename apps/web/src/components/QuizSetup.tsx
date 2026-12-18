@@ -16,16 +16,30 @@ import { useId, useState, type FormEvent } from "react";
 
 const DEFAULT_QUIZ_COUNT = 2;
 
+/** Props for {@link QuizSetup}. */
 interface QuizSetupProps {
+  /** Available quiz metadata fetched from `/v1/meta`, if loaded. */
   readonly meta?: MetaResponse;
+  /** Whether the initial metadata request is currently pending. */
   readonly isLoadingMeta: boolean;
+  /** Error returned while fetching metadata, or `null` if none. */
   readonly metaError: Error | null;
+  /** Callback to retry fetching quiz metadata after an error. */
   readonly onRetryMeta: () => void;
+  /** Whether a quiz creation request is currently in flight. */
   readonly isStarting: boolean;
+  /** Error returned while starting a quiz, or `null` if none. */
   readonly startError: Error | null;
+  /** Callback invoked with validated quiz parameters when the user starts a quiz. */
   readonly onStartQuiz: (request: CreateQuizRequest) => void;
 }
 
+/**
+ * Quiz configuration form allowing learners to select JLPT level, optional topics,
+ * question types, answer mode, and question count before starting a session.
+ *
+ * @param props - Component props.
+ */
 export function QuizSetup({
   meta,
   isLoadingMeta,
@@ -82,6 +96,12 @@ export function QuizSetup({
     );
   }
 
+  /**
+   * Toggles a quiz type selection and clears any prior validation error,
+   * initializing from `defaultQuizTypes` when no explicit selection exists yet.
+   *
+   * @param quizType - Question type to add or remove from the active selection.
+   */
   function toggleQuizType(quizType: QuizType) {
     setValidationError(null);
     setSelectedTypes((prev) => {
@@ -92,6 +112,12 @@ export function QuizSetup({
     });
   }
 
+  /**
+   * Validates selected question types and integer bounds for `count` before
+   * dispatching `onStartQuiz`; omits `topics` when none are checked to mean all topics.
+   *
+   * @param event - Form submission event.
+   */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 

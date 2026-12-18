@@ -1,12 +1,22 @@
 import type { Segment } from "@luckybenkyou/api-client";
 import type { BlankFill } from "@luckybenkyou/quiz-core";
 
+/** Props for {@link FuriganaSentence}. */
 interface FuriganaSentenceProps {
+  /** Ordered sentence segments to render with optional ruby annotations and blanks. */
   readonly segments: readonly Segment[];
+  /** Optional map of `blank_id` to filled answer text and correctness state. */
   readonly filledBlanks?: Readonly<Record<string, BlankFill>>;
+  /** Optional CSS modifier class appended to the root sentence paragraph. */
   readonly className?: string;
 }
 
+/**
+ * Renders a Japanese sentence from structured segments, displaying `<ruby>`
+ * furigana annotations and either empty or filled blank slots.
+ *
+ * @param props - Component props.
+ */
 export function FuriganaSentence({
   segments,
   filledBlanks,
