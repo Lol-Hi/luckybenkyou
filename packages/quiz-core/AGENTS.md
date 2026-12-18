@@ -3,6 +3,7 @@
 - **Owned by:** WP6.
 - **Invariants:**
   - Keep pure TypeScript with zero DOM or React Native dependencies so both `apps/web` and `apps/mobile` can import it cleanly.
+  - Both `apps/web` and `apps/mobile` depend on `packages/quiz-core` for shared labels, count bounds, attribution, and session selectors. Keep export changes backward-compatible or coordinate updates across both apps.
 
 ## Skills Guidance
 

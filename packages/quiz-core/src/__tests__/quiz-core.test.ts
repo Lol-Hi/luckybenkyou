@@ -1,10 +1,21 @@
 import type { Blank, Quiz, Segment } from "@luckybenkyou/api-client";
 import { describe, expect, it } from "vitest";
 import {
+  MAX_QUIZ_COUNT,
+  MIN_QUIZ_COUNT,
+  OPENJLPT_ATTRIBUTION,
+  QUIZ_MODE_LABELS,
+  QUIZ_TYPE_LABELS,
+  TOPIC_LABELS,
+  buildReviewedBlankFill,
   checkAnswer,
   createQuizSession,
+  formatTopicLabel,
+  getActiveChoices,
   getCurrentQuizItem,
+  getLastReviewedResult,
   getQuizSummary,
+  getResultBlankHint,
   nextQuestion,
   normalizeAnswer,
   segmentsToPlainText,
@@ -166,5 +177,110 @@ describe("quiz session helpers", () => {
       accuracyPercent: 0,
       results: [],
     });
+  });
+});
+
+describe("domain constants and labels", () => {
+  it("exports quiz count bounds, labels, and OpenJLPT attribution", () => {
+    expect(MIN_QUIZ_COUNT).toBe(1);
+    expect(MAX_QUIZ_COUNT).toBe(20);
+    expect(TOPIC_LABELS).toEqual({
+      copula: "Copula (だ / です)",
+      particles: "Particles (助詞)",
+      "transitive-verbs": "Transitive Verbs",
+      adjectives: "Adjectives (い / な)",
+      advice: "Advice (〜ほうがいい)",
+    });
+    expect(QUIZ_TYPE_LABELS).toEqual({
+      particle: "Particle",
+      form: "Conjugated form",
+    });
+    expect(QUIZ_MODE_LABELS).toEqual({
+      multiple_choice: "Multiple choice",
+      typed: "Typed input",
+    });
+    expect(OPENJLPT_ATTRIBUTION).toContain("OpenJLPT (CC BY-SA 4.0)");
+    expect(OPENJLPT_ATTRIBUTION).toContain("JMdict and KANJIDIC2 (EDRDG)");
+  });
+
+  it("formats known topic slugs and title-cases unknown hyphenated slugs", () => {
+    expect(formatTopicLabel("copula")).toBe("Copula (だ / です)");
+    expect(formatTopicLabel("transitive-verbs")).toBe("Transitive Verbs");
+    expect(formatTopicLabel("conditional-clauses")).toBe("Conditional Clauses");
+    expect(formatTopicLabel("")).toBe("");
+  });
+});
+
+describe("session view-model selectors", () => {
+  it("returns the latest result only while session status is reviewed", () => {
+    let session = createQuizSession(SAMPLE_QUIZ);
+    expect(getLastReviewedResult(session)).toBeUndefined();
+
+    session = submitAnswer(session, "を");
+    expect(getLastReviewedResult(session)).toEqual(session.results[0]);
+
+    session = nextQuestion(session);
+    expect(getLastReviewedResult(session)).toBeUndefined();
+
+    session = submitAnswer(session, "ねた");
+    expect(getLastReviewedResult(session)).toEqual(session.results[1]);
+
+    session = nextQuestion(session);
+    expect(session.status).toBe("completed");
+    expect(getLastReviewedResult(session)).toBeUndefined();
+  });
+
+  it("returns active choices only for multiple_choice mode with non-empty choices", () => {
+    expect(getActiveChoices("multiple_choice", PARTICLE_BLANK)).toEqual(
+      PARTICLE_BLANK.choices,
+    );
+    expect(getActiveChoices("typed", PARTICLE_BLANK)).toBeNull();
+    expect(getActiveChoices("multiple_choice", FORM_BLANK)).toBeNull();
+    expect(
+      getActiveChoices("multiple_choice", {
+        ...PARTICLE_BLANK,
+        choices: [],
+      }),
+    ).toBeNull();
+  });
+
+  it("builds reviewed blank fills with correct or incorrect state", () => {
+    let session = createQuizSession(SAMPLE_QUIZ);
+    session = submitAnswer(session, "を");
+    const correctResult = getLastReviewedResult(session);
+    if (!correctResult) {
+      throw new Error("Expected a reviewed result for correct answer.");
+    }
+    expect(buildReviewedBlankFill(PARTICLE_BLANK, correctResult)).toEqual({
+      b1: { text: "を", state: "correct" },
+    });
+
+    let incorrectSession = createQuizSession(SAMPLE_QUIZ);
+    incorrectSession = submitAnswer(incorrectSession, "が");
+    const incorrectResult = getLastReviewedResult(incorrectSession);
+    if (!incorrectResult) {
+      throw new Error("Expected a reviewed result for incorrect answer.");
+    }
+    expect(buildReviewedBlankFill(PARTICLE_BLANK, incorrectResult)).toEqual({
+      b1: { text: "を", state: "incorrect" },
+    });
+  });
+
+  it("extracts the blank hint matching the result blankId", () => {
+    let session = createQuizSession(SAMPLE_QUIZ);
+    session = submitAnswer(session, "を");
+    const firstResult = session.results[0];
+    if (!firstResult) {
+      throw new Error("Expected first quiz result.");
+    }
+    expect(getResultBlankHint(firstResult)).toBeUndefined();
+
+    session = nextQuestion(session);
+    session = submitAnswer(session, "ねた");
+    const secondResult = session.results[1];
+    if (!secondResult) {
+      throw new Error("Expected second quiz result.");
+    }
+    expect(getResultBlankHint(secondResult)).toEqual(FORM_BLANK.hint);
   });
 });

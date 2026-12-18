@@ -3,7 +3,7 @@
 - **Owned by:** WP8 (Mobile).
 - **Reads (do not edit):** `spec/openapi/`, `packages/*`.
 - **Invariants:**
-  - Share API client types and quiz normalization/state logic via `packages/api-client` and `packages/quiz-core`.
+  - Share API client types, labels, count bounds, attribution, normalization, and session selectors via `packages/api-client` and `packages/quiz-core`.
   - Implement native furigana segment rendering compatible with `Segment` from `spec/openapi/quiz-api.v1.yaml` (`src/components/FuriganaSentence.tsx`).
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the mobile app's Settings / About screen (`app/settings.tsx`).
   - Do **not** add a `build` script to `apps/mobile/package.json` so root `pnpm build` in Linux CI does not attempt native iOS/Android builds.
