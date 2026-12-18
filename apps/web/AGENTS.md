@@ -6,6 +6,7 @@
   - Use `packages/api-client` and `packages/quiz-core` instead of duplicating types, labels, count bounds, attribution, normalization, or session selectors.
   - E2E tests (Playwright) must run deterministically against MSW mocks derived from OpenAPI examples.
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the app's About/Credits view or footer.
+  - `pnpm lint` enforces JSDoc on exported symbols via `eslint-plugin-jsdoc` (`publicOnly: true`, `no-types`).
   - Update this file and `apps/web/README.md` with exact `pnpm` commands during WP6.
 
 ## Commands

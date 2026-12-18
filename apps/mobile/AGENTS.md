@@ -6,6 +6,7 @@
   - Share API client types, labels, count bounds, attribution, normalization, and session selectors via `packages/api-client` and `packages/quiz-core`.
   - Implement native furigana segment rendering compatible with `Segment` from `spec/openapi/quiz-api.v1.yaml` (`src/components/FuriganaSentence.tsx`).
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the mobile app's Settings / About screen (`app/settings.tsx`).
+  - `pnpm lint` enforces JSDoc on exported symbols via `eslint-plugin-jsdoc` (`publicOnly: true`, `no-types`).
   - Do **not** add a `build` script to `apps/mobile/package.json` so root `pnpm build` in Linux CI does not attempt native iOS/Android builds.
 
 ## Verification Commands
