@@ -16,11 +16,27 @@ jobs:
           python-version: "3.12"
       - name: Validate documentation links, Mermaid, structure, and PR doc updates
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [ -n "$BASE_SHA" ]; then
-            python3 scripts/check_docs.py --base-ref "$BASE_SHA"
+          if [ -n "$PR_NUMBER" ]; then
+            LIVE_BODY="$(gh pr view "$PR_NUMBER" --json body --jq .body 2>/dev/null || true)"
+            if [ -n "$LIVE_BODY" ]; then
+              export PR_BODY="$LIVE_BODY"
+            fi
+          fi
+
+          DIFF_BASE="$BASE_SHA"
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            DIFF_BASE="origin/$BASE_REF"
+          fi
+
+          if [ -n "$DIFF_BASE" ]; then
+            python3 scripts/check_docs.py --base-ref "$DIFF_BASE"
           else
             python3 scripts/check_docs.py
           fi
