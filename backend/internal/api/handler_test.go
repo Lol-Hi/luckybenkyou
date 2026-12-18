@@ -22,22 +22,12 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/store"
 )
 
-type staticLoader struct {
+type staticSnapshotProvider struct {
 	snap *content.Snapshot
 }
 
-func (l *staticLoader) LiveVersion(context.Context) (string, error) {
-	if l.snap == nil {
-		return "", content.ErrNoLiveDataset
-	}
-	return l.snap.DatasetVersion, nil
-}
-
-func (l *staticLoader) LoadVersion(context.Context, string) (*content.Snapshot, error) {
-	if l.snap == nil {
-		return nil, content.ErrNoLiveDataset
-	}
-	return l.snap, nil
+func (p *staticSnapshotProvider) Current() *content.Snapshot {
+	return p.snap
 }
 
 func testSnapshotForAPI(t *testing.T) *content.Snapshot {
@@ -104,22 +94,36 @@ func loadOpenAPIRouter(t *testing.T) routers.Router {
 	return router
 }
 
-func validateOpenAPIExchange(t *testing.T, router routers.Router, req *http.Request, rec *httptest.ResponseRecorder, validateReq bool) {
+func validateOpenAPIExchange(t *testing.T, router routers.Router, req *http.Request, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	reqInput := findOpenAPIRoute(t, router, req)
+	if err := openapi3filter.ValidateRequest(context.Background(), reqInput); err != nil {
+		t.Fatalf("ValidateRequest(%s %s): %v", req.Method, req.URL.Path, err)
+	}
+	validateOpenAPIResponseBody(t, reqInput, req, rec)
+}
+
+func validateOpenAPIResponse(t *testing.T, router routers.Router, req *http.Request, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	reqInput := findOpenAPIRoute(t, router, req)
+	validateOpenAPIResponseBody(t, reqInput, req, rec)
+}
+
+func findOpenAPIRoute(t *testing.T, router routers.Router, req *http.Request) *openapi3filter.RequestValidationInput {
 	t.Helper()
 	route, pathParams, err := router.FindRoute(req)
 	if err != nil {
 		t.Fatalf("FindRoute(%s %s): %v", req.Method, req.URL.Path, err)
 	}
-	reqInput := &openapi3filter.RequestValidationInput{
+	return &openapi3filter.RequestValidationInput{
 		Request:    req,
 		PathParams: pathParams,
 		Route:      route,
 	}
-	if validateReq {
-		if err := openapi3filter.ValidateRequest(context.Background(), reqInput); err != nil {
-			t.Fatalf("ValidateRequest(%s %s): %v", req.Method, req.URL.Path, err)
-		}
-	}
+}
+
+func validateOpenAPIResponseBody(t *testing.T, reqInput *openapi3filter.RequestValidationInput, req *http.Request, rec *httptest.ResponseRecorder) {
+	t.Helper()
 	respInput := &openapi3filter.ResponseValidationInput{
 		RequestValidationInput: reqInput,
 		Status:                 rec.Code,
@@ -133,11 +137,7 @@ func validateOpenAPIExchange(t *testing.T, router routers.Router, req *http.Requ
 
 func newTestRouter(snap *content.Snapshot) http.Handler {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mgr := content.NewManager(&staticLoader{snap: snap}, logger)
-	if snap != nil {
-		_, _ = mgr.ReloadIfChanged(context.Background())
-	}
-	srv := NewServer(mgr, 1, logger)
+	srv := NewServer(&staticSnapshotProvider{snap: snap}, 1, logger)
 	return NewRouter(srv, Options{
 		AllowedOrigins: []string{"http://localhost:5173"},
 		Logger:         logger,
@@ -159,7 +159,7 @@ func TestHealthAndMetaEndpoints(t *testing.T) {
 		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
 			t.Errorf("GET %s unloaded Content-Type = %q, want application/problem+json", path, ct)
 		}
-		validateOpenAPIExchange(t, oapiRouter, req, rec, true)
+		validateOpenAPIExchange(t, oapiRouter, req, rec)
 	}
 
 	// Loaded snapshot -> 200 JSON matching OpenAPI
@@ -171,7 +171,7 @@ func TestHealthAndMetaEndpoints(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/health status = %d, want 200", rec.Code)
 	}
-	validateOpenAPIExchange(t, oapiRouter, req, rec, true)
+	validateOpenAPIExchange(t, oapiRouter, req, rec)
 	var health gen.HealthResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &health); err != nil {
 		t.Fatalf("decode health: %v", err)
@@ -186,7 +186,7 @@ func TestHealthAndMetaEndpoints(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/meta status = %d, want 200", rec.Code)
 	}
-	validateOpenAPIExchange(t, oapiRouter, req, rec, true)
+	validateOpenAPIExchange(t, oapiRouter, req, rec)
 	var meta gen.MetaResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
 		t.Fatalf("decode meta: %v", err)
@@ -211,7 +211,7 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 	}
 	reqForCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
 	reqForCheck.Header.Set("Content-Type", "application/json")
-	validateOpenAPIExchange(t, oapiRouter, reqForCheck, rec1, true)
+	validateOpenAPIExchange(t, oapiRouter, reqForCheck, rec1)
 
 	req2 := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
 	req2.Header.Set("Content-Type", "application/json")
@@ -232,7 +232,7 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 	}
 	reqTypedCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(typedPayload))
 	reqTypedCheck.Header.Set("Content-Type", "application/json")
-	validateOpenAPIExchange(t, oapiRouter, reqTypedCheck, recTyped, true)
+	validateOpenAPIExchange(t, oapiRouter, reqTypedCheck, recTyped)
 	var typedQuiz gen.Quiz
 	if err := json.Unmarshal(recTyped.Body.Bytes(), &typedQuiz); err != nil {
 		t.Fatalf("decode typed quiz: %v", err)
@@ -242,28 +242,33 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 	}
 
 	// 400 invalid requests
-	badBodies := []string{
-		`{not-json`,
-		`{"level":"N9","count":1}`,
-		`{"level":"N5","count":0}`,
-		`{"level":"N5","count":21}`,
-		`{"level":"N5","count":1,"mode":"invalid"}`,
-		`{"level":"N5","count":1,"quiz_types":["bogus"]}`,
+	badCases := []struct {
+		name string
+		body string
+	}{
+		{name: "malformed json", body: `{not-json`},
+		{name: "invalid level", body: `{"level":"N9","count":1}`},
+		{name: "count below min", body: `{"level":"N5","count":0}`},
+		{name: "count above max", body: `{"level":"N5","count":21}`},
+		{name: "invalid mode", body: `{"level":"N5","count":1,"mode":"invalid"}`},
+		{name: "invalid quiz_type", body: `{"level":"N5","count":1,"quiz_types":["bogus"]}`},
 	}
-	for _, body := range badBodies {
-		req := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("body %s -> status %d, want 400", body, rec.Code)
-		}
-		if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
-			t.Errorf("400 Content-Type = %q, want application/problem+json", ct)
-		}
-		reqCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(body))
-		reqCheck.Header.Set("Content-Type", "application/json")
-		validateOpenAPIExchange(t, oapiRouter, reqCheck, rec, false)
+	for _, tc := range badCases {
+		t.Run("invalid_"+tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("body %s -> status %d, want 400", tc.body, rec.Code)
+			}
+			if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/problem+json") {
+				t.Errorf("400 Content-Type = %q, want application/problem+json", ct)
+			}
+			reqCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(tc.body))
+			reqCheck.Header.Set("Content-Type", "application/json")
+			validateOpenAPIResponse(t, oapiRouter, reqCheck, rec)
+		})
 	}
 
 	// 404 no matching forms
@@ -277,7 +282,7 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 	}
 	reqNFCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(notFoundBody))
 	reqNFCheck.Header.Set("Content-Type", "application/json")
-	validateOpenAPIExchange(t, oapiRouter, reqNFCheck, recNF, true)
+	validateOpenAPIExchange(t, oapiRouter, reqNFCheck, recNF)
 
 	// 503 when snapshot not loaded
 	unloadedHandler := newTestRouter(nil)
@@ -290,7 +295,7 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 	}
 	req503Check := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(`{"level":"N5","count":1}`))
 	req503Check.Header.Set("Content-Type", "application/json")
-	validateOpenAPIExchange(t, oapiRouter, req503Check, rec503, true)
+	validateOpenAPIExchange(t, oapiRouter, req503Check, rec503)
 }
 
 func TestCORSAndPanicRecoveryMiddleware(t *testing.T) {

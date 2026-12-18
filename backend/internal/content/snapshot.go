@@ -15,6 +15,16 @@ import (
 // ErrNoLiveDataset indicates that no dataset_version currently has status 'live'.
 var ErrNoLiveDataset = errors.New("no live dataset version")
 
+// Slot and vocab role constants.
+const (
+	RoleParticle  = "Particle"
+	RoleFixed     = "Fixed"
+	RoleNoun      = "Noun"
+	RoleVerb      = "Verb"
+	RoleAdjective = "Adjective"
+	RoleAdverb    = "Adverb"
+)
+
 // RawData bundles the rows fetched for one dataset version before snapshot indexing and validation.
 type RawData struct {
 	Version     store.ContentDatasetVersion
@@ -142,6 +152,11 @@ func compareLevels(a, b string) int {
 	return cmp.Compare(a, b)
 }
 
+type slotKey struct {
+	formID   string
+	position int
+}
+
 // BuildSnapshot indexes and validates raw rows into an immutable Snapshot.
 // It rejects any snapshot containing unknown references or classes/bundles
 // unsupported by the compiled conjugation engine.
@@ -150,8 +165,61 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		return nil, fmt.Errorf("dataset version ID must not be empty")
 	}
 
-	vocabByID := make(map[string]Vocab, len(raw.Vocab))
-	for _, row := range raw.Vocab {
+	vocabByID := indexVocab(raw.Vocab)
+	templatesByID, levelSet, topicSet := indexTemplates(raw.Templates)
+
+	pools, err := indexPools(raw.Pools, raw.PoolMembers, vocabByID)
+	if err != nil {
+		return nil, err
+	}
+
+	formsByID, forms, err := indexForms(raw.Forms, templatesByID)
+	if err != nil {
+		return nil, err
+	}
+
+	candsBySlot, err := indexCandidates(raw.Candidates, formsByID)
+	if err != nil {
+		return nil, err
+	}
+
+	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, pools, candsBySlot)
+	if err != nil {
+		return nil, err
+	}
+
+	formsByLevel := make(map[string][]*Form)
+	slices.SortFunc(forms, func(a, b *Form) int {
+		return cmp.Compare(a.ID, b.ID)
+	})
+	for _, f := range forms {
+		slots := slotsByForm[f.ID]
+		slices.SortFunc(slots, func(a, b Slot) int {
+			return cmp.Compare(a.Position, b.Position)
+		})
+		f.Slots = slots
+		formsByLevel[f.JLPTLevel] = append(formsByLevel[f.JLPTLevel], f)
+	}
+
+	levels, topics, particles := collectMetadata(levelSet, topicSet, particleSet)
+
+	return &Snapshot{
+		DatasetVersion: raw.Version.ID,
+		VocabByID:      vocabByID,
+		TemplatesByID:  templatesByID,
+		FormsByID:      formsByID,
+		Forms:          forms,
+		FormsByLevel:   formsByLevel,
+		Pools:          pools,
+		Levels:         levels,
+		Topics:         topics,
+		Particles:      particles,
+	}, nil
+}
+
+func indexVocab(rows []store.ContentVocab) map[string]Vocab {
+	vocabByID := make(map[string]Vocab, len(rows))
+	for _, row := range rows {
 		vocabByID[row.ID] = Vocab{
 			ID:        row.ID,
 			Word:      row.Word,
@@ -161,11 +229,14 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 			JLPTLevel: row.JlptLevel,
 		}
 	}
+	return vocabByID
+}
 
-	templatesByID := make(map[string]Template, len(raw.Templates))
+func indexTemplates(rows []store.ContentGrammarTemplate) (map[string]Template, map[string]struct{}, map[string]struct{}) {
+	templatesByID := make(map[string]Template, len(rows))
 	levelSet := make(map[string]struct{})
 	topicSet := make(map[string]struct{})
-	for _, row := range raw.Templates {
+	for _, row := range rows {
 		topics := slices.Clone(row.Topics)
 		slices.Sort(topics)
 		templatesByID[row.ID] = Template{
@@ -180,15 +251,22 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 			topicSet[tp] = struct{}{}
 		}
 	}
+	return templatesByID, levelSet, topicSet
+}
 
-	pools := make(map[string]*Pool, len(raw.Pools))
-	for _, row := range raw.Pools {
+func indexPools(
+	poolRows []store.ContentCandidatePool,
+	memberRows []store.ContentPoolMember,
+	vocabByID map[string]Vocab,
+) (map[string]*Pool, error) {
+	pools := make(map[string]*Pool, len(poolRows))
+	for _, row := range poolRows {
 		pools[row.ID] = &Pool{
 			ID:   row.ID,
 			Role: row.Role,
 		}
 	}
-	for _, m := range raw.PoolMembers {
+	for _, m := range memberRows {
 		p, ok := pools[m.PoolID]
 		if !ok {
 			return nil, fmt.Errorf("pool member references unknown pool %q", m.PoolID)
@@ -206,13 +284,16 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		slices.Sort(p.VocabIDs)
 		p.VocabIDs = slices.Compact(p.VocabIDs)
 	}
+	return pools, nil
+}
 
-	formsByID := make(map[string]*Form, len(raw.Forms))
-	forms := make([]*Form, 0, len(raw.Forms))
-	for _, row := range raw.Forms {
+func indexForms(rows []store.ContentGrammarForm, templatesByID map[string]Template) (map[string]*Form, []*Form, error) {
+	formsByID := make(map[string]*Form, len(rows))
+	forms := make([]*Form, 0, len(rows))
+	for _, row := range rows {
 		tmpl, ok := templatesByID[row.TemplateID]
 		if !ok {
-			return nil, fmt.Errorf("form %q references unknown template %q", row.ID, row.TemplateID)
+			return nil, nil, fmt.Errorf("form %q references unknown template %q", row.ID, row.TemplateID)
 		}
 		f := &Form{
 			ID:             row.ID,
@@ -226,13 +307,12 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		formsByID[f.ID] = f
 		forms = append(forms, f)
 	}
+	return formsByID, forms, nil
+}
 
-	type slotKey struct {
-		formID   string
-		position int
-	}
+func indexCandidates(rows []store.ContentSlotGrammarCandidate, formsByID map[string]*Form) (map[slotKey][]string, error) {
 	candsBySlot := make(map[slotKey][]string)
-	for _, c := range raw.Candidates {
+	for _, c := range rows {
 		if _, ok := formsByID[c.CandidateFormID]; !ok {
 			return nil, fmt.Errorf("slot candidate (%s, %d) references unknown form %q", c.FormID, c.Position, c.CandidateFormID)
 		}
@@ -243,36 +323,39 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		slices.Sort(cands)
 		candsBySlot[k] = slices.Compact(cands)
 	}
+	return candsBySlot, nil
+}
 
+func buildFormSlots(
+	rows []store.ContentGrammarSlot,
+	formsByID map[string]*Form,
+	vocabByID map[string]Vocab,
+	pools map[string]*Pool,
+	candsBySlot map[slotKey][]string,
+) (map[string][]Slot, map[Particle]struct{}, error) {
 	particleSet := make(map[Particle]struct{})
 	slotsByForm := make(map[string][]Slot)
-	for _, row := range raw.Slots {
+	for _, row := range rows {
 		if _, ok := formsByID[row.FormID]; !ok {
-			return nil, fmt.Errorf("slot %q references unknown form %q", row.SlotID, row.FormID)
+			return nil, nil, fmt.Errorf("slot %q references unknown form %q", row.SlotID, row.FormID)
 		}
 		slot, err := buildAndValidateSlot(row, vocabByID, pools, candsBySlot[slotKey{formID: row.FormID, position: int(row.Position)}])
 		if err != nil {
-			return nil, fmt.Errorf("form %q slot %q: %w", row.FormID, row.SlotID, err)
+			return nil, nil, fmt.Errorf("form %q slot %q: %w", row.FormID, row.SlotID, err)
 		}
-		if slot.Role == "Particle" {
+		if slot.Role == RoleParticle {
 			particleSet[Particle{Surface: slot.Surface, Reading: slot.Reading}] = struct{}{}
 		}
 		slotsByForm[row.FormID] = append(slotsByForm[row.FormID], slot)
 	}
+	return slotsByForm, particleSet, nil
+}
 
-	formsByLevel := make(map[string][]*Form)
-	slices.SortFunc(forms, func(a, b *Form) int {
-		return cmp.Compare(a.ID, b.ID)
-	})
-	for _, f := range forms {
-		slots := slotsByForm[f.ID]
-		slices.SortFunc(slots, func(a, b Slot) int {
-			return cmp.Compare(a.Position, b.Position)
-		})
-		f.Slots = slots
-		formsByLevel[f.JLPTLevel] = append(formsByLevel[f.JLPTLevel], f)
-	}
-
+func collectMetadata(
+	levelSet map[string]struct{},
+	topicSet map[string]struct{},
+	particleSet map[Particle]struct{},
+) ([]string, []string, []Particle) {
 	levels := make([]string, 0, len(levelSet))
 	for lv := range levelSet {
 		levels = append(levels, lv)
@@ -296,18 +379,7 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		return cmp.Compare(a.Reading, b.Reading)
 	})
 
-	return &Snapshot{
-		DatasetVersion: raw.Version.ID,
-		VocabByID:      vocabByID,
-		TemplatesByID:  templatesByID,
-		FormsByID:      formsByID,
-		Forms:          forms,
-		FormsByLevel:   formsByLevel,
-		Pools:          pools,
-		Levels:         levels,
-		Topics:         topics,
-		Particles:      particles,
-	}, nil
+	return levels, topics, particles
 }
 
 func buildAndValidateSlot(
@@ -341,7 +413,7 @@ func buildAndValidateSlot(
 	}
 
 	switch slot.Role {
-	case "Particle":
+	case RoleParticle:
 		if slot.Surface == "" {
 			return Slot{}, fmt.Errorf("particle slot missing surface")
 		}
@@ -350,69 +422,82 @@ func buildAndValidateSlot(
 		}
 		return slot, nil
 
-	case "Fixed":
-		if slot.LexemeID == "" && slot.LexemeInline == nil {
-			if slot.Surface == "" {
-				return Slot{}, fmt.Errorf("fixed surface slot missing surface")
-			}
-			if slot.Reading == "" {
-				slot.Reading = slot.Surface
-			}
-			return slot, nil
-		}
-		var lexRole, lexClass string
-		if slot.LexemeID != "" {
-			v, ok := vocabByID[slot.LexemeID]
-			if !ok {
-				return Slot{}, fmt.Errorf("fixed slot references unknown vocab %q", slot.LexemeID)
-			}
-			lexRole = v.Role
-			lexClass = v.ConjClass
-		} else {
-			lexRole = slot.LexemeInline.Role
-			lexClass = slot.LexemeInline.ConjClass
-		}
-		bundle, err := conjugation.ParseBundleID(lexRole, slot.BundleID)
-		if err != nil {
-			return Slot{}, err
-		}
-		if !conjugation.Supports(lexRole, lexClass, bundle) {
-			return Slot{}, fmt.Errorf("%w: (%s, %s, %s)", conjugation.ErrUnsupportedClass, lexRole, lexClass, slot.BundleID)
-		}
-		slot.ConjRole = lexRole
-		slot.Bundle = bundle
-		slot.HasBundle = true
-		return slot, nil
+	case RoleFixed:
+		return validateFixedSlot(slot, vocabByID)
 
-	case "Noun", "Verb", "Adjective", "Adverb":
-		bundle, err := conjugation.ParseBundleID(slot.Role, slot.BundleID)
-		if err != nil {
-			return Slot{}, err
-		}
-		slot.ConjRole = slot.Role
-		slot.Bundle = bundle
-		slot.HasBundle = true
-
-		if slot.PoolID != "" {
-			pool, ok := pools[slot.PoolID]
-			if !ok {
-				return Slot{}, fmt.Errorf("references unknown pool %q", slot.PoolID)
-			}
-			if pool.Role != slot.Role {
-				return Slot{}, fmt.Errorf("slot role %s does not match pool %q role %s", slot.Role, pool.ID, pool.Role)
-			}
-			for _, vid := range pool.VocabIDs {
-				v := vocabByID[vid]
-				if !conjugation.Supports(v.Role, v.ConjClass, bundle) {
-					return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, v.ID, v.Role, v.ConjClass, slot.BundleID)
-				}
-			}
-		} else if len(slot.GrammarCandidates) == 0 {
-			return Slot{}, fmt.Errorf("inflectable slot has neither pool_id nor grammar_candidates")
-		}
-		return slot, nil
+	case RoleNoun, RoleVerb, RoleAdjective, RoleAdverb:
+		return validateInflectableSlot(slot, vocabByID, pools)
 
 	default:
 		return Slot{}, fmt.Errorf("unknown slot role %q", slot.Role)
 	}
+}
+
+func validateFixedSlot(slot Slot, vocabByID map[string]Vocab) (Slot, error) {
+	if slot.LexemeID == "" && slot.LexemeInline == nil {
+		if slot.Surface == "" {
+			return Slot{}, fmt.Errorf("fixed surface slot missing surface")
+		}
+		if slot.Reading == "" {
+			slot.Reading = slot.Surface
+		}
+		return slot, nil
+	}
+
+	var lexRole, lexClass string
+	if slot.LexemeID != "" {
+		v, ok := vocabByID[slot.LexemeID]
+		if !ok {
+			return Slot{}, fmt.Errorf("fixed slot references unknown vocab %q", slot.LexemeID)
+		}
+		lexRole = v.Role
+		lexClass = v.ConjClass
+	} else {
+		lexRole = slot.LexemeInline.Role
+		lexClass = slot.LexemeInline.ConjClass
+	}
+
+	bundle, err := conjugation.ParseBundleID(lexRole, slot.BundleID)
+	if err != nil {
+		return Slot{}, err
+	}
+	if !conjugation.Supports(lexRole, lexClass, bundle) {
+		return Slot{}, fmt.Errorf("%w: (%s, %s, %s)", conjugation.ErrUnsupportedClass, lexRole, lexClass, slot.BundleID)
+	}
+	slot.ConjRole = lexRole
+	slot.Bundle = bundle
+	slot.HasBundle = true
+	return slot, nil
+}
+
+func validateInflectableSlot(slot Slot, vocabByID map[string]Vocab, pools map[string]*Pool) (Slot, error) {
+	bundle, err := conjugation.ParseBundleID(slot.Role, slot.BundleID)
+	if err != nil {
+		return Slot{}, err
+	}
+	slot.ConjRole = slot.Role
+	slot.Bundle = bundle
+	slot.HasBundle = true
+
+	if slot.PoolID == "" {
+		if len(slot.GrammarCandidates) == 0 {
+			return Slot{}, fmt.Errorf("inflectable slot has neither pool_id nor grammar_candidates")
+		}
+		return slot, nil
+	}
+
+	pool, ok := pools[slot.PoolID]
+	if !ok {
+		return Slot{}, fmt.Errorf("references unknown pool %q", slot.PoolID)
+	}
+	if pool.Role != slot.Role {
+		return Slot{}, fmt.Errorf("slot role %s does not match pool %q role %s", slot.Role, pool.ID, pool.Role)
+	}
+	for _, vid := range pool.VocabIDs {
+		v := vocabByID[vid]
+		if !conjugation.Supports(v.Role, v.ConjClass, bundle) {
+			return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, v.ID, v.Role, v.ConjClass, slot.BundleID)
+		}
+	}
+	return slot, nil
 }

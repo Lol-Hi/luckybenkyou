@@ -121,18 +121,20 @@ func alignSpans(spans []surfaceSpan, r []rune) ([]Segment, bool) {
 	kLen := len(nextKana)
 	// Require at least 1 rune for this kanji span and at least 1 rune for remaining spans.
 	for i := 1; i+kLen <= len(r); i++ {
-		if slices.Equal(r[i:i+kLen], nextKana) {
-			rest, ok := alignSpans(spans[2:], r[i+kLen:])
-			if ok {
-				segs := make([]Segment, 0, 2+len(rest))
-				segs = append(segs,
-					Segment{Text: string(first.runes), Ruby: string(r[:i])},
-					Segment{Text: string(nextKana)},
-				)
-				segs = append(segs, rest...)
-				return segs, true
-			}
+		if !slices.Equal(r[i:i+kLen], nextKana) {
+			continue
 		}
+		rest, ok := alignSpans(spans[2:], r[i+kLen:])
+		if !ok {
+			continue
+		}
+		segs := make([]Segment, 0, 2+len(rest))
+		segs = append(segs,
+			Segment{Text: string(first.runes), Ruby: string(r[:i])},
+			Segment{Text: string(nextKana)},
+		)
+		segs = append(segs, rest...)
+		return segs, true
 	}
 	return nil, false
 }

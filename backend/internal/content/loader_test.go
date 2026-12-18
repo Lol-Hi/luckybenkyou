@@ -218,43 +218,53 @@ func TestBuildSnapshotValid(t *testing.T) {
 	}
 }
 
-func TestBuildSnapshotRejectsUnsupportedClass(t *testing.T) {
-	raw := seedRawData("bad-class")
-	raw.Vocab[0].ConjClass = "v5_unknown"
-
-	_, err := BuildSnapshot(raw)
-	if err == nil {
-		t.Fatal("expected error for unsupported conj_class, got nil")
+func TestBuildSnapshotRejectsUnsupported(t *testing.T) {
+	cases := []struct {
+		name    string
+		version string
+		mutate  func(raw *RawData)
+		wantErr error
+	}{
+		{
+			name:    "unsupported class",
+			version: "bad-class",
+			mutate: func(raw *RawData) {
+				raw.Vocab[0].ConjClass = "v5_unknown"
+			},
+			wantErr: conjugation.ErrUnsupportedClass,
+		},
+		{
+			name:    "unsupported bundle",
+			version: "bad-bundle",
+			mutate: func(raw *RawData) {
+				raw.Slots[3].BundleID = pgtype.Text{String: "vol.nonpast.aff.plain.active", Valid: true}
+			},
+			wantErr: conjugation.ErrUnsupportedBundle,
+		},
+		{
+			name:    "unsupported fixed lexeme inline",
+			version: "bad-inline",
+			mutate: func(raw *RawData) {
+				raw.Slots[6].LexemeID = pgtype.Text{}
+				raw.Slots[6].LexemeInline = []byte(`{"word":"いい","reading":"いい","role":"Adjective","conj_class":"adj-unknown"}`)
+			},
+			wantErr: conjugation.ErrUnsupportedClass,
+		},
 	}
-	if !errors.Is(err, conjugation.ErrUnsupportedClass) {
-		t.Errorf("expected ErrUnsupportedClass, got %v", err)
-	}
-}
 
-func TestBuildSnapshotRejectsUnsupportedBundle(t *testing.T) {
-	raw := seedRawData("bad-bundle")
-	raw.Slots[3].BundleID = pgtype.Text{String: "vol.nonpast.aff.plain.active", Valid: true}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := seedRawData(tc.version)
+			tc.mutate(&raw)
 
-	_, err := BuildSnapshot(raw)
-	if err == nil {
-		t.Fatal("expected error for unsupported bundle_id, got nil")
-	}
-	if !errors.Is(err, conjugation.ErrUnsupportedBundle) {
-		t.Errorf("expected ErrUnsupportedBundle, got %v", err)
-	}
-}
-
-func TestBuildSnapshotRejectsUnsupportedFixedLexemeInline(t *testing.T) {
-	raw := seedRawData("bad-inline")
-	raw.Slots[6].LexemeID = pgtype.Text{}
-	raw.Slots[6].LexemeInline = []byte(`{"word":"いい","reading":"いい","role":"Adjective","conj_class":"adj-unknown"}`)
-
-	_, err := BuildSnapshot(raw)
-	if err == nil {
-		t.Fatal("expected error for unsupported inline lexeme conj_class, got nil")
-	}
-	if !errors.Is(err, conjugation.ErrUnsupportedClass) {
-		t.Errorf("expected ErrUnsupportedClass, got %v", err)
+			_, err := BuildSnapshot(raw)
+			if err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("expected %v, got %v", tc.wantErr, err)
+			}
+		})
 	}
 }
 

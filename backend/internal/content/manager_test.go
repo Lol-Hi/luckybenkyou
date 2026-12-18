@@ -140,3 +140,17 @@ func TestReloadIfStaleKeepsSnapshotOnErrorAndRetriesWhenNil(t *testing.T) {
 		t.Fatalf("DatasetVersion after failed refresh = %q, want v1", mgr.Current().DatasetVersion)
 	}
 }
+
+func TestStartPollingNonPositiveIntervalReturnsClosedChannel(t *testing.T) {
+	loader := &fakeSnapshotLoader{liveVersion: "v1"}
+	mgr := NewManager(loader, nil)
+
+	for _, interval := range []time.Duration{0, -time.Second} {
+		done := mgr.StartPolling(context.Background(), interval)
+		select {
+		case <-done:
+		case <-time.After(100 * time.Millisecond):
+			t.Fatalf("StartPolling(%v) did not return an already-closed channel", interval)
+		}
+	}
+}

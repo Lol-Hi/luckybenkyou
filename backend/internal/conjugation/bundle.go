@@ -42,7 +42,7 @@ func (b Bundle) get(feat string) string {
 	}
 }
 
-func (b *Bundle) set(feat, val string) bool {
+func (b *Bundle) set(feat, val string) {
 	switch feat {
 	case "shape":
 		b.Shape = val
@@ -54,10 +54,7 @@ func (b *Bundle) set(feat, val string) bool {
 		b.Politeness = val
 	case "voice":
 		b.Voice = val
-	default:
-		return false
 	}
-	return true
 }
 
 func validateBundleForRole(role string, b Bundle) (roleShapeSpec, error) {
@@ -197,17 +194,31 @@ func HintLabel(role string, bundle Bundle, alias string) string {
 		return ""
 	}
 
-	if alias != "" {
-		for _, a := range aliasSpecs {
-			if a.name != alias {
-				continue
-			}
-			if resolved, ok := resolveAliasForRole(role, a); ok && resolved == bundle {
-				return a.label
-			}
+	if lbl := findExactAliasLabel(role, bundle, alias); lbl != "" {
+		return lbl
+	}
+	if lbl := findBestAliasLabel(role, bundle); lbl != "" {
+		return lbl
+	}
+	return composeFeatureLabel(rs, bundle)
+}
+
+func findExactAliasLabel(role string, bundle Bundle, alias string) string {
+	if alias == "" {
+		return ""
+	}
+	for _, a := range aliasSpecs {
+		if a.name != alias {
+			continue
+		}
+		if resolved, ok := resolveAliasForRole(role, a); ok && resolved == bundle {
+			return a.label
 		}
 	}
+	return ""
+}
 
+func findBestAliasLabel(role string, bundle Bundle) string {
 	bestScore := -1
 	bestLabel := ""
 	for _, a := range aliasSpecs {
@@ -220,10 +231,10 @@ func HintLabel(role string, bundle Bundle, alias string) string {
 			bestLabel = a.label
 		}
 	}
-	if bestLabel != "" {
-		return bestLabel
-	}
+	return bestLabel
+}
 
+func composeFeatureLabel(rs roleShapeSpec, bundle Bundle) string {
 	var parts []string
 	if bundle.Shape != "predicative" {
 		if lbl := featureSpecs["shape"].labels[bundle.Shape]; lbl != "" {
@@ -235,10 +246,11 @@ func HintLabel(role string, bundle Bundle, alias string) string {
 			continue
 		}
 		val := bundle.get(feat)
-		if val != rs.defaults[feat] {
-			if lbl := featureSpecs[feat].labels[val]; lbl != "" {
-				parts = append(parts, lbl)
-			}
+		if val == rs.defaults[feat] {
+			continue
+		}
+		if lbl := featureSpecs[feat].labels[val]; lbl != "" {
+			parts = append(parts, lbl)
 		}
 	}
 	if len(parts) == 0 {

@@ -166,3 +166,15 @@ func TestGenerateFiltersAndErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestFillFormNilGuards(t *testing.T) {
+	snap := testSnapshot(t)
+	form := snap.Forms[0]
+
+	if _, err := FillForm(nil, form, 1, 1); err == nil {
+		t.Fatal("expected error for nil snapshot, got nil")
+	}
+	if _, err := FillForm(snap, nil, 1, 1); err == nil {
+		t.Fatal("expected error for nil form, got nil")
+	}
+}

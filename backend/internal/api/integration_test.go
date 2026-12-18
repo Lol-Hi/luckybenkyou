@@ -65,7 +65,7 @@ func TestPostgresIntegrationSeedV1(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/health status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	validateOpenAPIExchange(t, oapiRouter, req, rec, true)
+	validateOpenAPIExchange(t, oapiRouter, req, rec)
 	var health gen.HealthResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &health); err != nil {
 		t.Fatalf("decode health: %v", err)
@@ -81,7 +81,7 @@ func TestPostgresIntegrationSeedV1(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /v1/meta status = %d, body = %s", rec.Code, rec.Body.String())
 	}
-	validateOpenAPIExchange(t, oapiRouter, req, rec, true)
+	validateOpenAPIExchange(t, oapiRouter, req, rec)
 	var meta gen.MetaResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
 		t.Fatalf("decode meta: %v", err)
@@ -104,7 +104,7 @@ func TestPostgresIntegrationSeedV1(t *testing.T) {
 	}
 	reqCheck := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
 	reqCheck.Header.Set("Content-Type", "application/json")
-	validateOpenAPIExchange(t, oapiRouter, reqCheck, rec, true)
+	validateOpenAPIExchange(t, oapiRouter, reqCheck, rec)
 
 	var quiz gen.Quiz
 	if err := json.Unmarshal(rec.Body.Bytes(), &quiz); err != nil {

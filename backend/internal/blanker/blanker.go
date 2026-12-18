@@ -16,9 +16,15 @@ const (
 	// ModeTyped omits multiple-choice options for free-text typing practice.
 	ModeTyped = "typed"
 
+	// QuizTypeParticle blanks a particle slot.
+	QuizTypeParticle = "particle"
+	// QuizTypeForm blanks an inflected form slot.
+	QuizTypeForm = "form"
+
 	blankID           = "b1"
 	blankPlaceholder  = "____"
 	maxMultipleChoice = 4
+	blankerSeedSalt   = int64(0x517cc1b727220a95)
 )
 
 // Segment represents a display segment in a blanked quiz sentence.
@@ -82,7 +88,7 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 		return BlankedItem{}, fmt.Errorf("form %q has no quizzable slot matching %v", item.Form.ID, quizTypes)
 	}
 
-	rng := generator.NewPCG(item.Seed ^ 0x517cc1b727220a95)
+	rng := generator.NewPCG(item.Seed ^ blankerSeedSalt)
 	chosen := candidates[rng.IntN(len(candidates))]
 	slot := item.Slots[chosen.slotIdx]
 
@@ -94,7 +100,7 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 		AnswerKana: slot.Reading,
 	}
 
-	if chosen.quizType == "form" {
+	if chosen.quizType == QuizTypeForm {
 		if slot.DictWord == "" || !slot.Slot.HasBundle {
 			return BlankedItem{}, fmt.Errorf("form blank on slot %q missing dictionary lexeme or bundle", slot.Slot.SlotID)
 		}
@@ -108,9 +114,9 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 	if mode == ModeMultipleChoice {
 		var choices []Choice
 		switch chosen.quizType {
-		case "particle":
+		case QuizTypeParticle:
 			choices = buildParticleChoices(snap, slot, rng)
-		case "form":
+		case QuizTypeForm:
 			choices = buildFormChoices(slot, rng)
 		default:
 			return BlankedItem{}, fmt.Errorf("unsupported quiz type %q", chosen.quizType)
@@ -245,97 +251,71 @@ func buildFormChoices(slot generator.FilledSlot, rng *rand.Rand) []Choice {
 	return choices
 }
 
-func candidateBundlesForRole(role string) []conjugation.Bundle {
-	tenses := []string{"nonpast", "past"}
-	polarities := []string{"aff", "neg"}
-	politenesses := []string{"plain", "polite"}
+var (
+	bundleTenses       = []string{"nonpast", "past"}
+	bundlePolarities   = []string{"aff", "neg"}
+	bundlePolitenesses = []string{"plain", "polite"}
+)
 
+func candidateBundlesForRole(role string) []conjugation.Bundle {
 	var out []conjugation.Bundle
 	switch role {
-	case "Verb":
-		for _, t := range tenses {
-			for _, pol := range polarities {
-				for _, polite := range politenesses {
-					out = append(out, conjugation.Bundle{
-						Shape:      "predicative",
-						Tense:      t,
-						Polarity:   pol,
-						Politeness: polite,
-						Voice:      "active",
-					})
-				}
-			}
-		}
-		for _, t := range tenses {
-			for _, pol := range polarities {
+	case content.RoleVerb:
+		out = appendPredicativeBundles(out, "active")
+		out = appendAttributiveBundles(out, "active")
+		out = appendTeBundles(out, "active")
+	case content.RoleAdjective:
+		out = appendPredicativeBundles(out, "")
+		out = appendAttributiveBundles(out, "")
+		out = appendTeBundles(out, "")
+	case content.RoleNoun:
+		out = append(out, conjugation.Bundle{Shape: "bare"})
+		out = appendPredicativeBundles(out, "")
+		out = appendTeBundles(out, "")
+	case content.RoleAdverb:
+		out = append(out, conjugation.Bundle{Shape: "bare"})
+	}
+	return out
+}
+
+func appendPredicativeBundles(out []conjugation.Bundle, voice string) []conjugation.Bundle {
+	for _, t := range bundleTenses {
+		for _, pol := range bundlePolarities {
+			for _, polite := range bundlePolitenesses {
 				out = append(out, conjugation.Bundle{
-					Shape:    "attributive",
-					Tense:    t,
-					Polarity: pol,
-					Voice:    "active",
+					Shape:      "predicative",
+					Tense:      t,
+					Polarity:   pol,
+					Politeness: polite,
+					Voice:      voice,
 				})
 			}
 		}
-		for _, pol := range polarities {
+	}
+	return out
+}
+
+func appendAttributiveBundles(out []conjugation.Bundle, voice string) []conjugation.Bundle {
+	for _, t := range bundleTenses {
+		for _, pol := range bundlePolarities {
 			out = append(out, conjugation.Bundle{
-				Shape:    "te",
+				Shape:    "attributive",
+				Tense:    t,
 				Polarity: pol,
-				Voice:    "active",
+				Voice:    voice,
 			})
 		}
+	}
+	return out
+}
 
-	case "Adjective":
-		for _, t := range tenses {
-			for _, pol := range polarities {
-				for _, polite := range politenesses {
-					out = append(out, conjugation.Bundle{
-						Shape:      "predicative",
-						Tense:      t,
-						Polarity:   pol,
-						Politeness: polite,
-					})
-				}
-			}
-		}
-		for _, t := range tenses {
-			for _, pol := range polarities {
-				out = append(out, conjugation.Bundle{
-					Shape:    "attributive",
-					Tense:    t,
-					Polarity: pol,
-				})
-			}
-		}
-		for _, pol := range polarities {
-			out = append(out, conjugation.Bundle{
-				Shape:    "te",
-				Polarity: pol,
-			})
-		}
-
-	case "Noun":
-		out = append(out, conjugation.Bundle{Shape: "bare"})
-		for _, t := range tenses {
-			for _, pol := range polarities {
-				for _, polite := range politenesses {
-					out = append(out, conjugation.Bundle{
-						Shape:      "predicative",
-						Tense:      t,
-						Polarity:   pol,
-						Politeness: polite,
-					})
-				}
-			}
-		}
-		for _, pol := range polarities {
-			out = append(out, conjugation.Bundle{
-				Shape:    "te",
-				Polarity: pol,
-			})
-		}
-
-	case "Adverb":
-		out = append(out, conjugation.Bundle{Shape: "bare"})
+func appendTeBundles(out []conjugation.Bundle, voice string) []conjugation.Bundle {
+	for _, pol := range bundlePolarities {
+		out = append(out, conjugation.Bundle{
+			Shape:    "te",
+			Polarity: pol,
+			Voice:    voice,
+		})
 	}
 	return out
 }
