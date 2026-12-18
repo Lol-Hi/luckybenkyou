@@ -1,6 +1,6 @@
 # API Client Package (`packages/api-client/`)
 
-Generated TypeScript OpenAPI types (`openapi-typescript`) and fetch wrapper (`openapi-fetch`) shared by `apps/web/` and `apps/mobile/`. Generated from [`spec/openapi/quiz-api.v1.yaml`](../../spec/openapi/quiz-api.v1.yaml); see [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for integration details.
+Generated TypeScript OpenAPI types (`openapi-typescript`) and fetch wrapper (`openapi-fetch`) shared by `apps/web/` and `apps/mobile/`. Generated from [`spec/openapi/quiz-api.v1.yaml`](../../spec/openapi/quiz-api.v1.yaml); see [`apps/dev-guide.md`](../../apps/dev-guide.md) for integration details.
 
 ## Commands
 

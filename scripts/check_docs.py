@@ -30,20 +30,20 @@ ROADMAP_READMES = [
     "README.md",
     "data-pipeline/README.md",
     "backend/README.md",
-    "apps/web/README.md",
+    "apps/README.md",
 ]
 
 DEV_GUIDES = [
     "docs/dev-guide.md",
     "data-pipeline/dev-guide.md",
     "backend/dev-guide.md",
-    "apps/web/dev-guide.md",
+    "apps/dev-guide.md",
 ]
 
 FEATURE_LOG_GUIDES = [
     ("data-pipeline/dev-guide.md", "DP-"),
     ("backend/dev-guide.md", "BE-"),
-    ("apps/web/dev-guide.md", "FE-"),
+    ("apps/dev-guide.md", "FE-"),
 ]
 
 GOVERNED_PROSE_DOCS = [
@@ -54,8 +54,9 @@ GOVERNED_PROSE_DOCS = [
     "data-pipeline/dev-guide.md",
     "backend/README.md",
     "backend/dev-guide.md",
+    "apps/README.md",
+    "apps/dev-guide.md",
     "apps/web/README.md",
-    "apps/web/dev-guide.md",
     "supabase/README.md",
     "spec/README.md",
     "packages/api-client/README.md",

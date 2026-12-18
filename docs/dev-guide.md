@@ -78,7 +78,7 @@ See [`backend/dev-guide.md`](../backend/dev-guide.md).
 
 ### Frontend & Shared Packages
 `apps/web/` (React + Vite) and `apps/mobile/` (Expo) share generated OpenAPI types in `packages/api-client/` and pure session/grading helpers in `packages/quiz-core/`. Both apps support mock/offline modes when the Go API is not running.
-See [`apps/web/dev-guide.md`](../apps/web/dev-guide.md).
+See [`apps/dev-guide.md`](../apps/dev-guide.md).
 
 ### Shared Contracts
 [`spec/`](../spec/README.md) is the read-only contract boundary across Python, Go, and TypeScript. Changes follow [ADR 0012](adr/0012-contract-change-process.md) and are validated with `just spec-check`.

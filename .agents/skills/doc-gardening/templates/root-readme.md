@@ -34,7 +34,7 @@ flowchart LR
 |---|---|---|---|---|
 | Data Pipeline | `data-pipeline/` | <!-- 1-line highlight --> | [dev-guide](data-pipeline/dev-guide.md) | [Roadmap](data-pipeline/README.md#roadmap) |
 | Backend | `backend/` | <!-- 1-line highlight --> | [dev-guide](backend/dev-guide.md) | [Roadmap](backend/README.md#roadmap) |
-| Web & Clients | `apps/web/` | <!-- 1-line highlight --> | [dev-guide](apps/web/dev-guide.md) | [Roadmap](apps/web/README.md#roadmap) |
+| Frontend & Apps | `apps/` | <!-- 1-line highlight --> | [dev-guide](apps/dev-guide.md) | [Roadmap](apps/README.md#roadmap) |
 
 ## Roadmap
 

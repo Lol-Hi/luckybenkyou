@@ -20,7 +20,7 @@ Do not duplicate those rules here.
 |---|---|---|
 | Data pipeline | `data-pipeline/` | `supabase/` |
 | Backend | `backend/` (incl. `internal/conjugation/`) | — |
-| Frontend | `apps/web/` | `packages/api-client/`, `packages/quiz-core/`, `apps/mobile/` |
+| Frontend | `apps/` | `apps/web/`, `apps/mobile/`, `packages/api-client/`, `packages/quiz-core/` |
 | Contracts | — | `spec/` |
 
 Shared root docs: `README.md`, `docs/dev-guide.md`, `docs/data-model.md`, `docs/deployment.md`.
