@@ -1,6 +1,8 @@
 import json
+import re
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 import luckybenkyou_pipeline.cli as cli_module
@@ -109,10 +111,7 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
     assert val_res.exit_code == 0, val_res.output
 
 
-def test_cli_all_promote_without_db_url_fails_fast(monkeypatch: object) -> None:
-    import pytest
-
-    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+def test_cli_all_promote_without_db_url_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PIPELINE_DB_URL", raising=False)
 
     def fail_if_called(*args: object, **kwargs: object) -> object:
@@ -123,5 +122,6 @@ def test_cli_all_promote_without_db_url_fails_fast(monkeypatch: object) -> None:
 
     runner = CliRunner()
     res = runner.invoke(app, ["all", "--promote"])
+    plain_output = re.sub(r"\x1b\[[0-9;]*m", "", res.output)
     assert res.exit_code != 0
-    assert "--promote requires --db-url or PIPELINE_DB_URL" in res.output
+    assert "--promote requires --db-url or PIPELINE_DB_URL" in plain_output
