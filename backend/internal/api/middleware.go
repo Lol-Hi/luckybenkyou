@@ -155,26 +155,12 @@ func isSingleDNSLabel(s string) bool {
 }
 
 func matchOrigin(origin string, rules []originRule) bool {
-	var (
-		parsed     *url.URL
-		parsedOnce bool
-		parsedOK   bool
-	)
+	parsed, parsedOK := parseOriginURL(origin)
 	for _, r := range rules {
-		if !r.isWildcard {
-			if origin == r.exact {
-				return true
-			}
-			continue
+		if !r.isWildcard && origin == r.exact {
+			return true
 		}
-		if !parsedOnce {
-			parsed, parsedOK = parseOriginURL(origin)
-			parsedOnce = true
-		}
-		if !parsedOK {
-			continue
-		}
-		if matchWildcardOrigin(parsed, r) {
+		if r.isWildcard && parsedOK && matchWildcardOrigin(parsed, r) {
 			return true
 		}
 	}
