@@ -81,7 +81,7 @@ flowchart LR
 
 ## LuckyBenkyou Addendum
 
-- **Use diagrams liberally:** Add a diagram whenever introducing a new concept, component interaction, or lifecycle.
+- **Use diagrams liberally:** Add diagrams to docs and PRs when adding or changing a workflow, component interaction, or lifecycle.
 - **Clarity budget:** Show one concept per diagram with roughly 12 nodes maximum; split larger systems into overview and detail diagrams.
 - **Use real names:** Label nodes with real repository component, package, or file names.
 - **Caption every diagram:** Place a single-sentence italicized caption (20 words or fewer) directly below each diagram.
