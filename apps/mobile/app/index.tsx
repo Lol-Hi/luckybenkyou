@@ -12,7 +12,9 @@ import {
   MIN_QUIZ_COUNT,
   QUIZ_MODE_LABELS,
   QUIZ_TYPE_LABELS,
+  formatQuizApiError,
   formatTopicLabel,
+  validateQuizCount,
 } from "@luckybenkyou/quiz-core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "expo-router";
@@ -60,17 +62,14 @@ function resolveQuizClient(settings: AppSettings): QuizClient {
 }
 
 /**
- * Top header showing the app title, active API target or offline mode badge,
- * and a navigation button to `/settings`.
+ * Top header showing the app title, Japanese subtitle, and a navigation button to `/settings`.
  *
- * @param props - Active settings and theme colors.
+ * @param props - Active theme colors.
  * @returns Header row element.
  */
 function SetupHeader({
-  settings,
   colors,
 }: {
-  readonly settings: AppSettings;
   readonly colors: ThemeColors;
 }) {
   return (
@@ -93,8 +92,7 @@ function SetupHeader({
           LuckyBenkyou
         </Text>
         <Text style={{ fontSize: 14, color: colors.secondaryText }}>
-          日本語文法クイズ •{" "}
-          {settings.offlineDemoMode ? "Offline Demo Mode" : settings.apiBaseUrl}
+          日本語文法クイズ
         </Text>
       </View>
 
@@ -130,11 +128,9 @@ function SetupHeader({
  * @returns Scrollable setup container.
  */
 function SetupScrollContainer({
-  settings,
   colors,
   children,
 }: {
-  readonly settings: AppSettings;
   readonly colors: ThemeColors;
   readonly children: ReactNode;
 }) {
@@ -148,7 +144,7 @@ function SetupScrollContainer({
         paddingBottom: 32,
       }}
     >
-      <SetupHeader settings={settings} colors={colors} />
+      <SetupHeader colors={colors} />
       {children}
     </ScrollView>
   );
@@ -176,7 +172,7 @@ function MetadataLoadingCard({ colors }: { readonly colors: ThemeColors }) {
     >
       <ActivityIndicator size="small" color={colors.primary} />
       <Text style={{ fontSize: 15, color: colors.secondaryText }}>
-        Loading available grammar topics and quiz modes…
+        Loading quiz options…
       </Text>
     </View>
   );
@@ -211,13 +207,13 @@ function MetadataErrorCard({
       }}
     >
       <Text selectable style={{ fontSize: 15, fontWeight: "600", color: colors.error }}>
-        Unable to load quiz metadata
+        Couldn&apos;t load quiz options
       </Text>
       <Text selectable style={{ fontSize: 14, color: colors.text }}>
-        {error instanceof Error ? error.message : "Could not reach the quiz backend."}
+        {formatQuizApiError(error, "meta")}
       </Text>
       <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-        Tip: Check your API Base URL or enable Offline Demo Mode in Settings.
+        You can update your server URL or switch to Offline Demo Mode in Settings.
       </Text>
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Pressable
@@ -233,7 +229,7 @@ function MetadataErrorCard({
           })}
         >
           <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-            Retry
+            Try again
           </Text>
         </Pressable>
 
@@ -252,7 +248,7 @@ function MetadataErrorCard({
             })}
           >
             <Text style={{ color: colors.text, fontWeight: "600", fontSize: 15 }}>
-              Open Settings
+              Open settings
             </Text>
           </Pressable>
         </Link>
@@ -276,11 +272,13 @@ export default function SetupScreen() {
   const { startQuiz } = useQuizStore();
 
   const [selectedLevel, setSelectedLevel] = useState<JLPTLevel | null>(null);
-  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [selectedTopics, setSelectedTopics] = useState<string[] | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<QuizType[] | null>(null);
   const [selectedMode, setSelectedMode] = useState<QuizMode | null>(null);
   const [editedCountInput, setEditedCountInput] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [topicsError, setTopicsError] = useState<string | null>(null);
+  const [typesError, setTypesError] = useState<string | null>(null);
+  const [countError, setCountError] = useState<string | null>(null);
 
   const countInput = editedCountInput ?? String(settings.defaultCount);
 
@@ -301,7 +299,7 @@ export default function SetupScreen() {
 
   if (!isLoaded || metaQuery.isPending) {
     return (
-      <SetupScrollContainer settings={settings} colors={colors}>
+      <SetupScrollContainer colors={colors}>
         <MetadataLoadingCard colors={colors} />
       </SetupScrollContainer>
     );
@@ -309,7 +307,7 @@ export default function SetupScreen() {
 
   if (metaQuery.isError || !metaQuery.data) {
     return (
-      <SetupScrollContainer settings={settings} colors={colors}>
+      <SetupScrollContainer colors={colors}>
         <MetadataErrorCard
           colors={colors}
           error={metaQuery.error}
@@ -323,18 +321,29 @@ export default function SetupScreen() {
 
   const meta = metaQuery.data;
   const activeLevel = selectedLevel ?? meta.levels[0] ?? "N5";
+  const activeTopics = selectedTopics ?? [...meta.topics];
   const activeTypes = selectedTypes ?? [...meta.quiz_types];
   const activeMode =
     selectedMode ?? settings.defaultMode ?? meta.quiz_modes[0] ?? "multiple_choice";
+  const allTopicsSelected = activeTopics.length === meta.topics.length;
 
   function toggleTopic(topic: string) {
-    setSelectedTopics((prev) =>
-      prev.includes(topic) ? prev.filter((item) => item !== topic) : [...prev, topic],
-    );
+    setTopicsError(null);
+    setSelectedTopics((prev) => {
+      const current = prev ?? [...meta.topics];
+      return current.includes(topic)
+        ? current.filter((item) => item !== topic)
+        : [...current, topic];
+    });
+  }
+
+  function handleToggleAllTopics() {
+    setTopicsError(null);
+    setSelectedTopics(allTopicsSelected ? [] : [...meta.topics]);
   }
 
   function toggleQuizType(quizType: QuizType) {
-    setValidationError(null);
+    setTypesError(null);
     setSelectedTypes((prev) => {
       const current = prev ?? [...meta.quiz_types];
       return current.includes(quizType)
@@ -344,37 +353,36 @@ export default function SetupScreen() {
   }
 
   function adjustCount(delta: number) {
-    setValidationError(null);
+    setCountError(null);
     const parsed = Number.parseInt(countInput, 10);
     const base = Number.isNaN(parsed) ? settings.defaultCount : parsed;
     setEditedCountInput(String(clampQuizCount(base + delta)));
   }
 
   function handleStart() {
-    if (activeTypes.length === 0) {
-      setValidationError("Select at least one question type.");
+    const nextTopicsError =
+      activeTopics.length === 0 ? "Select at least one topic to start." : null;
+    const nextTypesError =
+      activeTypes.length === 0
+        ? "Select at least one question type to start."
+        : null;
+    const countResult = validateQuizCount(countInput);
+    const nextCountError = countResult.ok ? null : countResult.error;
+
+    setTopicsError(nextTopicsError);
+    setTypesError(nextTypesError);
+    setCountError(nextCountError);
+
+    if (nextTopicsError || nextTypesError || !countResult.ok) {
       return;
     }
 
-    const parsedCount = Number.parseInt(countInput.trim(), 10);
-    if (
-      !/^\d+$/.test(countInput.trim()) ||
-      parsedCount < MIN_QUIZ_COUNT ||
-      parsedCount > MAX_QUIZ_COUNT
-    ) {
-      setValidationError(
-        `Question count must be a whole number between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT}.`,
-      );
-      return;
-    }
-
-    setValidationError(null);
     createQuizMutation.mutate({
       level: activeLevel,
-      topics: selectedTopics.length > 0 ? selectedTopics : undefined,
+      topics: allTopicsSelected ? undefined : activeTopics,
       quiz_types: activeTypes,
       mode: activeMode,
-      count: parsedCount,
+      count: countResult.count,
     });
   }
 
@@ -396,7 +404,7 @@ export default function SetupScreen() {
   }));
 
   return (
-    <SetupScrollContainer settings={settings} colors={colors}>
+    <SetupScrollContainer colors={colors}>
       <View
         style={{
           backgroundColor: colors.card,
@@ -408,17 +416,12 @@ export default function SetupScreen() {
           gap: 18,
         }}
       >
-        <View style={{ gap: 4 }}>
-          <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>
-            Configure Your Quiz
-          </Text>
-          <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-            Dataset {meta.dataset_version}
-          </Text>
-        </View>
+        <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>
+          Set up your quiz
+        </Text>
 
         <OptionChipGroup
-          title="JLPT Level"
+          title="JLPT level"
           options={levelOptions}
           isSelected={(level) => activeLevel === level}
           onSelect={setSelectedLevel}
@@ -427,26 +430,32 @@ export default function SetupScreen() {
         />
 
         <OptionChipGroup
-          title="Topics (optional — leave unselected for all)"
+          title="Topics"
           options={topicOptions}
-          isSelected={(topic) => selectedTopics.includes(topic)}
+          isSelected={(topic) => activeTopics.includes(topic)}
           onSelect={toggleTopic}
           role="checkbox"
           colors={colors}
           compact
+          headerAction={{
+            label: allTopicsSelected ? "Clear all" : "Select all",
+            onPress: handleToggleAllTopics,
+          }}
+          error={topicsError}
         />
 
         <OptionChipGroup
-          title="Question Types"
+          title="Question types"
           options={quizTypeOptions}
           isSelected={(quizType) => activeTypes.includes(quizType)}
           onSelect={toggleQuizType}
           role="checkbox"
           colors={colors}
+          error={typesError}
         />
 
         <OptionChipGroup
-          title="Answer Mode"
+          title="Answer mode"
           options={quizModeOptions}
           isSelected={(mode) => activeMode === mode}
           onSelect={setSelectedMode}
@@ -457,15 +466,20 @@ export default function SetupScreen() {
         <CountStepper
           label={`Number of questions (${MIN_QUIZ_COUNT}–${MAX_QUIZ_COUNT})`}
           value={countInput}
+          error={countError}
           onChangeText={(value) => {
-            setValidationError(null);
+            setCountError(null);
             setEditedCountInput(value);
+          }}
+          onBlur={() => {
+            const result = validateQuizCount(countInput);
+            setCountError(result.ok ? null : result.error);
           }}
           onStep={adjustCount}
           colors={colors}
         />
 
-        {(validationError || createQuizMutation.error) && (
+        {createQuizMutation.error && (
           <View
             style={{
               padding: 12,
@@ -477,10 +491,7 @@ export default function SetupScreen() {
             }}
           >
             <Text selectable style={{ fontSize: 14, color: colors.error, fontWeight: "500" }}>
-              {validationError ??
-                (createQuizMutation.error instanceof Error
-                  ? createQuizMutation.error.message
-                  : "Failed to start quiz.")}
+              {formatQuizApiError(createQuizMutation.error, "startQuiz")}
             </Text>
           </View>
         )}
@@ -499,7 +510,7 @@ export default function SetupScreen() {
           })}
         >
           <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-            {createQuizMutation.isPending ? "Generating Quiz…" : "Start Quiz"}
+            {createQuizMutation.isPending ? "Starting quiz…" : "Start quiz"}
           </Text>
         </Pressable>
       </View>

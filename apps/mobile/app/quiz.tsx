@@ -182,7 +182,7 @@ function TypedAnswerSection({
         Your answer
       </Text>
       <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-        Enter kanji or hiragana (full-width and extra spaces are normalized).
+        Enter kanji or hiragana.
       </Text>
       <TextInput
         accessibilityLabel="Your answer"
@@ -229,7 +229,7 @@ function TypedAnswerSection({
           })}
         >
           <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-            Check Answer
+            Check answer
           </Text>
         </Pressable>
       )}
@@ -301,7 +301,7 @@ function AnswerFeedbackCard({
         })}
       >
         <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-          {isLastQuestion ? "View Summary" : "Next Question"}
+          {isLastQuestion ? "View summary" : "Next question"}
         </Text>
       </Pressable>
     </View>
@@ -343,7 +343,10 @@ export default function QuizScreen() {
         }}
       >
         <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>
-          No active quiz session
+          No quiz in progress
+        </Text>
+        <Text style={{ fontSize: 14, color: colors.secondaryText, textAlign: "center" }}>
+          Choose your topics and question count to start practicing.
         </Text>
         <Pressable
           onPress={() => router.replace("/")}
@@ -356,7 +359,7 @@ export default function QuizScreen() {
           }}
         >
           <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-            Go to Setup
+            Set up a quiz
           </Text>
         </Pressable>
       </View>
@@ -390,7 +393,7 @@ export default function QuizScreen() {
     }
 
     if (typedInput.trim().length === 0) {
-      setInputError("Please enter an answer before checking.");
+      setInputError("Enter an answer before checking.");
       return;
     }
 

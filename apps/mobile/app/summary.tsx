@@ -99,7 +99,7 @@ function ReviewItemCard({
           <Text style={{ fontWeight: "600" }}>{result.userAnswer}</Text>
         </Text>
         <Text selectable style={{ fontSize: 14, color: colors.text }}>
-          Expected:{" "}
+          Correct answer:{" "}
           <Text style={{ fontWeight: "600" }}>
             {result.expectedAnswer}
             {result.expectedKana !== result.expectedAnswer
@@ -143,7 +143,10 @@ export default function SummaryScreen() {
         }}
       >
         <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>
-          No quiz results to display
+          No quiz results yet
+        </Text>
+        <Text style={{ fontSize: 14, color: colors.secondaryText, textAlign: "center" }}>
+          Finish a quiz to review your score and answers here.
         </Text>
         <Pressable
           onPress={() => router.replace("/")}
@@ -156,7 +159,7 @@ export default function SummaryScreen() {
           }}
         >
           <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-            Start a Quiz
+            Start a quiz
           </Text>
         </Pressable>
       </View>
@@ -191,7 +194,7 @@ export default function SummaryScreen() {
         }}
       >
         <Text style={{ fontSize: 22, fontWeight: "700", color: colors.text }}>
-          Quiz Complete
+          Quiz complete
         </Text>
 
         <View style={{ flexDirection: "row", gap: 12 }}>
@@ -245,7 +248,7 @@ export default function SummaryScreen() {
         </View>
 
         <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>
-          Item Review
+          Answer review
         </Text>
 
         <View style={{ gap: 12 }}>
@@ -273,7 +276,7 @@ export default function SummaryScreen() {
           })}
         >
           <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-            New Quiz
+            New quiz
           </Text>
         </Pressable>
       </View>

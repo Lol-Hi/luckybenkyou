@@ -10,7 +10,9 @@ import {
   MIN_QUIZ_COUNT,
   QUIZ_MODE_LABELS,
   QUIZ_TYPE_LABELS,
+  formatQuizApiError,
   formatTopicLabel,
+  validateQuizCount,
 } from "@luckybenkyou/quiz-core";
 import { useId, useState, type FormEvent } from "react";
 
@@ -51,19 +53,24 @@ export function QuizSetup({
 }: QuizSetupProps) {
   const countId = useId();
   const countHintId = useId();
+  const countErrorId = useId();
+  const topicsErrorId = useId();
+  const typesErrorId = useId();
   const [selectedLevel, setSelectedLevel] = useState<JLPTLevel | null>(null);
-  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [selectedTopics, setSelectedTopics] = useState<string[] | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<QuizType[] | null>(null);
   const [selectedMode, setSelectedMode] = useState<QuizMode | null>(null);
-  const [count, setCount] = useState<number | "">(DEFAULT_QUIZ_COUNT);
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const [countInput, setCountInput] = useState<string>(String(DEFAULT_QUIZ_COUNT));
+  const [topicsError, setTopicsError] = useState<string | null>(null);
+  const [typesError, setTypesError] = useState<string | null>(null);
+  const [countError, setCountError] = useState<string | null>(null);
 
   if (isLoadingMeta) {
     return (
       <section className="card" aria-busy="true">
-        <h1 tabIndex={-1}>Configure Your Quiz</h1>
-        <p>Loading available grammar topics and quiz modes…</p>
-        <progress aria-label="Loading quiz metadata" />
+        <h1 tabIndex={-1}>Set up your quiz</h1>
+        <p>Loading quiz options…</p>
+        <progress aria-label="Loading quiz options" />
       </section>
     );
   }
@@ -71,29 +78,38 @@ export function QuizSetup({
   if (metaError || !meta) {
     return (
       <section className="card">
-        <h1 tabIndex={-1}>Configure Your Quiz</h1>
+        <h1 tabIndex={-1}>Set up your quiz</h1>
         <div role="alert" className="alert alert--error">
-          <p>
-            Unable to load quiz metadata:{" "}
-            {metaError?.message ?? "Unknown error."}
-          </p>
+          <p>{formatQuizApiError(metaError, "meta")}</p>
           <button type="button" className="btn btn--secondary" onClick={onRetryMeta}>
-            Retry
+            Try again
           </button>
         </div>
       </section>
     );
   }
 
+  const defaultTopics = meta.topics;
   const defaultQuizTypes = meta.quiz_types;
   const activeLevel = selectedLevel ?? meta.levels[0] ?? "N5";
+  const activeTopics = selectedTopics ?? [...defaultTopics];
   const activeTypes = selectedTypes ?? [...defaultQuizTypes];
   const activeMode = selectedMode ?? meta.quiz_modes[0] ?? "multiple_choice";
+  const allTopicsSelected = activeTopics.length === defaultTopics.length;
 
   function toggleTopic(topic: string) {
-    setSelectedTopics((prev) =>
-      prev.includes(topic) ? prev.filter((item) => item !== topic) : [...prev, topic],
-    );
+    setTopicsError(null);
+    setSelectedTopics((prev) => {
+      const current = prev ?? [...defaultTopics];
+      return current.includes(topic)
+        ? current.filter((item) => item !== topic)
+        : [...current, topic];
+    });
+  }
+
+  function handleToggleAllTopics() {
+    setTopicsError(null);
+    setSelectedTopics(allTopicsSelected ? [] : [...defaultTopics]);
   }
 
   /**
@@ -103,7 +119,7 @@ export function QuizSetup({
    * @param quizType - Question type to add or remove from the active selection.
    */
   function toggleQuizType(quizType: QuizType) {
-    setValidationError(null);
+    setTypesError(null);
     setSelectedTypes((prev) => {
       const current = prev ?? [...defaultQuizTypes];
       return current.includes(quizType)
@@ -113,52 +129,51 @@ export function QuizSetup({
   }
 
   /**
-   * Validates selected question types and integer bounds for `count` before
-   * dispatching `onStartQuiz`; omits `topics` when none are checked to mean all topics.
+   * Validates selected topics, question types, and whole-number bounds for `count`
+   * before dispatching `onStartQuiz`; omits `topics` when all are checked.
    *
    * @param event - Form submission event.
    */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (activeTypes.length === 0) {
-      setValidationError("Select at least one question type.");
+    const nextTopicsError =
+      activeTopics.length === 0 ? "Select at least one topic to start." : null;
+    const nextTypesError =
+      activeTypes.length === 0
+        ? "Select at least one question type to start."
+        : null;
+    const countResult = validateQuizCount(countInput);
+    const nextCountError = countResult.ok ? null : countResult.error;
+
+    setTopicsError(nextTopicsError);
+    setTypesError(nextTypesError);
+    setCountError(nextCountError);
+
+    if (nextTopicsError || nextTypesError || !countResult.ok) {
       return;
     }
 
-    if (
-      typeof count !== "number" ||
-      !Number.isInteger(count) ||
-      count < MIN_QUIZ_COUNT ||
-      count > MAX_QUIZ_COUNT
-    ) {
-      setValidationError(
-        `Question count must be between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT}.`,
-      );
-      return;
-    }
-
-    setValidationError(null);
     onStartQuiz({
       level: activeLevel,
-      topics: selectedTopics.length > 0 ? selectedTopics : undefined,
+      topics: allTopicsSelected ? undefined : activeTopics,
       quiz_types: activeTypes,
       mode: activeMode,
-      count,
+      count: countResult.count,
     });
   }
 
   return (
     <section className="card">
-      <h1 tabIndex={-1}>Configure Your Quiz</h1>
+      <h1 tabIndex={-1}>Set up your quiz</h1>
       <p className="lead">
-        Practice Japanese grammar particles and verb/adjective conjugations in
+        Practice Japanese grammar particles and verb or adjective conjugations in
         context.
       </p>
 
       <form className="setup-form" onSubmit={handleSubmit} noValidate>
         <fieldset className="field-group">
-          <legend>JLPT Level</legend>
+          <legend>JLPT level</legend>
           <div className="option-row">
             {meta.levels.map((level) => (
               <label key={level} className="choice-pill">
@@ -175,8 +190,20 @@ export function QuizSetup({
           </div>
         </fieldset>
 
-        <fieldset className="field-group">
-          <legend>Topics (optional — leave unchecked for all)</legend>
+        <fieldset
+          className="field-group"
+          aria-describedby={topicsError ? topicsErrorId : undefined}
+        >
+          <legend>Topics</legend>
+          <div className="field-group__toolbar">
+            <button
+              type="button"
+              className="btn btn--secondary btn--compact"
+              onClick={handleToggleAllTopics}
+            >
+              {allTopicsSelected ? "Clear all" : "Select all"}
+            </button>
+          </div>
           <div className="option-grid">
             {meta.topics.map((topic) => (
               <label key={topic} className="choice-pill">
@@ -184,17 +211,25 @@ export function QuizSetup({
                   type="checkbox"
                   name="topics"
                   value={topic}
-                  checked={selectedTopics.includes(topic)}
+                  checked={activeTopics.includes(topic)}
                   onChange={() => toggleTopic(topic)}
                 />
                 <span>{formatTopicLabel(topic)}</span>
               </label>
             ))}
           </div>
+          {topicsError && (
+            <p id={topicsErrorId} role="alert" className="field-error">
+              {topicsError}
+            </p>
+          )}
         </fieldset>
 
-        <fieldset className="field-group">
-          <legend>Question Types</legend>
+        <fieldset
+          className="field-group"
+          aria-describedby={typesError ? typesErrorId : undefined}
+        >
+          <legend>Question types</legend>
           <div className="option-row">
             {meta.quiz_types.map((quizType) => (
               <label key={quizType} className="choice-pill">
@@ -209,10 +244,15 @@ export function QuizSetup({
               </label>
             ))}
           </div>
+          {typesError && (
+            <p id={typesErrorId} role="alert" className="field-error">
+              {typesError}
+            </p>
+          )}
         </fieldset>
 
         <fieldset className="field-group">
-          <legend>Answer Mode</legend>
+          <legend>Answer mode</legend>
           <div className="option-row">
             {meta.quiz_modes.map((mode) => (
               <label key={mode} className="choice-pill">
@@ -237,24 +277,33 @@ export function QuizSetup({
           <input
             id={countId}
             name="count"
-            type="number"
+            type="text"
             inputMode="numeric"
-            min={MIN_QUIZ_COUNT}
-            max={MAX_QUIZ_COUNT}
             required
-            aria-describedby={countHintId}
-            value={count}
+            aria-invalid={countError ? true : undefined}
+            aria-describedby={
+              countError ? `${countHintId} ${countErrorId}` : countHintId
+            }
+            value={countInput}
+            onBlur={() => {
+              const result = validateQuizCount(countInput);
+              setCountError(result.ok ? null : result.error);
+            }}
             onChange={(event) => {
-              setValidationError(null);
-              const parsed = event.currentTarget.valueAsNumber;
-              setCount(Number.isNaN(parsed) ? "" : parsed);
+              setCountError(null);
+              setCountInput(event.currentTarget.value);
             }}
           />
+          {countError && (
+            <p id={countErrorId} role="alert" className="field-error">
+              {countError}
+            </p>
+          )}
         </div>
 
-        {(validationError || startError) && (
+        {startError && (
           <div role="alert" className="alert alert--error">
-            {validationError ?? startError?.message}
+            {formatQuizApiError(startError, "startQuiz")}
           </div>
         )}
 
@@ -265,7 +314,7 @@ export function QuizSetup({
             disabled={isStarting}
             aria-busy={isStarting}
           >
-            {isStarting ? "Generating Quiz…" : "Start Quiz"}
+            {isStarting ? "Starting quiz…" : "Start quiz"}
           </button>
         </div>
       </form>

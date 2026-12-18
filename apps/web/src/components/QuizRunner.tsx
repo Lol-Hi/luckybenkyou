@@ -166,6 +166,7 @@ function TypedAnswerForm({
 }: TypedAnswerFormProps) {
   const inputId = useId();
   const inputHintId = useId();
+  const inputErrorId = useId();
 
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter" && event.nativeEvent.isComposing) {
@@ -178,7 +179,7 @@ function TypedAnswerForm({
       <div className="field-stack">
         <label htmlFor={inputId}>Your answer</label>
         <span id={inputHintId} className="field-hint">
-          Enter kanji or hiragana (full-width and extra spaces are normalized).
+          Enter kanji or hiragana.
         </span>
         <input
           id={inputId}
@@ -191,24 +192,23 @@ function TypedAnswerForm({
           spellCheck={false}
           enterKeyHint="done"
           disabled={disabled}
-          aria-describedby={inputHintId}
+          aria-describedby={error ? `${inputHintId} ${inputErrorId}` : inputHintId}
           aria-invalid={error ? true : undefined}
           value={value}
           onKeyDown={handleInputKeyDown}
           onChange={(event) => onChange(event.currentTarget.value)}
         />
+        {error && (
+          <p id={inputErrorId} role="alert" className="field-error">
+            {error}
+          </p>
+        )}
       </div>
-
-      {error && (
-        <div role="alert" className="alert alert--error">
-          {error}
-        </div>
-      )}
 
       {showSubmit && (
         <div className="form-actions">
           <button type="submit" className="btn btn--primary">
-            Check Answer
+            Check answer
           </button>
         </div>
       )}
@@ -283,7 +283,7 @@ function AnswerFeedback({
           className="btn btn--primary"
           onClick={onNext}
         >
-          {isLastQuestion ? "View Summary" : "Next Question"}
+          {isLastQuestion ? "View summary" : "Next question"}
         </button>
       </div>
     </div>
@@ -343,7 +343,7 @@ export function QuizRunner({
     }
 
     if (typedInput.trim().length === 0) {
-      setInputError("Please enter an answer before checking.");
+      setInputError("Enter an answer before checking.");
       return;
     }
 

@@ -36,10 +36,11 @@ describe("LuckyBenkyou Web App", () => {
 
     // Setup loads meta
     const startButton = await screen.findByRole("button", {
-      name: "Start Quiz",
+      name: "Start quiz",
     });
-    expect(screen.getByText(/Dataset 2026-12-01T03:00:00Z_a1b2c3d/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dataset /)).not.toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "N5" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Copula/ })).toBeChecked();
 
     await user.click(startButton);
 
@@ -54,7 +55,7 @@ describe("LuckyBenkyou Web App", () => {
     await user.click(screen.getByRole("button", { name: "を" }));
     expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
 
-    await user.click(screen.getByRole("button", { name: "Next Question" }));
+    await user.click(screen.getByRole("button", { name: "Next question" }));
 
     // Question 2: form MC with BlankHint
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
@@ -65,11 +66,11 @@ describe("LuckyBenkyou Web App", () => {
     expect(screen.getByRole("status")).toHaveTextContent("✕ Incorrect.");
     expect(screen.getByRole("status")).toHaveTextContent("寝た");
 
-    await user.click(screen.getByRole("button", { name: "View Summary" }));
+    await user.click(screen.getByRole("button", { name: "View summary" }));
 
     // Summary
     expect(
-      screen.getByRole("heading", { name: "Quiz Complete" }),
+      screen.getByRole("heading", { name: "Quiz complete" }),
     ).toBeInTheDocument();
     const stats = screen.getByLabelText("Quiz score summary");
     expect(within(stats).getByText("1 / 2")).toBeInTheDocument();
@@ -77,9 +78,9 @@ describe("LuckyBenkyou Web App", () => {
 
     // Return to Setup
     const header = screen.getByRole("banner");
-    await user.click(within(header).getByRole("button", { name: "New Quiz" }));
+    await user.click(within(header).getByRole("button", { name: "New quiz" }));
     expect(
-      await screen.findByRole("heading", { name: "Configure Your Quiz" }),
+      await screen.findByRole("heading", { name: "Set up your quiz" }),
     ).toBeInTheDocument();
   });
 
@@ -87,25 +88,25 @@ describe("LuckyBenkyou Web App", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await screen.findByRole("button", { name: "Start Quiz" });
-    await user.click(screen.getByRole("radio", { name: "Typed input" }));
-    await user.click(screen.getByRole("button", { name: "Start Quiz" }));
+    await screen.findByRole("button", { name: "Start quiz" });
+    await user.click(screen.getByRole("radio", { name: "Type your answer" }));
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
 
     // Question 1: full-width/trailing space normalized
     const input1 = await screen.findByLabelText("Your answer");
     await user.type(input1, "\u3000を ");
-    await user.click(screen.getByRole("button", { name: "Check Answer" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
     expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
 
-    await user.click(screen.getByRole("button", { name: "Next Question" }));
+    await user.click(screen.getByRole("button", { name: "Next question" }));
 
     // Question 2: kana answer accepted for kanji form blank
     const input2 = await screen.findByLabelText("Your answer");
     await user.type(input2, "ねた");
-    await user.click(screen.getByRole("button", { name: "Check Answer" }));
+    await user.click(screen.getByRole("button", { name: "Check answer" }));
     expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
 
-    await user.click(screen.getByRole("button", { name: "View Summary" }));
+    await user.click(screen.getByRole("button", { name: "View summary" }));
     const stats = screen.getByLabelText("Quiz score summary");
     expect(within(stats).getByText("2 / 2")).toBeInTheDocument();
     expect(within(stats).getByText("100%")).toBeInTheDocument();
@@ -131,20 +132,66 @@ describe("LuckyBenkyou Web App", () => {
     renderApp();
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Snapshot warming up");
+    expect(alert).toHaveTextContent(
+      "Quiz options are still loading on the server. Please try again in a moment.",
+    );
 
     server.resetHandlers();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    await screen.findByRole("button", { name: "Start Quiz" });
+    await screen.findByRole("button", { name: "Start quiz" });
+
+    // Clear all topics and verify unified topic validation
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Select at least one topic to start.",
+    );
+    await user.click(screen.getByRole("button", { name: "Select all" }));
 
     // Uncheck both quiz types
     await user.click(screen.getByRole("checkbox", { name: "Particle" }));
     await user.click(screen.getByRole("checkbox", { name: "Conjugated form" }));
-    await user.click(screen.getByRole("button", { name: "Start Quiz" }));
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Select at least one question type.",
+      "Select at least one question type to start.",
+    );
+  });
+
+  it("preserves raw count text and shows root-cause inline validation errors", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("button", { name: "Start quiz" });
+    const countField = screen.getByLabelText("Number of questions");
+
+    await user.clear(countField);
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    expect(countField).toHaveAttribute("aria-invalid", "true");
+    expect(countField).toHaveAccessibleDescription(
+      /Enter how many questions you want \(1 to 20\)\./,
+    );
+
+    await user.type(countField, "1.5");
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    expect(countField).toHaveValue("1.5");
+    expect(countField).toHaveAccessibleDescription(
+      /Enter a whole number of questions, like 5\./,
+    );
+
+    await user.clear(countField);
+    await user.type(countField, "abc");
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    expect(countField).toHaveAccessibleDescription(
+      /Enter a whole number using digits only, like 5\./,
+    );
+
+    await user.clear(countField);
+    await user.type(countField, "25");
+    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    expect(countField).toHaveAccessibleDescription(
+      /Choose between 1 and 20 questions\./,
     );
   });
 });

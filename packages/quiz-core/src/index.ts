@@ -32,7 +32,7 @@ export const QUIZ_TYPE_LABELS = {
 /** Display labels keyed by {@link QuizMode}. */
 export const QUIZ_MODE_LABELS = {
   multiple_choice: "Multiple choice",
-  typed: "Typed input",
+  typed: "Type your answer",
 } as const satisfies Record<QuizMode, string>;
 
 /** Required CC BY-SA 4.0 attribution notice for OpenJLPT-derived sentence data. */
@@ -386,4 +386,101 @@ export function buildReviewedBlankFill(
  */
 export function getResultBlankHint(result: QuizItemResult): BlankHint | undefined {
   return result.item.blanks.find((candidate) => candidate.id === result.blankId)?.hint;
+}
+
+/** Result of validating a learner's question-count input string. */
+export type QuizCountValidationResult =
+  | { readonly ok: true; readonly count: number }
+  | { readonly ok: false; readonly error: string };
+
+const DECIMAL_INPUT_RE = /^[+-]?(?:\d+\.\d*|\.\d+)$/;
+
+/**
+ * Validates a raw question-count string with root-cause error precedence:
+ * empty, decimal, non-digit characters, then out-of-range bounds.
+ *
+ * @param raw - Raw text entered into the question count field.
+ * @returns Parsed integer count when valid, or a learner-facing error message.
+ */
+export function validateQuizCount(raw: string): QuizCountValidationResult {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return {
+      ok: false,
+      error: `Enter how many questions you want (${MIN_QUIZ_COUNT} to ${MAX_QUIZ_COUNT}).`,
+    };
+  }
+  if (DECIMAL_INPUT_RE.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Enter a whole number of questions, like 5.",
+    };
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Enter a whole number using digits only, like 5.",
+    };
+  }
+
+  const count = Number.parseInt(trimmed, 10);
+  if (count < MIN_QUIZ_COUNT || count > MAX_QUIZ_COUNT) {
+    return {
+      ok: false,
+      error: `Choose between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT} questions.`,
+    };
+  }
+
+  return { ok: true, count };
+}
+
+/** Operation context for formatting learner-facing API error messages. */
+export type QuizApiErrorContext = "meta" | "startQuiz";
+
+function extractHttpStatus(error: unknown): number | undefined {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "status" in error &&
+    typeof error.status === "number"
+  ) {
+    return error.status;
+  }
+  return undefined;
+}
+
+/**
+ * Maps an API or network error into a calm, learner-facing recovery message
+ * without exposing raw HTTP codes or backend internals.
+ *
+ * @param error - Thrown error from `createQuizApiClient` or `fetch`.
+ * @param context - Whether the failure happened loading options or starting a quiz.
+ * @returns Human-readable error message with a next step.
+ */
+export function formatQuizApiError(
+  error: unknown,
+  context: QuizApiErrorContext,
+): string {
+  const status = extractHttpStatus(error);
+
+  if (context === "startQuiz" && (status === 404 || status === 422)) {
+    return "No questions match those filters. Try selecting more topics or a different level.";
+  }
+  if (context === "startQuiz" && status === 400) {
+    return "Couldn't start the quiz with those settings. Review your selections and try again.";
+  }
+  if (status === 503) {
+    return context === "meta"
+      ? "Quiz options are still loading on the server. Please try again in a moment."
+      : "The quiz service is temporarily unavailable. Please try again in a moment.";
+  }
+  if (status !== undefined) {
+    return context === "meta"
+      ? "Couldn't load quiz options. Please try again."
+      : "Couldn't start the quiz right now. Please try again.";
+  }
+
+  return context === "meta"
+    ? "Couldn't load quiz options. Check your connection and try again."
+    : "Couldn't reach the quiz service. Check your connection and try again.";
 }

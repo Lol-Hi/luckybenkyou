@@ -10,6 +10,7 @@ import {
   buildReviewedBlankFill,
   checkAnswer,
   createQuizSession,
+  formatQuizApiError,
   formatTopicLabel,
   getActiveChoices,
   getCurrentQuizItem,
@@ -21,6 +22,7 @@ import {
   segmentsToPlainText,
   segmentsToReading,
   submitAnswer,
+  validateQuizCount,
 } from "../index.js";
 
 const SAMPLE_SEGMENTS: Segment[] = [
@@ -197,7 +199,7 @@ describe("domain constants and labels", () => {
     });
     expect(QUIZ_MODE_LABELS).toEqual({
       multiple_choice: "Multiple choice",
-      typed: "Typed input",
+      typed: "Type your answer",
     });
     expect(OPENJLPT_ATTRIBUTION).toContain("OpenJLPT (CC BY-SA 4.0)");
     expect(OPENJLPT_ATTRIBUTION).toContain("JMdict and KANJIDIC2 (EDRDG)");
@@ -282,5 +284,87 @@ describe("session view-model selectors", () => {
       throw new Error("Expected second quiz result.");
     }
     expect(getResultBlankHint(secondResult)).toEqual(FORM_BLANK.hint);
+  });
+});
+
+describe("validateQuizCount", () => {
+  it("prioritizes empty, decimal, non-digit, and out-of-range errors", () => {
+    expect(validateQuizCount("")).toEqual({
+      ok: false,
+      error: "Enter how many questions you want (1 to 20).",
+    });
+    expect(validateQuizCount("   ")).toEqual({
+      ok: false,
+      error: "Enter how many questions you want (1 to 20).",
+    });
+    expect(validateQuizCount("1.5")).toEqual({
+      ok: false,
+      error: "Enter a whole number of questions, like 5.",
+    });
+    expect(validateQuizCount(".5")).toEqual({
+      ok: false,
+      error: "Enter a whole number of questions, like 5.",
+    });
+    expect(validateQuizCount("1.")).toEqual({
+      ok: false,
+      error: "Enter a whole number of questions, like 5.",
+    });
+    expect(validateQuizCount("-2")).toEqual({
+      ok: false,
+      error: "Enter a whole number using digits only, like 5.",
+    });
+    expect(validateQuizCount("abc")).toEqual({
+      ok: false,
+      error: "Enter a whole number using digits only, like 5.",
+    });
+    expect(validateQuizCount("1e2")).toEqual({
+      ok: false,
+      error: "Enter a whole number using digits only, like 5.",
+    });
+    expect(validateQuizCount("0")).toEqual({
+      ok: false,
+      error: "Choose between 1 and 20 questions.",
+    });
+    expect(validateQuizCount("21")).toEqual({
+      ok: false,
+      error: "Choose between 1 and 20 questions.",
+    });
+  });
+
+  it("accepts valid whole-number counts within bounds", () => {
+    expect(validateQuizCount("1")).toEqual({ ok: true, count: 1 });
+    expect(validateQuizCount(" 20 ")).toEqual({ ok: true, count: 20 });
+  });
+});
+
+describe("formatQuizApiError", () => {
+  it("maps HTTP statuses and network failures without exposing technical details", () => {
+    expect(formatQuizApiError({ status: 404 }, "startQuiz")).toBe(
+      "No questions match those filters. Try selecting more topics or a different level.",
+    );
+    expect(formatQuizApiError({ status: 422 }, "startQuiz")).toBe(
+      "No questions match those filters. Try selecting more topics or a different level.",
+    );
+    expect(formatQuizApiError({ status: 400 }, "startQuiz")).toBe(
+      "Couldn't start the quiz with those settings. Review your selections and try again.",
+    );
+    expect(formatQuizApiError({ status: 503 }, "meta")).toBe(
+      "Quiz options are still loading on the server. Please try again in a moment.",
+    );
+    expect(formatQuizApiError({ status: 503 }, "startQuiz")).toBe(
+      "The quiz service is temporarily unavailable. Please try again in a moment.",
+    );
+    expect(formatQuizApiError({ status: 500 }, "meta")).toBe(
+      "Couldn't load quiz options. Please try again.",
+    );
+    expect(formatQuizApiError({ status: 500 }, "startQuiz")).toBe(
+      "Couldn't start the quiz right now. Please try again.",
+    );
+    expect(formatQuizApiError(new TypeError("Failed to fetch"), "meta")).toBe(
+      "Couldn't load quiz options. Check your connection and try again.",
+    );
+    expect(formatQuizApiError(new TypeError("Failed to fetch"), "startQuiz")).toBe(
+      "Couldn't reach the quiz service. Check your connection and try again.",
+    );
   });
 });
