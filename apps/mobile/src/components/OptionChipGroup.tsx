@@ -33,6 +33,15 @@ interface OptionChipGroupProps<T extends string> {
   readonly colors: ThemeColors;
   /** Reduces chip padding and font size for dense option lists (defaults to `false`). */
   readonly compact?: boolean;
+  /** Optional header action rendered opposite the group title (e.g., Select all / Clear all). */
+  readonly headerAction?: {
+    /** Action button label. */
+    readonly label: string;
+    /** Callback invoked when the action button is pressed. */
+    readonly onPress: () => void;
+  };
+  /** Optional inline validation error displayed below the chip group. */
+  readonly error?: string | null;
 }
 
 /**
@@ -51,12 +60,34 @@ export function OptionChipGroup<T extends string>({
   role,
   colors,
   compact = false,
+  headerAction,
+  error = null,
 }: OptionChipGroupProps<T>) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-        {title}
-      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
+          {title}
+        </Text>
+        {headerAction && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={headerAction.onPress}
+            hitSlop={8}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "600", color: colors.primary }}>
+              {headerAction.label}
+            </Text>
+          </Pressable>
+        )}
+      </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {options.map((option) => {
           const selected = isSelected(option.value);
@@ -93,6 +124,11 @@ export function OptionChipGroup<T extends string>({
           );
         })}
       </View>
+      {error && (
+        <Text selectable style={{ fontSize: 13, color: colors.error, fontWeight: "500" }}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }

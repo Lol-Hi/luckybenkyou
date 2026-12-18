@@ -44,7 +44,7 @@ flowchart LR
 - **Purpose:** Canonical owner of domain labels, quiz count bounds, OpenJLPT attribution, grading, furigana helpers, and session selectors. Both `apps/web/` and `apps/mobile/` depend on it.
 - **Key files:** [`packages/quiz-core/src/index.ts`](../packages/quiz-core/src/index.ts)
 
-`normalizeAnswer` applies NFKC normalization, and `checkAnswer` accepts `answer` or `answer_kana`. `createQuizSession`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` manage session state. `getLastReviewedResult`, `getActiveChoices`, `buildReviewedBlankFill`, and `getResultBlankHint` derive UI view models.
+`normalizeAnswer` applies NFKC normalization, and `checkAnswer` accepts `answer` or `answer_kana`. `createQuizSession`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` manage session state. `validateQuizCount`, `formatQuizApiError`, and session selectors derive UI validation and view models.
 
 ### Mobile App (`apps/mobile/`)
 - **Purpose:** Expo Router React Native app reusing `api-client` and `quiz-core` across iOS, Android, and web.
@@ -83,3 +83,4 @@ See [Setup in README.md](README.md#local) for workspace commands, plus [`web/REA
 | `FE-04` | Add MSW OpenAPI mocks and Playwright E2E coverage | [`web/src/mocks/handlers.ts`](web/src/mocks/handlers.ts), [`web/tests/e2e/quiz.spec.ts`](web/tests/e2e/quiz.spec.ts) | WP6 |
 | `FE-05` | Build Expo Router mobile app with native furigana and offline demo | [`apps/mobile/app/_layout.tsx`](mobile/app/_layout.tsx) | WP8 |
 | `FE-06` | Isolate mobile workspace knip checks in JS CI | [`apps/mobile/knip.json`](mobile/knip.json) | #2 |
+| `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](mobile/app/index.tsx) | #36 |

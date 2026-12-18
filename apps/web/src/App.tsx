@@ -63,18 +63,13 @@ export function App() {
         </div>
 
         <div className="app-header__actions">
-          {metaQuery.data && (
-            <span className="dataset-chip">
-              Dataset {metaQuery.data.dataset_version}
-            </span>
-          )}
           {session && (
             <button
               type="button"
               className="btn btn--secondary btn--compact"
               onClick={handleReset}
             >
-              New Quiz
+              New quiz
             </button>
           )}
         </div>

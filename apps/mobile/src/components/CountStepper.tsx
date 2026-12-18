@@ -15,6 +15,10 @@ interface CountStepperProps {
   readonly onStep: (delta: number) => void;
   /** Active theme color palette. */
   readonly colors: ThemeColors;
+  /** Optional inline validation error displayed below the stepper controls. */
+  readonly error?: string | null;
+  /** Called when the numeric input loses focus. */
+  readonly onBlur?: () => void;
 }
 
 /**
@@ -30,6 +34,8 @@ export function CountStepper({
   onChangeText,
   onStep,
   colors,
+  error = null,
+  onBlur,
 }: CountStepperProps) {
   return (
     <View style={{ gap: 8 }}>
@@ -63,13 +69,14 @@ export function CountStepper({
           keyboardType="number-pad"
           value={value}
           onChangeText={onChangeText}
+          onBlur={onBlur}
           style={{
             minWidth: 72,
             height: 44,
             borderRadius: 10,
             borderCurve: "continuous",
             borderWidth: 1,
-            borderColor: colors.border,
+            borderColor: error ? colors.error : colors.border,
             backgroundColor: colors.secondarySurface,
             color: colors.text,
             textAlign: "center",
@@ -101,6 +108,11 @@ export function CountStepper({
           </Text>
         </Pressable>
       </View>
+      {error && (
+        <Text selectable style={{ fontSize: 13, color: colors.error, fontWeight: "500" }}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }

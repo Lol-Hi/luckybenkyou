@@ -29,7 +29,7 @@ export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
   return (
     <section className="card">
       <h1 ref={headingRef} tabIndex={-1}>
-        Quiz Complete
+        Quiz complete
       </h1>
 
       <div className="summary-stats" aria-label="Quiz score summary">
@@ -45,7 +45,7 @@ export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
         </div>
       </div>
 
-      <h2>Item Review</h2>
+      <h2>Answer review</h2>
       <ol className="review-list">
         {summary.results.map((result, index) => {
           const blankHint = getResultBlankHint(result);
@@ -86,7 +86,7 @@ export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
                   <dd lang="ja">{result.userAnswer}</dd>
                 </div>
                 <div>
-                  <dt>Expected</dt>
+                  <dt>Correct answer</dt>
                   <dd lang="ja">
                     {result.expectedAnswer}
                     {result.expectedKana !== result.expectedAnswer
@@ -111,7 +111,7 @@ export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
 
       <div className="form-actions">
         <button type="button" className="btn btn--primary" onClick={onNewQuiz}>
-          New Quiz
+          New quiz
         </button>
       </div>
     </section>
