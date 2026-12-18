@@ -28,6 +28,7 @@ pnpm --filter @luckybenkyou/mobile run knip
 ## Skills Guidance
 
 - **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md) (Expo Router route files keep `export default`).
+- **Code documentation:** [`code-documentation`](../../.agents/skills/code-documentation/SKILL.md) with TSDoc/JSDoc rules in [`references/typescript.md`](../../.agents/skills/code-documentation/references/typescript.md).
 - **Already-installed primary authority:** **Expo** plugin (`expo-overview`, `expo-router`, `expo-ui`, `expo-native-ui`, `expo-animation`, `eas-*`).
 - **Optional React Native supplement:** `callstackincubator/agent-skills` (RN performance/testing) **only** if needed, with this strict tie-breaker:
   - Managed Expo workflows, Expo Router, and config plugins **always** take precedence over bare React Native native-file edits or ejecting.
