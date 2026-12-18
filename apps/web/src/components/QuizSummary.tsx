@@ -1,4 +1,7 @@
-import type { QuizSummary as QuizSummaryData } from "@luckybenkyou/quiz-core";
+import {
+  getResultBlankHint,
+  type QuizSummary as QuizSummaryData,
+} from "@luckybenkyou/quiz-core";
 import { useEffect, useRef } from "react";
 import { FuriganaSentence } from "./FuriganaSentence.js";
 
@@ -36,9 +39,7 @@ export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
       <h2>Item Review</h2>
       <ol className="review-list">
         {summary.results.map((result, index) => {
-          const blankHint = result.item.blanks.find(
-            (candidate) => candidate.id === result.blankId,
-          )?.hint;
+          const blankHint = getResultBlankHint(result);
 
           return (
             <li

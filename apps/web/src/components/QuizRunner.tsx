@@ -1,6 +1,12 @@
+import type { Choice } from "@luckybenkyou/api-client";
 import {
+  buildReviewedBlankFill,
+  getActiveChoices,
   getCurrentQuizItem,
+  getLastReviewedResult,
+  type QuizItemResult,
   type QuizSessionState,
+  type QuizSessionStatus,
 } from "@luckybenkyou/quiz-core";
 import {
   useEffect,
@@ -9,13 +15,227 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
-import { FuriganaSentence, type BlankFill } from "./FuriganaSentence.js";
+import { FuriganaSentence } from "./FuriganaSentence.js";
 
 interface QuizRunnerProps {
   readonly session: QuizSessionState;
   readonly onSubmitAnswer: (answer: string, blankId?: string) => void;
   readonly onNextQuestion: () => void;
+}
+
+interface ChoiceStateParams {
+  readonly status: QuizSessionStatus;
+  readonly isCorrectChoice: boolean;
+  readonly isSelected: boolean;
+}
+
+function getChoiceStateClass({
+  status,
+  isCorrectChoice,
+  isSelected,
+}: ChoiceStateParams): string {
+  if (status !== "reviewed") {
+    return "";
+  }
+  if (isCorrectChoice) {
+    return "choice-btn--correct";
+  }
+  if (isSelected) {
+    return "choice-btn--incorrect";
+  }
+  return "";
+}
+
+interface ChoiceListProps {
+  readonly choices: readonly Choice[];
+  readonly blankId: string;
+  readonly correctAnswer: string;
+  readonly status: QuizSessionStatus;
+  readonly lastResult: QuizItemResult | undefined;
+  readonly onSelectChoice: (surface: string, blankId: string) => void;
+}
+
+function ChoiceList({
+  choices,
+  blankId,
+  correctAnswer,
+  status,
+  lastResult,
+  onSelectChoice,
+}: ChoiceListProps) {
+  return (
+    <fieldset className="choices-fieldset">
+      <legend className="visually-hidden">Choose the correct answer</legend>
+      <div className="choices-grid">
+        {choices.map((choice) => {
+          const isSelected = lastResult?.userAnswer === choice.surface;
+          const isCorrectChoice = choice.surface === correctAnswer;
+          const stateClass = getChoiceStateClass({
+            status,
+            isCorrectChoice,
+            isSelected,
+          });
+
+          return (
+            <button
+              key={choice.surface}
+              type="button"
+              lang="ja"
+              className={`choice-btn ${stateClass}`}
+              disabled={status !== "answering"}
+              aria-pressed={isSelected}
+              onClick={() => onSelectChoice(choice.surface, blankId)}
+            >
+              <span className="choice-btn__surface">{choice.surface}</span>
+              {choice.reading !== choice.surface && (
+                <span className="choice-btn__reading">({choice.reading})</span>
+              )}
+              {status === "reviewed" && isCorrectChoice && (
+                <span className="visually-hidden"> (Correct answer)</span>
+              )}
+              {status === "reviewed" && isSelected && !isCorrectChoice && (
+                <span className="visually-hidden"> (Your choice, incorrect)</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+interface TypedAnswerFormProps {
+  readonly value: string;
+  readonly error: string | null;
+  readonly disabled: boolean;
+  readonly showSubmit: boolean;
+  readonly onChange: (value: string) => void;
+  readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}
+
+function TypedAnswerForm({
+  value,
+  error,
+  disabled,
+  showSubmit,
+  onChange,
+  onSubmit,
+}: TypedAnswerFormProps) {
+  const inputId = useId();
+  const inputHintId = useId();
+
+  function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && event.nativeEvent.isComposing) {
+      event.preventDefault();
+    }
+  }
+
+  return (
+    <form className="typed-form" onSubmit={onSubmit} noValidate>
+      <div className="field-stack">
+        <label htmlFor={inputId}>Your answer</label>
+        <span id={inputHintId} className="field-hint">
+          Enter kanji or hiragana (full-width and extra spaces are normalized).
+        </span>
+        <input
+          id={inputId}
+          name="answer"
+          type="text"
+          lang="ja"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="done"
+          disabled={disabled}
+          aria-describedby={inputHintId}
+          aria-invalid={error ? true : undefined}
+          value={value}
+          onKeyDown={handleInputKeyDown}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+      </div>
+
+      {error && (
+        <div role="alert" className="alert alert--error">
+          {error}
+        </div>
+      )}
+
+      {showSubmit && (
+        <div className="form-actions">
+          <button type="submit" className="btn btn--primary">
+            Check Answer
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+interface AnswerFeedbackProps {
+  readonly result: QuizItemResult;
+  readonly isLastQuestion: boolean;
+  readonly nextButtonRef: RefObject<HTMLButtonElement | null>;
+  readonly onNext: () => void;
+}
+
+function AnswerFeedback({
+  result,
+  isLastQuestion,
+  nextButtonRef,
+  onNext,
+}: AnswerFeedbackProps) {
+  const hasDistinctKana = result.expectedKana !== result.expectedAnswer;
+
+  return (
+    <div className="feedback-panel">
+      <div
+        role="status"
+        aria-live="polite"
+        className={`alert ${result.isCorrect ? "alert--success" : "alert--error"}`}
+      >
+        {result.isCorrect ? (
+          <p>
+            <strong>✓ Correct!</strong>{" "}
+            <span lang="ja">{result.expectedAnswer}</span>
+            {hasDistinctKana && (
+              <>
+                {" "}
+                (<span lang="ja">{result.expectedKana}</span>)
+              </>
+            )}
+          </p>
+        ) : (
+          <p>
+            <strong>✕ Incorrect.</strong> You answered{" "}
+            <span lang="ja">{result.userAnswer}</span>. Correct answer:{" "}
+            <strong lang="ja">{result.expectedAnswer}</strong>
+            {hasDistinctKana && (
+              <>
+                {" "}
+                (<span lang="ja">{result.expectedKana}</span>)
+              </>
+            )}
+            .
+          </p>
+        )}
+      </div>
+
+      <div className="form-actions">
+        <button
+          ref={nextButtonRef}
+          type="button"
+          className="btn btn--primary"
+          onClick={onNext}
+        >
+          {isLastQuestion ? "View Summary" : "Next Question"}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export function QuizRunner({
@@ -25,8 +245,6 @@ export function QuizRunner({
 }: QuizRunnerProps) {
   const [typedInput, setTypedInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
-  const inputId = useId();
-  const inputHintId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -35,8 +253,6 @@ export function QuizRunner({
   const questionNumber = session.currentIndex + 1;
 
   useEffect(() => {
-    setTypedInput("");
-    setInputError(null);
     headingRef.current?.focus();
   }, [session.currentIndex]);
 
@@ -55,24 +271,12 @@ export function QuizRunner({
     return null;
   }
 
-  const lastResult =
-    session.status === "reviewed"
-      ? session.results[session.results.length - 1]
-      : undefined;
-
-  const filledBlanks: Record<string, BlankFill> | undefined = lastResult
-    ? {
-        [blank.id]: {
-          text: blank.answer,
-          state: lastResult.isCorrect ? "correct" : "incorrect",
-        },
-      }
+  const blankId = blank.id;
+  const lastResult = getLastReviewedResult(session);
+  const filledBlanks = lastResult
+    ? buildReviewedBlankFill(blank, lastResult)
     : undefined;
-
-  const isMultipleChoice =
-    session.quiz.mode === "multiple_choice" &&
-    Array.isArray(blank.choices) &&
-    blank.choices.length > 0;
+  const choices = getActiveChoices(session.quiz.mode, blank);
 
   function handleTypedSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,13 +290,13 @@ export function QuizRunner({
     }
 
     setInputError(null);
-    onSubmitAnswer(typedInput, blank!.id);
+    onSubmitAnswer(typedInput, blankId);
   }
 
-  function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter" && event.nativeEvent.isComposing) {
-      event.preventDefault();
-    }
+  function handleNext() {
+    setTypedInput("");
+    setInputError(null);
+    onNextQuestion();
   }
 
   return (
@@ -141,139 +345,36 @@ export function QuizRunner({
         )}
       </div>
 
-      {isMultipleChoice ? (
-        <fieldset className="choices-fieldset">
-          <legend className="visually-hidden">Choose the correct answer</legend>
-          <div className="choices-grid">
-            {blank.choices!.map((choice) => {
-              const isSelected = lastResult?.userAnswer === choice.surface;
-              const isCorrectChoice = choice.surface === blank.answer;
-              let choiceStateClass = "";
-              if (session.status === "reviewed") {
-                if (isCorrectChoice) {
-                  choiceStateClass = "choice-btn--correct";
-                } else if (isSelected) {
-                  choiceStateClass = "choice-btn--incorrect";
-                }
-              }
-
-              return (
-                <button
-                  key={choice.surface}
-                  type="button"
-                  lang="ja"
-                  className={`choice-btn ${choiceStateClass}`}
-                  disabled={session.status !== "answering"}
-                  aria-pressed={isSelected}
-                  onClick={() => onSubmitAnswer(choice.surface, blank.id)}
-                >
-                  <span className="choice-btn__surface">{choice.surface}</span>
-                  {choice.reading !== choice.surface && (
-                    <span className="choice-btn__reading">({choice.reading})</span>
-                  )}
-                  {session.status === "reviewed" && isCorrectChoice && (
-                    <span className="visually-hidden"> (Correct answer)</span>
-                  )}
-                  {session.status === "reviewed" && isSelected && !isCorrectChoice && (
-                    <span className="visually-hidden"> (Your choice, incorrect)</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
+      {choices ? (
+        <ChoiceList
+          choices={choices}
+          blankId={blankId}
+          correctAnswer={blank.answer}
+          status={session.status}
+          lastResult={lastResult}
+          onSelectChoice={onSubmitAnswer}
+        />
       ) : (
-        <form className="typed-form" onSubmit={handleTypedSubmit} noValidate>
-          <div className="field-stack">
-            <label htmlFor={inputId}>Your answer</label>
-            <span id={inputHintId} className="field-hint">
-              Enter kanji or hiragana (full-width and extra spaces are normalized).
-            </span>
-            <input
-              id={inputId}
-              name="answer"
-              type="text"
-              lang="ja"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="done"
-              disabled={session.status !== "answering"}
-              aria-describedby={inputHintId}
-              aria-invalid={inputError ? true : undefined}
-              value={typedInput}
-              onKeyDown={handleInputKeyDown}
-              onChange={(event) => {
-                setInputError(null);
-                setTypedInput(event.currentTarget.value);
-              }}
-            />
-          </div>
-
-          {inputError && (
-            <div role="alert" className="alert alert--error">
-              {inputError}
-            </div>
-          )}
-
-          {session.status === "answering" && (
-            <div className="form-actions">
-              <button type="submit" className="btn btn--primary">
-                Check Answer
-              </button>
-            </div>
-          )}
-        </form>
+        <TypedAnswerForm
+          value={typedInput}
+          error={inputError}
+          disabled={session.status !== "answering"}
+          showSubmit={session.status === "answering"}
+          onChange={(value) => {
+            setInputError(null);
+            setTypedInput(value);
+          }}
+          onSubmit={handleTypedSubmit}
+        />
       )}
 
       {lastResult && (
-        <div className="feedback-panel">
-          <div
-            role="status"
-            aria-live="polite"
-            className={`alert ${
-              lastResult.isCorrect ? "alert--success" : "alert--error"
-            }`}
-          >
-            {lastResult.isCorrect ? (
-              <p>
-                <strong>✓ Correct!</strong>{" "}
-                <span lang="ja">{lastResult.expectedAnswer}</span>
-                {lastResult.expectedKana !== lastResult.expectedAnswer && (
-                  <>
-                    {" "}
-                    (<span lang="ja">{lastResult.expectedKana}</span>)
-                  </>
-                )}
-              </p>
-            ) : (
-              <p>
-                <strong>✕ Incorrect.</strong> You answered{" "}
-                <span lang="ja">{lastResult.userAnswer}</span>. Correct answer:{" "}
-                <strong lang="ja">{lastResult.expectedAnswer}</strong>
-                {lastResult.expectedKana !== lastResult.expectedAnswer && (
-                  <>
-                    {" "}
-                    (<span lang="ja">{lastResult.expectedKana}</span>)
-                  </>
-                )}
-                .
-              </p>
-            )}
-          </div>
-
-          <div className="form-actions">
-            <button
-              ref={nextButtonRef}
-              type="button"
-              className="btn btn--primary"
-              onClick={onNextQuestion}
-            >
-              {questionNumber === total ? "View Summary" : "Next Question"}
-            </button>
-          </div>
-        </div>
+        <AnswerFeedback
+          result={lastResult}
+          isLastQuestion={questionNumber === total}
+          nextButtonRef={nextButtonRef}
+          onNext={handleNext}
+        />
       )}
     </section>
   );

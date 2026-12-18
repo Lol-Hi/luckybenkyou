@@ -1,5 +1,6 @@
 import type { CreateQuizRequest, Quiz } from "@luckybenkyou/api-client";
 import {
+  OPENJLPT_ATTRIBUTION,
   createQuizSession,
   getQuizSummary,
   nextQuestion,
@@ -113,10 +114,7 @@ export function App() {
       </main>
 
       <footer className="app-footer">
-        <p className="attribution">
-          Contains data from OpenJLPT (CC BY-SA 4.0), which uses JMdict and
-          KANJIDIC2 (EDRDG), Jonathan Waller&apos;s JLPT lists, and Tatoeba.
-        </p>
+        <p className="attribution">{OPENJLPT_ATTRIBUTION}</p>
       </footer>
     </div>
   );

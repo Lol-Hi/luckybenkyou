@@ -3,7 +3,9 @@ import type {
   ProblemDetails,
   Quiz,
   QuizItem,
+  QuizType,
 } from "@luckybenkyou/api-client";
+import { MAX_QUIZ_COUNT, MIN_QUIZ_COUNT } from "@luckybenkyou/quiz-core";
 import { http, HttpResponse } from "msw";
 import {
   MOCK_DATASET_VERSION,
@@ -13,6 +15,9 @@ import {
   MOCK_QUIZ_ITEMS,
 } from "./data.js";
 
+const DEFAULT_MOCK_COUNT = 2;
+const DEFAULT_MOCK_SEED = 42;
+
 function problemResponse(status: number, problem: ProblemDetails) {
   return HttpResponse.json(problem, {
     status,
@@ -20,6 +25,42 @@ function problemResponse(status: number, problem: ProblemDetails) {
       "Content-Type": "application/problem+json",
     },
   });
+}
+
+function isQuizMode(value: unknown): value is Quiz["mode"] {
+  return value === "multiple_choice" || value === "typed";
+}
+
+function isQuizType(value: unknown): value is QuizType {
+  return value === "particle" || value === "form";
+}
+
+function parseCreateQuizBody(raw: unknown): Partial<CreateQuizRequest> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return null;
+  }
+
+  const parsed: {
+    count?: number;
+    mode?: Quiz["mode"];
+    quiz_types?: QuizType[];
+    seed?: number;
+  } = {};
+
+  if ("count" in raw && typeof raw.count === "number") {
+    parsed.count = raw.count;
+  }
+  if ("mode" in raw && isQuizMode(raw.mode)) {
+    parsed.mode = raw.mode;
+  }
+  if ("quiz_types" in raw && Array.isArray(raw.quiz_types)) {
+    parsed.quiz_types = raw.quiz_types.filter(isQuizType);
+  }
+  if ("seed" in raw && typeof raw.seed === "number") {
+    parsed.seed = raw.seed;
+  }
+
+  return parsed;
 }
 
 function adaptItemForMode(item: QuizItem, mode: Quiz["mode"], index: number): QuizItem {
@@ -47,16 +88,41 @@ export const handlers = [
   http.get(/\/v1\/meta$/, () => HttpResponse.json(MOCK_META)),
 
   http.post(/\/v1\/quizzes$/, async ({ request }) => {
-    const body = (await request.json()) as Partial<CreateQuizRequest>;
-    const count = body.count ?? 2;
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return problemResponse(400, {
+        type: "https://luckybenkyou.local/problems/invalid-request",
+        title: "Invalid JSON body",
+        status: 400,
+        detail: "Request body must be valid JSON.",
+      });
+    }
+
+    const body = parseCreateQuizBody(rawBody);
+    if (!body) {
+      return problemResponse(400, {
+        type: "https://luckybenkyou.local/problems/invalid-request",
+        title: "Invalid request body",
+        status: 400,
+        detail: "Request body must be a JSON object.",
+      });
+    }
+
+    const count = body.count ?? DEFAULT_MOCK_COUNT;
     const mode = body.mode ?? "multiple_choice";
 
-    if (!Number.isInteger(count) || count < 1 || count > 20) {
+    if (
+      !Number.isInteger(count) ||
+      count < MIN_QUIZ_COUNT ||
+      count > MAX_QUIZ_COUNT
+    ) {
       return problemResponse(400, {
         type: "https://luckybenkyou.local/problems/invalid-request",
         title: "Invalid request parameters",
         status: 400,
-        detail: "count must be an integer between 1 and 20.",
+        detail: `count must be an integer between ${MIN_QUIZ_COUNT} and ${MAX_QUIZ_COUNT}.`,
       });
     }
 
@@ -77,16 +143,29 @@ export const handlers = [
       });
     }
 
-    const items: QuizItem[] = Array.from({ length: count }, (_, index) => {
-      const baseItem = filtered[index % filtered.length]!;
-      return adaptItemForMode(baseItem, mode, index);
-    });
+    const items: QuizItem[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const baseItem = filtered[index % filtered.length];
+      if (!baseItem) {
+        return problemResponse(500, {
+          type: "https://luckybenkyou.local/problems/internal-error",
+          title: "Mock quiz generation failed",
+          status: 500,
+          detail: "Unable to select a mock quiz item.",
+        });
+      }
+      items.push(adaptItemForMode(baseItem, mode, index));
+    }
 
+    const seed = body.seed ?? DEFAULT_MOCK_SEED;
     const quiz: Quiz = {
       id:
-        body.seed === 42 && mode === "multiple_choice" && count === 2 && !allowedTypes?.length
+        seed === DEFAULT_MOCK_SEED &&
+        mode === "multiple_choice" &&
+        count === DEFAULT_MOCK_COUNT &&
+        !allowedTypes?.length
           ? MOCK_QUIZ.id
-          : `quiz_${body.seed ?? 42}_${MOCK_DATASET_VERSION}`,
+          : `quiz_${seed}_${MOCK_DATASET_VERSION}`,
       dataset_version: MOCK_DATASET_VERSION,
       mode,
       items,
