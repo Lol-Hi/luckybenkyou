@@ -16,6 +16,7 @@ def _constraints_match(
     slot_constraints: dict[str, Any],
     result_constraints: dict[str, Any] | None,
 ) -> bool:
+    """Check whether a candidate form's result constraints satisfy a slot's pool constraints."""
     if role == "Noun":
         allowed = set(slot_constraints.get("valid_subtypes", []))
         if not result_constraints or "valid_subtypes" not in result_constraints:
@@ -45,7 +46,16 @@ def populate_grammar_candidates(
     forms: list[ExpandedGrammarForm],
     pools: dict[str, CandidatePool],
 ) -> list[ExpandedGrammarForm]:
-    """Populate grammar_candidates matching role, constraints, and bundle_id."""
+    """Populate grammar_candidates matching role, constraints, and bundle_id.
+
+    Args:
+        forms: Expanded grammar forms prior to candidate linking.
+        pools: Candidate pools keyed by ``pool_id``.
+
+    Returns:
+        Updated list of forms with sorted ``grammar_candidates`` IDs on each
+        inflectable slot.
+    """
     by_role_bundle: dict[tuple[str, str], list[ExpandedGrammarForm]] = {}
     for form in forms:
         key = (form.result.role, form.result.bundle_id)

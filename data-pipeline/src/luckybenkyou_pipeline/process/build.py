@@ -26,7 +26,16 @@ from luckybenkyou_pipeline.validate.validator import (
 
 @dataclass(frozen=True)
 class BuildArtifact:
-    """Complete deterministic output of a pipeline build."""
+    """Complete deterministic output of a pipeline build.
+
+    Attributes:
+        vocab: Normalized vocabulary records.
+        filled: Validated filled grammar output document.
+        raw_templates: Raw template JSON objects keyed by template ID.
+        openjlpt_ref: OpenJLPT ref recorded from fetch metadata.
+        templates_hash: Deterministic SHA-256 hash of ``raw_templates``.
+        spec_hash: Combined SHA-256 hash of ``spec/`` files.
+    """
 
     vocab: list[VocabRecord]
     filled: FilledGrammarOutput
@@ -36,6 +45,11 @@ class BuildArtifact:
     spec_hash: str
 
     def manifest(self) -> dict[str, Any]:
+        """Build a JSON-serializable manifest summarizing hashes and entity counts.
+
+        Returns:
+            Dictionary containing provenance hashes and summary counts.
+        """
         return {
             "openjlpt_ref": self.openjlpt_ref,
             "templates_hash": self.templates_hash,
@@ -50,7 +64,14 @@ class BuildArtifact:
 
 
 def compute_templates_hash(raw_templates: dict[str, dict[str, Any]]) -> str:
-    """Compute a deterministic SHA-256 hash of canonicalized raw templates."""
+    """Compute a deterministic SHA-256 hash of canonicalized raw templates.
+
+    Args:
+        raw_templates: Mapping from template ID to raw template JSON object.
+
+    Returns:
+        Lowercase SHA-256 hex digest.
+    """
     canonical = json.dumps(
         [raw_templates[k] for k in sorted(raw_templates)],
         sort_keys=True,
@@ -66,7 +87,18 @@ def build_dataset(
     levels: Sequence[str],
     openjlpt_ref: str = "unknown",
 ) -> BuildArtifact:
-    """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate."""
+    """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate.
+
+    Args:
+        raw_vocab_entries: Raw OpenJLPT vocabulary JSON objects.
+        templates_dir: Directory containing hand-authored grammar template JSON files.
+        spec: Loaded contract bundle from ``spec/``.
+        levels: JLPT levels to include in the built dataset.
+        openjlpt_ref: OpenJLPT commit SHA or ref string for provenance.
+
+    Returns:
+        Validated :class:`BuildArtifact` ready for disk serialization or staging load.
+    """
     vocab = normalize_vocab(raw_vocab_entries)
     validate_vocab(vocab, spec)
 

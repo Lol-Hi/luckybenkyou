@@ -20,7 +20,14 @@ GITHUB_COMMIT_URL_TEMPLATE = "https://api.github.com/repos/evanclan/OpenJLPT/com
 
 @dataclass(frozen=True)
 class FetchResult:
-    """Result metadata from fetching OpenJLPT datasets."""
+    """Result metadata from fetching OpenJLPT datasets.
+
+    Attributes:
+        openjlpt_ref: Resolved commit SHA or ETag-tagged ref string.
+        levels: Normalized uppercase JLPT levels fetched.
+        raw_files: Mapping from JLPT level to written raw JSON path.
+        metadata_path: Path to the written ``metadata.json`` file.
+    """
 
     openjlpt_ref: str
     levels: list[str]
@@ -29,6 +36,7 @@ class FetchResult:
 
 
 def _resolve_commit_ref(client: httpx.Client, ref: str) -> str | None:
+    """Resolve an OpenJLPT git ref to a commit SHA via GitHub, or return None."""
     try:
         resp = client.get(
             GITHUB_COMMIT_URL_TEMPLATE.format(ref=ref),
@@ -49,7 +57,21 @@ def fetch_openjlpt(
     ref: str = DEFAULT_REF,
     client: httpx.Client | None = None,
 ) -> FetchResult:
-    """Fetch OpenJLPT JSON files for the given JLPT levels and write UTF-8 files + metadata."""
+    """Fetch OpenJLPT JSON files for the given JLPT levels and write UTF-8 files + metadata.
+
+    Args:
+        levels: JLPT level codes to download (for example, ``["N5", "N4"]``).
+        data_dir: Pipeline data directory where ``raw/`` outputs are written.
+        ref: Git branch, tag, or commit SHA in ``evanclan/OpenJLPT``.
+        client: Optional pre-configured ``httpx.Client`` for testing or reuse.
+
+    Returns:
+        Metadata describing the resolved ref and written raw files.
+
+    Raises:
+        ValueError: If ``levels`` contains no non-empty level codes.
+        httpx.HTTPError: If downloading a level JSON file fails.
+    """
     normalized_levels = [lvl.strip().upper() for lvl in levels if lvl.strip()]
     if not normalized_levels:
         raise ValueError("At least one JLPT level must be specified")

@@ -78,12 +78,27 @@ CONTENT_TABLES: tuple[str, ...] = tuple(table_name for table_name, _ in _CONTENT
 
 @dataclass(frozen=True)
 class _StagedRows:
+    """Prepared row tuples grouped by content.* table name for bulk insertion."""
+
     rows_by_table: dict[str, list[tuple[Any, ...]]]
 
 
 @dataclass(frozen=True)
 class VersionSnapshot:
-    """Summary counts and key IDs for one dataset_version row."""
+    """Summary counts and key IDs for one dataset_version row.
+
+    Attributes:
+        version_id: Dataset version identifier.
+        status: Lifecycle status (``staging``, ``live``, or ``retired``).
+        openjlpt_ref: OpenJLPT ref recorded for this version, if any.
+        templates_hash: Deterministic hash of raw templates, if recorded.
+        spec_hash: Combined SHA-256 hash of ``spec/`` files, if recorded.
+        counts: Row counts per ``content.*`` table.
+        vocab_ids: Set of ``vocab.id`` values in this version.
+        template_ids: Set of ``grammar_templates.id`` values in this version.
+        form_ids: Set of ``grammar_forms.id`` values in this version.
+        pool_ids: Set of ``candidate_pools.id`` values in this version.
+    """
 
     version_id: str
     status: str
@@ -98,7 +113,11 @@ class VersionSnapshot:
 
 
 def default_version_id() -> str:
-    """Generate a unique UTC timestamped dataset version identifier."""
+    """Generate a unique UTC timestamped dataset version identifier.
+
+    Returns:
+        Version identifier formatted as ``v-YYYYMMDD-HHMMSS``.
+    """
     return f"v-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
 
 
@@ -113,6 +132,7 @@ def _insert_rows(
 
 
 def _build_vocab_rows(target_version: str, artifact: BuildArtifact) -> list[tuple[Any, ...]]:
+    """Build parameter tuples for inserting normalized vocab rows."""
     return [
         (
             target_version,
@@ -138,6 +158,7 @@ def _build_slot_and_candidate_rows(
     target_version: str,
     artifact: BuildArtifact,
 ) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    """Build parameter tuples for grammar_slots and slot_grammar_candidates."""
     slot_rows: list[tuple[Any, ...]] = []
     candidate_rows: list[tuple[Any, ...]] = []
     for form in artifact.filled.forms:
@@ -171,6 +192,7 @@ def _build_slot_and_candidate_rows(
 
 
 def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _StagedRows:
+    """Convert a BuildArtifact into table-keyed row tuples for staging."""
     template_rows = [
         (
             target_version,
@@ -224,6 +246,7 @@ def _replace_staging_version(
     target_version: str,
     artifact: BuildArtifact,
 ) -> None:
+    """Replace an existing staging version row (failing if live/retired) and insert metadata."""
     existing = cur.execute(
         "SELECT status FROM content.dataset_versions WHERE id = %s FOR UPDATE",
         (target_version,),
@@ -266,6 +289,7 @@ def _verify_row_counts(
     target_version: str,
     staged: _StagedRows,
 ) -> None:
+    """Verify inserted row counts match staged counts for every content.* table."""
     for table_name in CONTENT_TABLES:
         expected = len(staged.rows_by_table[table_name])
         query = sql.SQL("SELECT count(*) FROM content.{tbl} WHERE dataset_version = %s").format(
@@ -285,7 +309,16 @@ def load_to_staging(
     artifact: BuildArtifact,
     version_id: str | None = None,
 ) -> str:
-    """Insert a staging dataset_version and bulk-load all content tables via pipelined INSERTs."""
+    """Insert a staging dataset_version and bulk-load all content tables via pipelined INSERTs.
+
+    Args:
+        db_url: Postgres connection string.
+        artifact: Built dataset artifact to load.
+        version_id: Optional explicit version ID. Defaults to :func:`default_version_id`.
+
+    Returns:
+        The loaded staging ``version_id``.
+    """
     target_version = version_id or default_version_id()
     staged = _prepare_staged_rows(target_version, artifact)
 
@@ -309,6 +342,7 @@ def _fetch_version_ids(
 
 
 def _fetch_version_snapshot(conn: psycopg.Connection[Any], version_id: str) -> VersionSnapshot:
+    """Load metadata, table counts, and key ID sets for one dataset_version."""
     meta = conn.execute(
         """
         SELECT id, status, openjlpt_ref, templates_hash, spec_hash
@@ -343,6 +377,7 @@ def _fetch_version_snapshot(conn: psycopg.Connection[Any], version_id: str) -> V
 
 
 def _format_id_diff(label: str, staging_ids: set[str], live_ids: set[str]) -> list[str]:
+    """Format added/removed ID counts and truncated previews as Markdown bullets."""
     added = sorted(staging_ids - live_ids)
     removed = sorted(live_ids - staging_ids)
     lines = [f"- **{label}**: +{len(added)} / -{len(removed)}"]
@@ -360,7 +395,15 @@ def format_diff_markdown(
     staging: VersionSnapshot,
     live: VersionSnapshot | None,
 ) -> str:
-    """Format a Markdown comparison between a staging dataset version and the live version."""
+    """Format a Markdown comparison between a staging dataset version and the live version.
+
+    Args:
+        staging: Snapshot of the candidate staging version.
+        live: Snapshot of the currently live version, or ``None`` if none is live.
+
+    Returns:
+        Markdown summary containing row count deltas and added/removed IDs.
+    """
     live_label = live.version_id if live is not None else "none"
     lines = [
         "## Dataset Version Diff",
@@ -398,7 +441,19 @@ def compute_diff_markdown(
     db_url: str,
     staging_version_id: str | None = None,
 ) -> str:
-    """Query Postgres for staging vs live versions and return a Markdown diff summary."""
+    """Query Postgres for staging vs live versions and return a Markdown diff summary.
+
+    Args:
+        db_url: Postgres connection string.
+        staging_version_id: Staging version ID to compare. If ``None``, selects
+            the most recently created staging version.
+
+    Returns:
+        Formatted Markdown diff summary.
+
+    Raises:
+        ValueError: If no matching staging version exists in Postgres.
+    """
     with psycopg.connect(db_url) as conn:
         if staging_version_id is None:
             row = conn.execute(
@@ -423,13 +478,29 @@ def compute_diff_markdown(
 
 
 def promote_version(db_url: str, version_id: str) -> None:
-    """Atomically promote a staging dataset_version to live via content.promote_dataset_version."""
+    """Atomically promote a staging dataset_version to live via content.promote_dataset_version.
+
+    Args:
+        db_url: Postgres connection string.
+        version_id: Staging dataset version ID to promote.
+    """
     with psycopg.connect(db_url) as conn, conn.transaction():
         conn.execute("SELECT content.promote_dataset_version(%s)", (version_id,))
 
 
 def prune_retired_versions(db_url: str, keep: int = 3) -> int:
-    """Delete retired dataset versions beyond the newest ``keep``."""
+    """Delete retired dataset versions beyond the newest keep.
+
+    Args:
+        db_url: Postgres connection string.
+        keep: Number of newest retired versions to retain.
+
+    Returns:
+        Number of retired dataset versions deleted.
+
+    Raises:
+        ValueError: If ``keep`` is negative.
+    """
     if keep < 0:
         raise ValueError(f"keep must be >= 0 (got {keep})")
     with psycopg.connect(db_url) as conn, conn.transaction():

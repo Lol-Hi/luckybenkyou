@@ -23,6 +23,7 @@ from luckybenkyou_pipeline.process.expand import PoolSpec, pool_spec_for_slot
 
 
 def _matches_pool(vocab: VocabRecord, role: str, constraints: dict[str, Any]) -> bool:
+    """Return whether a vocab record satisfies a pool's role and constraint filters."""
     if vocab.role != role:
         return False
     if isinstance(vocab, NounRecord):
@@ -49,7 +50,15 @@ def build_candidate_pools(
     templates: list[GrammarTemplate],
     vocab: list[VocabRecord],
 ) -> dict[str, CandidatePool]:
-    """Deduplicate candidate pools across templates and populate matching vocab_ids."""
+    """Deduplicate candidate pools across templates and populate matching vocab_ids.
+
+    Args:
+        templates: Validated grammar templates.
+        vocab: Normalized vocabulary records.
+
+    Returns:
+        Mapping from canonical ``pool_id`` to populated :class:`CandidatePool`.
+    """
     pool_specs: dict[str, PoolSpec] = {}
     for tmpl in templates:
         for slot in tmpl.slots:
