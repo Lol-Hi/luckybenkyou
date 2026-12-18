@@ -1,6 +1,6 @@
 import type { ColorSchemeName } from "react-native";
 
-interface ThemeColors {
+export interface ThemeColors {
   readonly background: string;
   readonly card: string;
   readonly secondarySurface: string;

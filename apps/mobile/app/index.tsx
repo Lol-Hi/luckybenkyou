@@ -2,53 +2,224 @@ import {
   createQuizApiClient,
   type CreateQuizRequest,
   type JLPTLevel,
+  type MetaResponse,
   type Quiz,
   type QuizMode,
   type QuizType,
 } from "@luckybenkyou/api-client";
+import {
+  MAX_QUIZ_COUNT,
+  MIN_QUIZ_COUNT,
+  QUIZ_MODE_LABELS,
+  QUIZ_TYPE_LABELS,
+  formatTopicLabel,
+} from "@luckybenkyou/quiz-core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
   useColorScheme,
 } from "react-native";
+import { CountStepper } from "../src/components/CountStepper";
+import { OptionChipGroup } from "../src/components/OptionChipGroup";
 import { createMockQuiz, getMockMeta } from "../src/lib/mockApi";
 import { useQuizStore } from "../src/lib/quizStore";
-import { MAX_QUIZ_COUNT, MIN_QUIZ_COUNT, clampQuizCount } from "../src/lib/settings";
+import { clampQuizCount, type AppSettings } from "../src/lib/settings";
 import { useSettings } from "../src/lib/settingsContext";
-import { getThemeColors } from "../src/theme/colors";
+import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
-const TOPIC_LABELS: Record<string, string> = {
-  copula: "Copula (だ / です)",
-  particles: "Particles (助詞)",
-  "transitive-verbs": "Transitive Verbs",
-  adjectives: "Adjectives (い / な)",
-  advice: "Advice (〜ほうがいい)",
-};
+interface QuizClient {
+  getMeta: () => Promise<MetaResponse>;
+  createQuiz: (request: CreateQuizRequest) => Promise<Quiz>;
+}
 
-const QUIZ_TYPE_LABELS: Record<QuizType, string> = {
-  particle: "Particle",
-  form: "Conjugated form",
-};
+function resolveQuizClient(settings: AppSettings): QuizClient {
+  if (settings.offlineDemoMode) {
+    return {
+      getMeta: async () => getMockMeta(),
+      createQuiz: async (request) => createMockQuiz(request),
+    };
+  }
+  return createQuizApiClient(settings.apiBaseUrl);
+}
 
-const QUIZ_MODE_LABELS: Record<QuizMode, string> = {
-  multiple_choice: "Multiple choice",
-  typed: "Typed input",
-};
-
-function formatTopicLabel(topic: string): string {
+function SetupHeader({
+  settings,
+  colors,
+}: {
+  readonly settings: AppSettings;
+  readonly colors: ThemeColors;
+}) {
   return (
-    TOPIC_LABELS[topic] ??
-    topic
-      .split("-")
-      .map((part) => (part[0] ? part[0].toUpperCase() + part.slice(1) : part))
-      .join(" ")
+    <View
+      style={{
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text
+          style={{
+            fontSize: 24,
+            fontWeight: "700",
+            color: colors.text,
+          }}
+        >
+          LuckyBenkyou
+        </Text>
+        <Text style={{ fontSize: 14, color: colors.secondaryText }}>
+          日本語文法クイズ •{" "}
+          {settings.offlineDemoMode ? "Offline Demo Mode" : settings.apiBaseUrl}
+        </Text>
+      </View>
+
+      <Link href="/settings" asChild>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open Settings"
+          style={({ pressed }) => ({
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 10,
+            borderCurve: "continuous",
+            backgroundColor: colors.card,
+            borderWidth: 1,
+            borderColor: colors.border,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primary }}>
+            Settings
+          </Text>
+        </Pressable>
+      </Link>
+    </View>
+  );
+}
+
+function SetupScrollContainer({
+  settings,
+  colors,
+  children,
+}: {
+  readonly settings: AppSettings;
+  readonly colors: ThemeColors;
+  readonly children: ReactNode;
+}) {
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        padding: 16,
+        gap: 16,
+        paddingBottom: 32,
+      }}
+    >
+      <SetupHeader settings={settings} colors={colors} />
+      {children}
+    </ScrollView>
+  );
+}
+
+function MetadataLoadingCard({ colors }: { readonly colors: ThemeColors }) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderRadius: 14,
+        borderCurve: "continuous",
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 20,
+        alignItems: "center",
+        gap: 12,
+      }}
+    >
+      <ActivityIndicator size="small" color={colors.primary} />
+      <Text style={{ fontSize: 15, color: colors.secondaryText }}>
+        Loading available grammar topics and quiz modes…
+      </Text>
+    </View>
+  );
+}
+
+function MetadataErrorCard({
+  colors,
+  error,
+  onRetry,
+}: {
+  readonly colors: ThemeColors;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.card,
+        borderRadius: 14,
+        borderCurve: "continuous",
+        borderWidth: 1,
+        borderColor: colors.error,
+        padding: 16,
+        gap: 12,
+      }}
+    >
+      <Text selectable style={{ fontSize: 15, fontWeight: "600", color: colors.error }}>
+        Unable to load quiz metadata
+      </Text>
+      <Text selectable style={{ fontSize: 14, color: colors.text }}>
+        {error instanceof Error ? error.message : "Could not reach the quiz backend."}
+      </Text>
+      <Text style={{ fontSize: 13, color: colors.secondaryText }}>
+        Tip: Check your API Base URL or enable Offline Demo Mode in Settings.
+      </Text>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Pressable
+          onPress={onRetry}
+          style={({ pressed }) => ({
+            flex: 1,
+            paddingVertical: 12,
+            borderRadius: 10,
+            borderCurve: "continuous",
+            backgroundColor: colors.primary,
+            alignItems: "center",
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
+            Retry
+          </Text>
+        </Pressable>
+
+        <Link href="/settings" asChild>
+          <Pressable
+            style={({ pressed }) => ({
+              flex: 1,
+              paddingVertical: 12,
+              borderRadius: 10,
+              borderCurve: "continuous",
+              backgroundColor: colors.secondarySurface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: "center",
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ color: colors.text, fontWeight: "600", fontSize: 15 }}>
+              Open Settings
+            </Text>
+          </Pressable>
+        </Link>
+      </View>
+    </View>
   );
 }
 
@@ -63,46 +234,53 @@ export default function SetupScreen() {
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<QuizType[] | null>(null);
   const [selectedMode, setSelectedMode] = useState<QuizMode | null>(null);
-  const [countInput, setCountInput] = useState<string>(String(settings.defaultCount));
-  const [hasEditedCount, setHasEditedCount] = useState(false);
+  const [editedCountInput, setEditedCountInput] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isLoaded && !hasEditedCount) {
-      setCountInput(String(settings.defaultCount));
-    }
-  }, [isLoaded, hasEditedCount, settings.defaultCount]);
+  const countInput = editedCountInput ?? String(settings.defaultCount);
 
   const metaQuery = useQuery({
     queryKey: ["meta", settings.offlineDemoMode, settings.apiBaseUrl],
     enabled: isLoaded,
-    queryFn: async () => {
-      if (settings.offlineDemoMode) {
-        return getMockMeta();
-      }
-      const client = createQuizApiClient(settings.apiBaseUrl);
-      return client.getMeta();
-    },
+    queryFn: () => resolveQuizClient(settings).getMeta(),
   });
 
   const createQuizMutation = useMutation({
-    mutationFn: async (request: CreateQuizRequest): Promise<Quiz> => {
-      if (settings.offlineDemoMode) {
-        return createMockQuiz(request);
-      }
-      const client = createQuizApiClient(settings.apiBaseUrl);
-      return client.createQuiz(request);
-    },
+    mutationFn: (request: CreateQuizRequest) =>
+      resolveQuizClient(settings).createQuiz(request),
     onSuccess: (quiz) => {
       startQuiz(quiz);
       router.push("/quiz");
     },
   });
 
+  if (!isLoaded || metaQuery.isPending) {
+    return (
+      <SetupScrollContainer settings={settings} colors={colors}>
+        <MetadataLoadingCard colors={colors} />
+      </SetupScrollContainer>
+    );
+  }
+
+  if (metaQuery.isError || !metaQuery.data) {
+    return (
+      <SetupScrollContainer settings={settings} colors={colors}>
+        <MetadataErrorCard
+          colors={colors}
+          error={metaQuery.error}
+          onRetry={() => {
+            void metaQuery.refetch();
+          }}
+        />
+      </SetupScrollContainer>
+    );
+  }
+
   const meta = metaQuery.data;
-  const activeLevel = selectedLevel ?? meta?.levels[0] ?? "N5";
-  const activeTypes = selectedTypes ?? (meta ? [...meta.quiz_types] : ["particle", "form"]);
-  const activeMode = selectedMode ?? settings.defaultMode ?? meta?.quiz_modes[0] ?? "multiple_choice";
+  const activeLevel = selectedLevel ?? meta.levels[0] ?? "N5";
+  const activeTypes = selectedTypes ?? [...meta.quiz_types];
+  const activeMode =
+    selectedMode ?? settings.defaultMode ?? meta.quiz_modes[0] ?? "multiple_choice";
 
   function toggleTopic(topic: string) {
     setSelectedTopics((prev) =>
@@ -113,7 +291,7 @@ export default function SetupScreen() {
   function toggleQuizType(quizType: QuizType) {
     setValidationError(null);
     setSelectedTypes((prev) => {
-      const current = prev ?? (meta ? [...meta.quiz_types] : ["particle", "form"]);
+      const current = prev ?? [...meta.quiz_types];
       return current.includes(quizType)
         ? current.filter((item) => item !== quizType)
         : [...current, quizType];
@@ -122,10 +300,9 @@ export default function SetupScreen() {
 
   function adjustCount(delta: number) {
     setValidationError(null);
-    setHasEditedCount(true);
     const parsed = Number.parseInt(countInput, 10);
     const base = Number.isNaN(parsed) ? settings.defaultCount : parsed;
-    setCountInput(String(clampQuizCount(base + delta)));
+    setEditedCountInput(String(clampQuizCount(base + delta)));
   }
 
   function handleStart() {
@@ -156,439 +333,131 @@ export default function SetupScreen() {
     });
   }
 
+  const levelOptions = meta.levels.map((level) => ({
+    value: level,
+    label: level,
+  }));
+  const topicOptions = meta.topics.map((topic) => ({
+    value: topic,
+    label: formatTopicLabel(topic),
+  }));
+  const quizTypeOptions = meta.quiz_types.map((quizType) => ({
+    value: quizType,
+    label: QUIZ_TYPE_LABELS[quizType],
+  }));
+  const quizModeOptions = meta.quiz_modes.map((mode) => ({
+    value: mode,
+    label: QUIZ_MODE_LABELS[mode],
+  }));
+
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: 16,
-        gap: 16,
-        paddingBottom: 32,
-      }}
-    >
+    <SetupScrollContainer settings={settings} colors={colors}>
       <View
         style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12,
+          backgroundColor: colors.card,
+          borderRadius: 14,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderColor: colors.border,
+          padding: 16,
+          gap: 18,
         }}
       >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text
-            style={{
-              fontSize: 24,
-              fontWeight: "700",
-              color: colors.text,
-            }}
-          >
-            LuckyBenkyou
-          </Text>
-          <Text style={{ fontSize: 14, color: colors.secondaryText }}>
-            日本語文法クイズ •{" "}
-            {settings.offlineDemoMode ? "Offline Demo Mode" : settings.apiBaseUrl}
-          </Text>
-        </View>
-
-        <Link href="/settings" asChild>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open Settings"
-            style={({ pressed }) => ({
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 10,
-              borderCurve: "continuous",
-              backgroundColor: colors.card,
-              borderWidth: 1,
-              borderColor: colors.border,
-              opacity: pressed ? 0.7 : 1,
-            })}
-          >
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primary }}>
-              Settings
-            </Text>
-          </Pressable>
-        </Link>
-      </View>
-
-      {!isLoaded || metaQuery.isPending ? (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderRadius: 14,
-            borderCurve: "continuous",
-            borderWidth: 1,
-            borderColor: colors.border,
-            padding: 20,
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={{ fontSize: 15, color: colors.secondaryText }}>
-            Loading available grammar topics and quiz modes…
-          </Text>
-        </View>
-      ) : metaQuery.isError || !meta ? (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderRadius: 14,
-            borderCurve: "continuous",
-            borderWidth: 1,
-            borderColor: colors.error,
-            padding: 16,
-            gap: 12,
-          }}
-        >
-          <Text selectable style={{ fontSize: 15, fontWeight: "600", color: colors.error }}>
-            Unable to load quiz metadata
-          </Text>
-          <Text selectable style={{ fontSize: 14, color: colors.text }}>
-            {metaQuery.error instanceof Error
-              ? metaQuery.error.message
-              : "Could not reach the quiz backend."}
+        <View style={{ gap: 4 }}>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>
+            Configure Your Quiz
           </Text>
           <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-            Tip: Check your API Base URL or enable Offline Demo Mode in Settings.
+            Dataset {meta.dataset_version}
           </Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable
-              onPress={() => {
-                void metaQuery.refetch();
-              }}
-              style={({ pressed }) => ({
-                flex: 1,
-                paddingVertical: 12,
-                borderRadius: 10,
-                borderCurve: "continuous",
-                backgroundColor: colors.primary,
-                alignItems: "center",
-                opacity: pressed ? 0.8 : 1,
-              })}
-            >
-              <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-                Retry
-              </Text>
-            </Pressable>
-
-            <Link href="/settings" asChild>
-              <Pressable
-                style={({ pressed }) => ({
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 10,
-                  borderCurve: "continuous",
-                  backgroundColor: colors.secondarySurface,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                  opacity: pressed ? 0.8 : 1,
-                })}
-              >
-                <Text style={{ color: colors.text, fontWeight: "600", fontSize: 15 }}>
-                  Open Settings
-                </Text>
-              </Pressable>
-            </Link>
-          </View>
         </View>
-      ) : (
-        <View
-          style={{
-            backgroundColor: colors.card,
-            borderRadius: 14,
-            borderCurve: "continuous",
-            borderWidth: 1,
-            borderColor: colors.border,
-            padding: 16,
-            gap: 18,
+
+        <OptionChipGroup
+          title="JLPT Level"
+          options={levelOptions}
+          isSelected={(level) => activeLevel === level}
+          onSelect={setSelectedLevel}
+          role="radio"
+          colors={colors}
+        />
+
+        <OptionChipGroup
+          title="Topics (optional — leave unselected for all)"
+          options={topicOptions}
+          isSelected={(topic) => selectedTopics.includes(topic)}
+          onSelect={toggleTopic}
+          role="checkbox"
+          colors={colors}
+          compact
+        />
+
+        <OptionChipGroup
+          title="Question Types"
+          options={quizTypeOptions}
+          isSelected={(quizType) => activeTypes.includes(quizType)}
+          onSelect={toggleQuizType}
+          role="checkbox"
+          colors={colors}
+        />
+
+        <OptionChipGroup
+          title="Answer Mode"
+          options={quizModeOptions}
+          isSelected={(mode) => activeMode === mode}
+          onSelect={setSelectedMode}
+          role="radio"
+          colors={colors}
+        />
+
+        <CountStepper
+          label={`Number of questions (${MIN_QUIZ_COUNT}–${MAX_QUIZ_COUNT})`}
+          value={countInput}
+          onChangeText={(value) => {
+            setValidationError(null);
+            setEditedCountInput(value);
           }}
-        >
-          <View style={{ gap: 4 }}>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>
-              Configure Your Quiz
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-              Dataset {meta.dataset_version}
-            </Text>
-          </View>
+          onStep={adjustCount}
+          colors={colors}
+        />
 
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              JLPT Level
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {meta.levels.map((level) => {
-                const selected = activeLevel === level;
-                return (
-                  <Pressable
-                    key={level}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    onPress={() => setSelectedLevel(level)}
-                    style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 9,
-                      borderRadius: 10,
-                      borderCurve: "continuous",
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.border,
-                      backgroundColor: selected
-                        ? colors.primarySubtle
-                        : colors.secondarySurface,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        fontWeight: "600",
-                        color: selected ? colors.primary : colors.text,
-                      }}
-                    >
-                      {level}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Topics (optional — leave unselected for all)
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {meta.topics.map((topic) => {
-                const selected = selectedTopics.includes(topic);
-                return (
-                  <Pressable
-                    key={topic}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => toggleTopic(topic)}
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 10,
-                      borderCurve: "continuous",
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.border,
-                      backgroundColor: selected
-                        ? colors.primarySubtle
-                        : colors.secondarySurface,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: "600",
-                        color: selected ? colors.primary : colors.text,
-                      }}
-                    >
-                      {formatTopicLabel(topic)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Question Types
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {meta.quiz_types.map((quizType) => {
-                const selected = activeTypes.includes(quizType);
-                return (
-                  <Pressable
-                    key={quizType}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => toggleQuizType(quizType)}
-                    style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 9,
-                      borderRadius: 10,
-                      borderCurve: "continuous",
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.border,
-                      backgroundColor: selected
-                        ? colors.primarySubtle
-                        : colors.secondarySurface,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        fontWeight: "600",
-                        color: selected ? colors.primary : colors.text,
-                      }}
-                    >
-                      {QUIZ_TYPE_LABELS[quizType]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Answer Mode
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {meta.quiz_modes.map((mode) => {
-                const selected = activeMode === mode;
-                return (
-                  <Pressable
-                    key={mode}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    onPress={() => setSelectedMode(mode)}
-                    style={{
-                      paddingHorizontal: 14,
-                      paddingVertical: 9,
-                      borderRadius: 10,
-                      borderCurve: "continuous",
-                      borderWidth: 1,
-                      borderColor: selected ? colors.primary : colors.border,
-                      backgroundColor: selected
-                        ? colors.primarySubtle
-                        : colors.secondarySurface,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 14,
-                        fontWeight: "600",
-                        color: selected ? colors.primary : colors.text,
-                      }}
-                    >
-                      {QUIZ_MODE_LABELS[mode]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.text }}>
-              Number of questions ({MIN_QUIZ_COUNT}–{MAX_QUIZ_COUNT})
-            </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Decrease question count"
-                onPress={() => adjustCount(-1)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.secondarySurface,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
-                  −
-                </Text>
-              </Pressable>
-
-              <TextInput
-                accessibilityLabel="Number of questions"
-                keyboardType="number-pad"
-                value={countInput}
-                onChangeText={(value) => {
-                  setValidationError(null);
-                  setHasEditedCount(true);
-                  setCountInput(value);
-                }}
-                style={{
-                  minWidth: 72,
-                  height: 44,
-                  borderRadius: 10,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.secondarySurface,
-                  color: colors.text,
-                  textAlign: "center",
-                  fontSize: 16,
-                  fontWeight: "600",
-                  fontVariant: ["tabular-nums"],
-                  paddingHorizontal: 12,
-                }}
-              />
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Increase question count"
-                onPress={() => adjustCount(1)}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.secondarySurface,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={{ fontSize: 20, fontWeight: "600", color: colors.text }}>
-                  +
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {(validationError || createQuizMutation.error) && (
-            <View
-              style={{
-                padding: 12,
-                borderRadius: 10,
-                borderCurve: "continuous",
-                backgroundColor: colors.errorSubtle,
-                borderWidth: 1,
-                borderColor: colors.error,
-              }}
-            >
-              <Text selectable style={{ fontSize: 14, color: colors.error, fontWeight: "500" }}>
-                {validationError ??
-                  (createQuizMutation.error instanceof Error
-                    ? createQuizMutation.error.message
-                    : "Failed to start quiz.")}
-              </Text>
-            </View>
-          )}
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={createQuizMutation.isPending}
-            onPress={handleStart}
-            style={({ pressed }) => ({
-              paddingVertical: 14,
-              borderRadius: 12,
+        {(validationError || createQuizMutation.error) && (
+          <View
+            style={{
+              padding: 12,
+              borderRadius: 10,
               borderCurve: "continuous",
-              backgroundColor: colors.primary,
-              alignItems: "center",
-              opacity: createQuizMutation.isPending ? 0.6 : pressed ? 0.85 : 1,
-            })}
+              backgroundColor: colors.errorSubtle,
+              borderWidth: 1,
+              borderColor: colors.error,
+            }}
           >
-            <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-              {createQuizMutation.isPending ? "Generating Quiz…" : "Start Quiz"}
+            <Text selectable style={{ fontSize: 14, color: colors.error, fontWeight: "500" }}>
+              {validationError ??
+                (createQuizMutation.error instanceof Error
+                  ? createQuizMutation.error.message
+                  : "Failed to start quiz.")}
             </Text>
-          </Pressable>
-        </View>
-      )}
-    </ScrollView>
+          </View>
+        )}
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={createQuizMutation.isPending}
+          onPress={handleStart}
+          style={({ pressed }) => ({
+            paddingVertical: 14,
+            borderRadius: 12,
+            borderCurve: "continuous",
+            backgroundColor: colors.primary,
+            alignItems: "center",
+            opacity: createQuizMutation.isPending ? 0.6 : pressed ? 0.85 : 1,
+          })}
+        >
+          <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
+            {createQuizMutation.isPending ? "Generating Quiz…" : "Start Quiz"}
+          </Text>
+        </Pressable>
+      </View>
+    </SetupScrollContainer>
   );
 }

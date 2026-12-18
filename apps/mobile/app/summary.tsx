@@ -1,10 +1,115 @@
-import { getQuizSummary } from "@luckybenkyou/quiz-core";
+import {
+  getQuizSummary,
+  getResultBlankHint,
+  type QuizItemResult,
+} from "@luckybenkyou/quiz-core";
 import { useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
 import { FuriganaSentence } from "../src/components/FuriganaSentence";
 import { useQuizStore } from "../src/lib/quizStore";
 import { useSettings } from "../src/lib/settingsContext";
-import { getThemeColors } from "../src/theme/colors";
+import { getThemeColors, type ThemeColors } from "../src/theme/colors";
+
+function ReviewItemCard({
+  result,
+  index,
+  showFurigana,
+  colors,
+}: {
+  readonly result: QuizItemResult;
+  readonly index: number;
+  readonly showFurigana: boolean;
+  readonly colors: ThemeColors;
+}) {
+  const blankHint = getResultBlankHint(result);
+
+  return (
+    <View
+      style={{
+        padding: 14,
+        borderRadius: 12,
+        borderCurve: "continuous",
+        borderWidth: 1,
+        borderColor: result.isCorrect ? colors.success : colors.error,
+        backgroundColor: colors.secondarySurface,
+        gap: 10,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 13,
+            fontWeight: "600",
+            color: colors.secondaryText,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          Question {index + 1}
+        </Text>
+        <View
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 3,
+            borderRadius: 999,
+            backgroundColor: result.isCorrect
+              ? colors.successSubtle
+              : colors.errorSubtle,
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: result.isCorrect ? colors.success : colors.error,
+            }}
+          >
+            {result.isCorrect ? "✓ Correct" : "✕ Incorrect"}
+          </Text>
+        </View>
+      </View>
+
+      <FuriganaSentence
+        segments={result.item.segments}
+        showFurigana={showFurigana}
+        fontSize={19}
+        filledBlanks={{
+          [result.blankId]: {
+            text: result.expectedAnswer,
+            state: result.isCorrect ? "correct" : "neutral",
+          },
+        }}
+      />
+
+      <View style={{ gap: 4 }}>
+        <Text selectable style={{ fontSize: 14, color: colors.text }}>
+          Your answer:{" "}
+          <Text style={{ fontWeight: "600" }}>{result.userAnswer}</Text>
+        </Text>
+        <Text selectable style={{ fontSize: 14, color: colors.text }}>
+          Expected:{" "}
+          <Text style={{ fontWeight: "600" }}>
+            {result.expectedAnswer}
+            {result.expectedKana !== result.expectedAnswer
+              ? ` (${result.expectedKana})`
+              : ""}
+          </Text>
+        </Text>
+        {blankHint && (
+          <Text selectable style={{ fontSize: 13, color: colors.secondaryText }}>
+            Target: {blankHint.dictionary_form} ({blankHint.dictionary_reading}) →{" "}
+            {blankHint.target_label}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
 
 export default function SummaryScreen() {
   const router = useRouter();
@@ -131,99 +236,15 @@ export default function SummaryScreen() {
         </Text>
 
         <View style={{ gap: 12 }}>
-          {summary.results.map((result, index) => {
-            const blankHint = result.item.blanks.find(
-              (candidate) => candidate.id === result.blankId,
-            )?.hint;
-
-            return (
-              <View
-                key={`${result.formId}-${index}`}
-                style={{
-                  padding: 14,
-                  borderRadius: 12,
-                  borderCurve: "continuous",
-                  borderWidth: 1,
-                  borderColor: result.isCorrect ? colors.success : colors.error,
-                  backgroundColor: colors.secondarySurface,
-                  gap: 10,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 13,
-                      fontWeight: "600",
-                      color: colors.secondaryText,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    Question {index + 1}
-                  </Text>
-                  <View
-                    style={{
-                      paddingHorizontal: 10,
-                      paddingVertical: 3,
-                      borderRadius: 999,
-                      backgroundColor: result.isCorrect
-                        ? colors.successSubtle
-                        : colors.errorSubtle,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "700",
-                        color: result.isCorrect ? colors.success : colors.error,
-                      }}
-                    >
-                      {result.isCorrect ? "✓ Correct" : "✕ Incorrect"}
-                    </Text>
-                  </View>
-                </View>
-
-                <FuriganaSentence
-                  segments={result.item.segments}
-                  showFurigana={settings.showFurigana}
-                  fontSize={19}
-                  filledBlanks={{
-                    [result.blankId]: {
-                      text: result.expectedAnswer,
-                      state: result.isCorrect ? "correct" : "neutral",
-                    },
-                  }}
-                />
-
-                <View style={{ gap: 4 }}>
-                  <Text selectable style={{ fontSize: 14, color: colors.text }}>
-                    Your answer:{" "}
-                    <Text style={{ fontWeight: "600" }}>{result.userAnswer}</Text>
-                  </Text>
-                  <Text selectable style={{ fontSize: 14, color: colors.text }}>
-                    Expected:{" "}
-                    <Text style={{ fontWeight: "600" }}>
-                      {result.expectedAnswer}
-                      {result.expectedKana !== result.expectedAnswer
-                        ? ` (${result.expectedKana})`
-                        : ""}
-                    </Text>
-                  </Text>
-                  {blankHint && (
-                    <Text selectable style={{ fontSize: 13, color: colors.secondaryText }}>
-                      Target: {blankHint.dictionary_form} ({blankHint.dictionary_reading}) →{" "}
-                      {blankHint.target_label}
-                    </Text>
-                  )}
-                </View>
-              </View>
-            );
-          })}
+          {summary.results.map((result, index) => (
+            <ReviewItemCard
+              key={`${result.formId}-${index}`}
+              result={result}
+              index={index}
+              showFurigana={settings.showFurigana}
+              colors={colors}
+            />
+          ))}
         </View>
 
         <Pressable

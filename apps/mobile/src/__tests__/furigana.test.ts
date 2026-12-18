@@ -4,7 +4,7 @@ import {
   buildFuriganaTokens,
   formatFuriganaAccessibilityLabel,
   resolveBlankDisplay,
-} from "../components/FuriganaSentence";
+} from "../lib/furigana";
 
 const SAMPLE_SEGMENTS: readonly Segment[] = [
   { text: "水", ruby: "みず" },
@@ -12,6 +12,13 @@ const SAMPLE_SEGMENTS: readonly Segment[] = [
   { text: "飲", ruby: "の" },
   { text: "みました" },
 ];
+
+function expectDefined<T>(value: T | undefined, label: string): T {
+  if (value === undefined) {
+    throw new Error(`Expected ${label} to be defined`);
+  }
+  return value;
+}
 
 describe("FuriganaSentence helpers", () => {
   it("builds ruby, blank, and character-split plain text tokens when furigana is enabled", () => {
@@ -37,12 +44,11 @@ describe("FuriganaSentence helpers", () => {
   it("suppresses ruby readings when showFurigana is false", () => {
     const tokens = buildFuriganaTokens(SAMPLE_SEGMENTS, {
       showFurigana: false,
-      splitPlainText: false,
     });
 
     expect(tokens.every((token) => token.kind !== "ruby")).toBe(true);
     expect(tokens).toEqual([
-      { kind: "text", key: "text-0-水", text: "水" },
+      { kind: "text", key: "char-0-0-水", text: "水" },
       {
         kind: "blank",
         key: "blank-b1-1",
@@ -50,21 +56,28 @@ describe("FuriganaSentence helpers", () => {
         text: "____",
         state: "empty",
       },
-      { kind: "text", key: "text-2-飲", text: "飲" },
-      { kind: "text", key: "text-3-みました", text: "みました" },
+      { kind: "text", key: "char-2-0-飲", text: "飲" },
+      { kind: "text", key: "char-3-0-み", text: "み" },
+      { kind: "text", key: "char-3-1-ま", text: "ま" },
+      { kind: "text", key: "char-3-2-し", text: "し" },
+      { kind: "text", key: "char-3-3-た", text: "た" },
     ]);
   });
 
   it("resolves filled blanks and formats accessibility labels", () => {
+    const blankSegment = expectDefined(
+      SAMPLE_SEGMENTS[1],
+      "SAMPLE_SEGMENTS[1]",
+    );
     const filled = {
       b1: { text: "を", state: "correct" as const },
     };
 
-    expect(resolveBlankDisplay(SAMPLE_SEGMENTS[1]!)).toEqual({
+    expect(resolveBlankDisplay(blankSegment)).toEqual({
       text: "____",
       state: "empty",
     });
-    expect(resolveBlankDisplay(SAMPLE_SEGMENTS[1]!, filled)).toEqual({
+    expect(resolveBlankDisplay(blankSegment, filled)).toEqual({
       text: "を",
       state: "correct",
     });
