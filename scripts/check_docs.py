@@ -20,7 +20,7 @@ EXCLUDED_DIRS = {".git", "node_modules", ".venv", "dist", ".pytest_cache", ".ruf
 ALLOWED_MERMAID = ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", "stateDiagram-v2")
 
 MAX_DIAGRAM_LABEL_LINES = 3
-MAX_DIAGRAM_LINE_CHARS = 24
+MAX_DIAGRAM_LINE_CHARS = 24  # TODO: tighten to 20 once existing diagrams wrap within 20 chars
 MAX_CAPTION_WORDS = 20
 MAX_DEV_GUIDE_LINES = 400
 MAX_SENTENCES_PER_PARAGRAPH = 3
@@ -162,7 +162,7 @@ def headings_in(path: pathlib.Path) -> set[str]:
     return slugs
 
 
-def _check_file_links(path: pathlib.Path) -> list[str]:
+def _find_file_link_errors(path: pathlib.Path) -> list[str]:
     errors: list[str] = []
     rel_f = path.relative_to(ROOT)
     lines = strip_frontmatter(path.read_text(encoding="utf-8")).splitlines()
@@ -196,12 +196,12 @@ def _check_file_links(path: pathlib.Path) -> list[str]:
     return errors
 
 
-def check_links(files: list[pathlib.Path]) -> list[str]:
+def find_link_errors(files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
         if "templates" in path.parts and ".agents" in path.parts:
             continue
-        errors.extend(_check_file_links(path))
+        errors.extend(_find_file_link_errors(path))
     return errors
 
 
@@ -224,7 +224,7 @@ def _iter_mermaid_blocks(lines: list[str]) -> Iterator[_MermaidBlock]:
         idx = end + 1
 
 
-def _check_mermaid_syntax(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
+def _find_mermaid_syntax_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
     errors: list[str] = []
     start = block.start_line
     if not block.lines or not any(block.lines[0].startswith(k) for k in ALLOWED_MERMAID):
@@ -261,7 +261,7 @@ def _check_mermaid_syntax(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str
     return errors
 
 
-def _check_mermaid_labels(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
+def _find_mermaid_label_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
     errors: list[str] = []
     start = block.start_line
     for m in re.finditer(r"\"`?(.*?)`?\"", block.raw, re.DOTALL):
@@ -280,7 +280,7 @@ def _check_mermaid_labels(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str
     return errors
 
 
-def _check_br_line_lengths(
+def _find_br_line_length_errors(
     rel_f: pathlib.Path, start_line: int, kind: str, text: str
 ) -> list[str]:
     errors: list[str] = []
@@ -294,7 +294,7 @@ def _check_br_line_lengths(
     return errors
 
 
-def _check_mermaid_sequence_messages(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
+def _find_mermaid_sequence_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
     if not block.lines or not block.lines[0].startswith(("sequenceDiagram", "stateDiagram-v2")):
         return []
     errors: list[str] = []
@@ -303,7 +303,7 @@ def _check_mermaid_sequence_messages(rel_f: pathlib.Path, block: _MermaidBlock) 
         if line.startswith(_SEQ_CONTROL_PREFIXES):
             if line.startswith("participant ") and " as " in line:
                 alias = line.split(" as ", 1)[1]
-                errors.extend(_check_br_line_lengths(rel_f, start, "participant", alias))
+                errors.extend(_find_br_line_length_errors(rel_f, start, "participant", alias))
             continue
         if ":" not in line:
             continue
@@ -313,11 +313,11 @@ def _check_mermaid_sequence_messages(rel_f: pathlib.Path, block: _MermaidBlock) 
             errors.append(
                 f"{rel_f}:{start}: message exceeds {MAX_DIAGRAM_LABEL_LINES} lines: '{msg}'"
             )
-        errors.extend(_check_br_line_lengths(rel_f, start, "message", msg))
+        errors.extend(_find_br_line_length_errors(rel_f, start, "message", msg))
     return errors
 
 
-def _check_mermaid_caption(
+def _find_mermaid_caption_errors(
     rel_f: pathlib.Path, lines: list[str], end_idx: int
 ) -> tuple[list[str], int | None]:
     cap_idx = end_idx + 1
@@ -338,7 +338,7 @@ def _check_mermaid_caption(
     return errors, cap_idx
 
 
-def _check_mermaid_bullets(rel_f: pathlib.Path, lines: list[str], cap_idx: int) -> list[str]:
+def _find_mermaid_bullet_errors(rel_f: pathlib.Path, lines: list[str], cap_idx: int) -> list[str]:
     p_idx = cap_idx + 1
     while p_idx < len(lines) and not lines[p_idx].strip():
         p_idx += 1
@@ -347,7 +347,7 @@ def _check_mermaid_bullets(rel_f: pathlib.Path, lines: list[str], cap_idx: int) 
     return []
 
 
-def check_mermaid(files: list[pathlib.Path]) -> list[str]:
+def find_mermaid_errors(files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
         rel_f = path.relative_to(ROOT)
@@ -357,17 +357,17 @@ def check_mermaid(files: list[pathlib.Path]) -> list[str]:
             if block.unclosed:
                 errors.append(f"{rel_f}:{block.start_line}: unclosed mermaid fence")
                 continue
-            errors.extend(_check_mermaid_syntax(rel_f, block))
-            errors.extend(_check_mermaid_labels(rel_f, block))
-            errors.extend(_check_mermaid_sequence_messages(rel_f, block))
-            cap_errs, cap_idx = _check_mermaid_caption(rel_f, lines, block.end_idx)
+            errors.extend(_find_mermaid_syntax_errors(rel_f, block))
+            errors.extend(_find_mermaid_label_errors(rel_f, block))
+            errors.extend(_find_mermaid_sequence_errors(rel_f, block))
+            cap_errs, cap_idx = _find_mermaid_caption_errors(rel_f, lines, block.end_idx)
             errors.extend(cap_errs)
             if cap_idx is not None and not is_template:
-                errors.extend(_check_mermaid_bullets(rel_f, lines, cap_idx))
+                errors.extend(_find_mermaid_bullet_errors(rel_f, lines, cap_idx))
     return errors
 
 
-def check_structure() -> list[str]:
+def find_structure_errors() -> list[str]:
     errors: list[str] = []
     for rel in ROADMAP_READMES:
         text = (ROOT / rel).read_text(encoding="utf-8")
@@ -417,7 +417,7 @@ def _iter_prose_paragraphs(text: str) -> Iterator[str]:
         cur.append(stripped)
 
 
-def check_prose() -> list[str]:
+def find_prose_errors() -> list[str]:
     errors: list[str] = []
     for rel in GOVERNED_PROSE_DOCS:
         text = strip_frontmatter((ROOT / rel).read_text(encoding="utf-8"))
@@ -442,7 +442,7 @@ def check_prose() -> list[str]:
     return errors
 
 
-def check_pr_diff(base_ref: str, pr_body: str) -> list[str]:
+def find_pr_diff_errors(base_ref: str, pr_body: str) -> list[str]:
     proc = subprocess.run(
         ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
         cwd=ROOT,
@@ -482,17 +482,17 @@ def main() -> int:
     md_files = iter_markdown_files()
     all_errors: list[str] = []
 
-    link_errs = check_links(md_files)
+    link_errs = find_link_errors(md_files)
     all_errors.extend(link_errs)
     if not link_errs:
         print(f"OK: internal links and anchors resolved across {len(md_files)} markdown files")
 
-    mermaid_errs = check_mermaid(md_files)
+    mermaid_errs = find_mermaid_errors(md_files)
     all_errors.extend(mermaid_errs)
     if not mermaid_errs:
         print("OK: all Mermaid diagrams pass syntax, wrapping, activation, and explanation checks")
 
-    struct_errs = check_structure()
+    struct_errs = find_structure_errors()
     all_errors.extend(struct_errs)
     if not struct_errs:
         print(
@@ -500,7 +500,7 @@ def main() -> int:
             f"{MAX_DEV_GUIDE_LINES}-line caps passed"
         )
 
-    prose_errs = check_prose()
+    prose_errs = find_prose_errors()
     all_errors.extend(prose_errs)
     if not prose_errs:
         print(
@@ -510,7 +510,7 @@ def main() -> int:
         )
 
     if args.base_ref:
-        diff_errs = check_pr_diff(args.base_ref, os.environ.get(args.pr_body_env, ""))
+        diff_errs = find_pr_diff_errors(args.base_ref, os.environ.get(args.pr_body_env, ""))
         all_errors.extend(diff_errs)
         if not diff_errs:
             print(f"OK: PR docs-updated check passed against {args.base_ref}")
