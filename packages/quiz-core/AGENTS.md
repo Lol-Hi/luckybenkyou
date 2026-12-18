@@ -4,6 +4,10 @@
 - **Invariants:**
   - Keep pure TypeScript with zero DOM or React Native dependencies so both `apps/web` and `apps/mobile` can import it cleanly.
 
+## Skills Guidance
+
+- **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md).
+
 ## Documentation
 
 - Read [`README.md`](README.md), [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md), and [`apps/web/README.md#roadmap`](../../apps/web/README.md#roadmap) before starting work.

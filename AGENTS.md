@@ -61,6 +61,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 | [`writing-clearly-and-concisely`](.agents/skills/writing-clearly-and-concisely/SKILL.md) | Writing or editing documentation, READMEs, guides, or PR descriptions |
 | [`mermaid-diagrams`](.agents/skills/mermaid-diagrams/SKILL.md) | Creating or updating architecture, sequence, class, ER, or state diagrams |
 | [`doc-gardening`](.agents/skills/doc-gardening/SKILL.md) | Updating docs, roadmaps, and feature logs on every increment or repo audit |
+| [`coding-standards`](.agents/skills/coding-standards/SKILL.md) | Enforcing KISS, YAGNI, SLAP, happy-path control flow, and language idioms |
 
 *Component-scoped TDD (`test-driven-development`) is checked into `data-pipeline/.agents/skills/` and `backend/.agents/skills/` for deterministic pipeline and backend logic only.*
 

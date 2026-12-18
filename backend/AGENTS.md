@@ -29,6 +29,7 @@ Run from `backend/`:
 
 ## Skills Guidance
 
+- **Coding standards:** [`coding-standards`](../.agents/skills/coding-standards/SKILL.md) with Go idioms in [`references/go.md`](../.agents/skills/coding-standards/references/go.md).
 - **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for conjugation rules, generator, blanker, store, and HTTP handler tests.
 
 ## Dead-Code Purge Plan

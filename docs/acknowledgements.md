@@ -32,6 +32,7 @@ The following skills are checked into this repository under permissive open-sour
 | `systematic-debugging`, `verification-before-completion`, `test-driven-development` | [obra/superpowers](https://github.com/obra/superpowers) | Copyright (c) 2025 Jesse Vincent | MIT |
 | `writing-clearly-and-concisely` (adapted with anti-filler rules from `humanizer`) | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style), [blader/humanizer](https://github.com/blader/humanizer) | William Strunk Jr. (1918); Copyright (c) 2025 Siqi Chen | Public Domain; MIT |
 | `mermaid-diagrams` | [softaworks/agent-toolkit](https://github.com/softaworks/agent-toolkit) | Copyright (c) 2026 Leonardo Flores | MIT |
+| `coding-standards` (and `references/{go,python,typescript}.md`) | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills), [mattpocock/skills](https://github.com/mattpocock/skills), [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code), [eduardo-sl/go-agent-skills](https://github.com/eduardo-sl/go-agent-skills) | Respective upstream authors | MIT |
 
 ---
 
