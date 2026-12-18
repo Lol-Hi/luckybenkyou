@@ -1,3 +1,4 @@
+// Package blanker turns generated sentences into quiz items with a single blanked slot and distractors.
 package blanker
 
 import (
@@ -47,7 +48,7 @@ type BlankHint struct {
 	TargetLabel       string
 }
 
-// BlankSpec represents a single blanked slot in a quiz item.
+// BlankSpec represents a single blanked slot in a [BlankedItem], including answer, optional hint, and choices.
 type BlankSpec struct {
 	ID         string
 	Type       string
@@ -70,8 +71,9 @@ type blankCandidate struct {
 	quizType string
 }
 
-// Blank selects one quizzable slot from item matching quizTypes, replaces its segments
-// with a single blank ("b1"), and populates answer, hint, and (for multiple_choice) choices.
+// Blank deterministically selects one quizzable slot from item matching quizTypes,
+// replaces its segments with a single blank ("b1"), and populates answer, hint, and choices.
+// When mode is empty it defaults to [ModeMultipleChoice].
 func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []string, mode string) (BlankedItem, error) {
 	if item.Form == nil {
 		return BlankedItem{}, fmt.Errorf("generated item missing form")
@@ -132,6 +134,7 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 	}, nil
 }
 
+// collectCandidates gathers all (slot index, quizType) pairs from slots permitted by quizTypes.
 func collectCandidates(slots []generator.FilledSlot, quizTypes []string) []blankCandidate {
 	var out []blankCandidate
 	for idx, s := range slots {
@@ -144,6 +147,8 @@ func collectCandidates(slots []generator.FilledSlot, quizTypes []string) []blank
 	return out
 }
 
+// buildSegments renders slots into display segments, substituting blankIdx with the blank placeholder
+// and merging adjacent plain-text segments without ruby annotations.
 func buildSegments(slots []generator.FilledSlot, blankIdx int) []Segment {
 	var out []Segment
 	for i, s := range slots {
@@ -171,6 +176,8 @@ func buildSegments(slots []generator.FilledSlot, blankIdx int) []Segment {
 	return out
 }
 
+// buildParticleChoices builds up to maxMultipleChoice shuffled particle options from snap,
+// excluding the correct answer and any slot-level excluded distractors.
 func buildParticleChoices(snap *content.Snapshot, slot generator.FilledSlot, rng *rand.Rand) []Choice {
 	correct := Choice{
 		Surface: slot.Surface,
@@ -209,6 +216,8 @@ func buildParticleChoices(snap *content.Snapshot, slot generator.FilledSlot, rng
 	return choices
 }
 
+// buildFormChoices builds up to maxMultipleChoice shuffled inflected options by conjugating
+// the blanked lexeme across distinct candidate bundles for its role and class.
 func buildFormChoices(slot generator.FilledSlot, rng *rand.Rand) []Choice {
 	correct := Choice{
 		Surface: slot.Surface,
@@ -257,6 +266,7 @@ var (
 	bundlePolitenesses = []string{"plain", "polite"}
 )
 
+// candidateBundlesForRole returns the pool of inflection bundles considered as distractors for role.
 func candidateBundlesForRole(role string) []conjugation.Bundle {
 	var out []conjugation.Bundle
 	switch role {

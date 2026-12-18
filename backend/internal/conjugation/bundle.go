@@ -57,6 +57,8 @@ func (b *Bundle) set(feat, val string) {
 	}
 }
 
+// validateBundleForRole verifies that b's shape and applicable feature values are valid for role in v1.
+// It returns [ErrUnsupportedBundle] if any feature is missing, disallowed, or unsupported.
 func validateBundleForRole(role string, b Bundle) (roleShapeSpec, error) {
 	shapes, ok := roleShapeSpecs[role]
 	if !ok {
@@ -94,7 +96,7 @@ func validateBundleForRole(role string, b Bundle) (roleShapeSpec, error) {
 }
 
 // ParseBundleID parses a canonical dot-separated bundle ID (e.g. "pred.nonpast.aff.plain.active")
-// for the given role into a validated Bundle.
+// for role into a validated [Bundle]. It returns [ErrUnsupportedBundle] on malformed or unsupported IDs.
 func ParseBundleID(role, bundleID string) (Bundle, error) {
 	if bundleID == "" {
 		return Bundle{}, fmt.Errorf("%w: empty bundle id", ErrUnsupportedBundle)
@@ -129,7 +131,8 @@ func ParseBundleID(role, bundleID string) (Bundle, error) {
 	return b, nil
 }
 
-// ID formats the Bundle as a canonical dot-separated bundle ID for the given role.
+// ID formats the [Bundle] as a canonical dot-separated bundle ID for role.
+// It returns [ErrUnsupportedBundle] when the bundle is invalid for role.
 func (b Bundle) ID(role string) (string, error) {
 	rs, err := validateBundleForRole(role, b)
 	if err != nil {
@@ -152,6 +155,7 @@ func (b Bundle) ID(role string) (string, error) {
 	return strings.Join(parts, "."), nil
 }
 
+// resolveAliasForRole expands an alias spec into a full [Bundle] for role using role-shape defaults.
 func resolveAliasForRole(role string, a aliasSpec) (Bundle, bool) {
 	if len(a.roles) > 0 && !slices.Contains(a.roles, role) {
 		return Bundle{}, false
@@ -188,6 +192,7 @@ func resolveAliasForRole(role string, a aliasSpec) (Bundle, bool) {
 // HintLabel returns the human-readable hint label for (role, bundle),
 // preferring alias if it resolves to bundle for role, or falling back to
 // a matching spec alias or ' · '-joined non-default feature labels.
+// It returns an empty string when bundle is invalid for role.
 func HintLabel(role string, bundle Bundle, alias string) string {
 	rs, err := validateBundleForRole(role, bundle)
 	if err != nil {
@@ -203,6 +208,7 @@ func HintLabel(role string, bundle Bundle, alias string) string {
 	return composeFeatureLabel(rs, bundle)
 }
 
+// findExactAliasLabel returns the label for alias if it exists and resolves to bundle for role.
 func findExactAliasLabel(role string, bundle Bundle, alias string) string {
 	if alias == "" {
 		return ""
@@ -218,6 +224,7 @@ func findExactAliasLabel(role string, bundle Bundle, alias string) string {
 	return ""
 }
 
+// findBestAliasLabel finds the most specific alias (by feature count) that resolves to bundle for role.
 func findBestAliasLabel(role string, bundle Bundle) string {
 	bestScore := -1
 	bestLabel := ""
@@ -234,6 +241,7 @@ func findBestAliasLabel(role string, bundle Bundle) string {
 	return bestLabel
 }
 
+// composeFeatureLabel builds a fallback hint label by joining non-default feature labels with " · ".
 func composeFeatureLabel(rs roleShapeSpec, bundle Bundle) string {
 	var parts []string
 	if bundle.Shape != "predicative" {

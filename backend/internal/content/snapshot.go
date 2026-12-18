@@ -1,3 +1,4 @@
+// Package content loads, validates, and manages immutable in-memory content snapshots.
 package content
 
 import (
@@ -64,7 +65,7 @@ type InlineLexeme struct {
 	Role      string `json:"role"`
 }
 
-// Slot represents an ordered slot inside a grammar form.
+// Slot represents an ordered slot inside a grammar [Form].
 type Slot struct {
 	FormID              string
 	Position            int
@@ -116,6 +117,7 @@ type Particle struct {
 }
 
 // Snapshot is an immutable, validated in-memory view of a live dataset version.
+// All slices and maps inside a [Snapshot] are canonically sorted for deterministic generation.
 type Snapshot struct {
 	DatasetVersion string
 	VocabByID      map[string]Vocab
@@ -137,6 +139,7 @@ var jlptOrder = map[string]int{
 	"N1": 4,
 }
 
+// compareLevels orders JLPT levels from N5 to N1, placing unknown levels after known ones in lexical order.
 func compareLevels(a, b string) int {
 	oa, oka := jlptOrder[a]
 	ob, okb := jlptOrder[b]
@@ -157,9 +160,9 @@ type slotKey struct {
 	position int
 }
 
-// BuildSnapshot indexes and validates raw rows into an immutable Snapshot.
-// It rejects any snapshot containing unknown references or classes/bundles
-// unsupported by the compiled conjugation engine.
+// BuildSnapshot indexes and validates raw rows into an immutable [Snapshot].
+// It sorts forms, slots, pools, levels, topics, and particles canonically and rejects any
+// snapshot containing unknown references or classes/bundles unsupported by [conjugation.Supports].
 func BuildSnapshot(raw RawData) (*Snapshot, error) {
 	if raw.Version.ID == "" {
 		return nil, fmt.Errorf("dataset version ID must not be empty")
@@ -217,6 +220,7 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 	}, nil
 }
 
+// indexVocab maps database vocab rows by ID into immutable [Vocab] entries.
 func indexVocab(rows []store.ContentVocab) map[string]Vocab {
 	vocabByID := make(map[string]Vocab, len(rows))
 	for _, row := range rows {
@@ -232,6 +236,7 @@ func indexVocab(rows []store.ContentVocab) map[string]Vocab {
 	return vocabByID
 }
 
+// indexTemplates maps template rows by ID and collects distinct JLPT levels and topics.
 func indexTemplates(rows []store.ContentGrammarTemplate) (map[string]Template, map[string]struct{}, map[string]struct{}) {
 	templatesByID := make(map[string]Template, len(rows))
 	levelSet := make(map[string]struct{})
@@ -254,6 +259,7 @@ func indexTemplates(rows []store.ContentGrammarTemplate) (map[string]Template, m
 	return templatesByID, levelSet, topicSet
 }
 
+// indexPools builds candidate [Pool] entries, verifying member references, role consistency, and sorted unique IDs.
 func indexPools(
 	poolRows []store.ContentCandidatePool,
 	memberRows []store.ContentPoolMember,
@@ -287,6 +293,7 @@ func indexPools(
 	return pools, nil
 }
 
+// indexForms builds [Form] records joined with their parent template's JLPT level and topics.
 func indexForms(rows []store.ContentGrammarForm, templatesByID map[string]Template) (map[string]*Form, []*Form, error) {
 	formsByID := make(map[string]*Form, len(rows))
 	forms := make([]*Form, 0, len(rows))
@@ -310,6 +317,7 @@ func indexForms(rows []store.ContentGrammarForm, templatesByID map[string]Templa
 	return formsByID, forms, nil
 }
 
+// indexCandidates validates and groups nested grammar candidate form IDs by (form_id, position).
 func indexCandidates(rows []store.ContentSlotGrammarCandidate, formsByID map[string]*Form) (map[slotKey][]string, error) {
 	candsBySlot := make(map[slotKey][]string)
 	for _, c := range rows {
@@ -326,6 +334,7 @@ func indexCandidates(rows []store.ContentSlotGrammarCandidate, formsByID map[str
 	return candsBySlot, nil
 }
 
+// buildFormSlots constructs and validates all [Slot] entries per form and collects distinct particles.
 func buildFormSlots(
 	rows []store.ContentGrammarSlot,
 	formsByID map[string]*Form,
@@ -351,6 +360,7 @@ func buildFormSlots(
 	return slotsByForm, particleSet, nil
 }
 
+// collectMetadata extracts canonically sorted levels, topics, and particles from indexed sets.
 func collectMetadata(
 	levelSet map[string]struct{},
 	topicSet map[string]struct{},
@@ -382,6 +392,7 @@ func collectMetadata(
 	return levels, topics, particles
 }
 
+// buildAndValidateSlot decodes a raw slot row and dispatches role-specific validation.
 func buildAndValidateSlot(
 	row store.ContentGrammarSlot,
 	vocabByID map[string]Vocab,
@@ -433,6 +444,7 @@ func buildAndValidateSlot(
 	}
 }
 
+// validateFixedSlot checks that a Fixed slot provides either a static surface or a supported lexeme and bundle.
 func validateFixedSlot(slot Slot, vocabByID map[string]Vocab) (Slot, error) {
 	if slot.LexemeID == "" && slot.LexemeInline == nil {
 		if slot.Surface == "" {
@@ -470,6 +482,8 @@ func validateFixedSlot(slot Slot, vocabByID map[string]Vocab) (Slot, error) {
 	return slot, nil
 }
 
+// validateInflectableSlot checks that an inflectable slot has a supported bundle and at least one
+// valid vocab pool or nested grammar candidate source.
 func validateInflectableSlot(slot Slot, vocabByID map[string]Vocab, pools map[string]*Pool) (Slot, error) {
 	bundle, err := conjugation.ParseBundleID(slot.Role, slot.BundleID)
 	if err != nil {

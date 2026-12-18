@@ -123,6 +123,8 @@ func readYAML(path string, dst any) error {
 	return yaml.Unmarshal(data, dst)
 }
 
+// decodeOrderedAliases decodes the YAML aliases mapping node in declaration order
+// so alias resolution preserves spec precedence.
 func decodeOrderedAliases(node *yaml.Node) ([]aliasEntry, error) {
 	if node.Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("expected mapping node for aliases, got kind %d", node.Kind)
@@ -149,6 +151,7 @@ func decodeOrderedAliases(node *yaml.Node) ([]aliasEntry, error) {
 	return out, nil
 }
 
+// roleForClass infers the grammatical role name from a conjugation class prefix.
 func roleForClass(conjClass string) string {
 	switch {
 	case strings.HasPrefix(conjClass, "adj-"):
@@ -162,6 +165,8 @@ func roleForClass(conjClass string) string {
 	}
 }
 
+// inferAndValidateClassRoles maps supported conjugation classes to roles and verifies
+// that every role/shape in forms.yaml has corresponding step branches in steps.yaml.
 func inferAndValidateClassRoles(forms *formsSpec, steps *stepsSpec, rules *rulesSpec) (map[string]string, error) {
 	classRoles := make(map[string]string, len(rules.SupportedClasses))
 	for _, cc := range rules.SupportedClasses {
@@ -198,6 +203,7 @@ func sortedKeys[V any](m map[string]V) []string {
 	return keys
 }
 
+// orderApplicable sorts applicable feature names according to the canonical bundle_id_order.
 func orderApplicable(applicable, order []string) []string {
 	idx := make(map[string]int, len(order))
 	for i, f := range order {
@@ -240,6 +246,7 @@ func writeStringMap(buf *bytes.Buffer, m map[string]string) {
 	buf.WriteString("}")
 }
 
+// render formats the complete generated conjugation tables as gofmt-formatted Go source.
 func render(
 	forms *formsSpec,
 	aliases []aliasEntry,

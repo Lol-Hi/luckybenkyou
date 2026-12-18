@@ -22,7 +22,7 @@ type PostgresLoader struct {
 	dbRole string
 }
 
-// NewPostgresLoader creates a PostgresLoader that optionally assumes dbRole via SET LOCAL ROLE.
+// NewPostgresLoader creates a [PostgresLoader] that optionally assumes dbRole via SET LOCAL ROLE.
 func NewPostgresLoader(pool *pgxpool.Pool, dbRole string) *PostgresLoader {
 	return &PostgresLoader{
 		pool:   pool,
@@ -30,6 +30,7 @@ func NewPostgresLoader(pool *pgxpool.Pool, dbRole string) *PostgresLoader {
 	}
 }
 
+// beginReadOnlyTx starts a repeatable-read read-only transaction and applies SET LOCAL ROLE when configured.
 func (l *PostgresLoader) beginReadOnlyTx(ctx context.Context) (pgx.Tx, error) {
 	tx, err := l.pool.BeginTx(ctx, pgx.TxOptions{
 		IsoLevel:   pgx.RepeatableRead,
@@ -48,6 +49,7 @@ func (l *PostgresLoader) beginReadOnlyTx(ctx context.Context) (pgx.Tx, error) {
 }
 
 // LiveVersion queries the current live dataset_version ID inside a read-only transaction.
+// It returns [ErrNoLiveDataset] when no version has status 'live'.
 func (l *PostgresLoader) LiveVersion(ctx context.Context) (string, error) {
 	tx, err := l.beginReadOnlyTx(ctx)
 	if err != nil {
@@ -68,7 +70,8 @@ func (l *PostgresLoader) LiveVersion(ctx context.Context) (string, error) {
 	return ver.ID, nil
 }
 
-// LoadVersion loads and validates all content tables for version inside a single repeatable-read read-only transaction.
+// LoadVersion loads and validates all content tables for version inside a repeatable-read read-only transaction.
+// It returns [ErrNoLiveDataset] if no live version exists or an error if the live version changed mid-load.
 func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snapshot, error) {
 	tx, err := l.beginReadOnlyTx(ctx)
 	if err != nil {

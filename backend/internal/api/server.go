@@ -1,3 +1,4 @@
+// Package api implements the LuckyBenkyou HTTP API handlers, router, and middleware.
 package api
 
 import (
@@ -21,25 +22,26 @@ const (
 	maxQuizCount = 20
 )
 
-// SnapshotProvider supplies the current immutable content snapshot.
+// SnapshotProvider supplies the current immutable [content.Snapshot] for request handlers.
 type SnapshotProvider interface {
 	Current() *content.Snapshot
 }
 
-// Options configures HTTP router middleware.
+// Options configures HTTP router middleware such as allowed CORS origins and logging.
 type Options struct {
 	AllowedOrigins []string
 	Logger         *slog.Logger
 }
 
-// Server implements gen.StrictServerInterface backed by a SnapshotProvider.
+// Server implements [gen.StrictServerInterface] backed by a [SnapshotProvider].
 type Server struct {
 	snapshots SnapshotProvider
 	maxDepth  int
 	logger    *slog.Logger
 }
 
-// NewServer creates a Server with the given snapshot provider, recursion depth bound, and logger.
+// NewServer creates a [Server] with the given [SnapshotProvider], recursion depth bound, and logger.
+// It falls back to slog.Default when logger is nil.
 func NewServer(snapshots SnapshotProvider, maxDepth int, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
@@ -51,7 +53,7 @@ func NewServer(snapshots SnapshotProvider, maxDepth int, logger *slog.Logger) *S
 	}
 }
 
-// NewRouter mounts all OpenAPI endpoints and wraps them with logging, panic recovery, and CORS.
+// NewRouter mounts all OpenAPI endpoints for srv and wraps them with [RequestLogger], [Recover], and [CORS].
 func NewRouter(srv *Server, opts Options) http.Handler {
 	logger := opts.Logger
 	if logger == nil {
@@ -74,6 +76,7 @@ func NewRouter(srv *Server, opts Options) http.Handler {
 	return h
 }
 
+// problemDetails constructs an RFC 9457 Problem Details payload with an "about:blank" type.
 func problemDetails(status int, title, detail, instance string) gen.ProblemDetails {
 	pd := gen.ProblemDetails{
 		Type:   "about:blank",
@@ -89,6 +92,7 @@ func problemDetails(status int, title, detail, instance string) gen.ProblemDetai
 	return pd
 }
 
+// writeProblem serializes a [gen.ProblemDetails] payload with Content-Type application/problem+json.
 func writeProblem(w http.ResponseWriter, status int, title, detail, instance string) {
 	body, err := json.Marshal(problemDetails(status, title, detail, instance))
 	if err != nil {
@@ -100,7 +104,7 @@ func writeProblem(w http.ResponseWriter, status int, title, detail, instance str
 	_, _ = w.Write(body)
 }
 
-// GetHealth handles GET /v1/health.
+// GetHealth handles GET /v1/health, returning 503 until a content snapshot is loaded.
 func (s *Server) GetHealth(_ context.Context, _ gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	snap := s.snapshots.Current()
 	if snap == nil {
@@ -117,7 +121,8 @@ func (s *Server) GetHealth(_ context.Context, _ gen.GetHealthRequestObject) (gen
 	}, nil
 }
 
-// GetMeta handles GET /v1/meta.
+// GetMeta handles GET /v1/meta, returning available levels, topics, quiz types, and quiz modes.
+// It returns 503 until a content snapshot is loaded.
 func (s *Server) GetMeta(_ context.Context, _ gen.GetMetaRequestObject) (gen.GetMetaResponseObject, error) {
 	snap := s.snapshots.Current()
 	if snap == nil {
@@ -155,7 +160,8 @@ type quizParams struct {
 	seed      int64
 }
 
-// CreateQuiz handles POST /v1/quizzes.
+// CreateQuiz handles POST /v1/quizzes, generating and blanking deterministic quiz items.
+// It returns 503 when no snapshot is loaded, 400 for invalid parameters, or 404 when no forms match.
 func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestObject) (gen.CreateQuizResponseObject, error) {
 	snap := s.snapshots.Current()
 	if snap == nil {
@@ -203,6 +209,7 @@ func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestOb
 	}, nil
 }
 
+// parseCreateQuizRequest validates and normalizes [gen.CreateQuizRequest], defaulting mode to multiple_choice and seed to a random int64.
 func parseCreateQuizRequest(req *gen.CreateQuizRequest) (quizParams, *gen.CreateQuiz400ApplicationProblemPlusJSONResponse) {
 	if req == nil {
 		resp := badRequestQuiz("Request body is required")
@@ -257,6 +264,7 @@ func parseCreateQuizRequest(req *gen.CreateQuizRequest) (quizParams, *gen.Create
 	}, nil
 }
 
+// blankGeneratedItems blanks each generated sentence item and converts it into an API [gen.QuizItem].
 func (s *Server) blankGeneratedItems(
 	ctx context.Context,
 	snap *content.Snapshot,
@@ -302,6 +310,7 @@ func isValidLevel(lv gen.JLPTLevel) bool {
 	}
 }
 
+// toAPIQuizItem converts a [blanker.BlankedItem] into the generated [gen.QuizItem] response shape.
 func toAPIQuizItem(item blanker.BlankedItem) gen.QuizItem {
 	segments := make([]gen.Segment, 0, len(item.Segments))
 	for _, seg := range item.Segments {
@@ -330,6 +339,7 @@ func toAPIQuizItem(item blanker.BlankedItem) gen.QuizItem {
 	}
 }
 
+// toAPIBlank converts a [blanker.BlankSpec] into the generated [gen.Blank] response shape.
 func toAPIBlank(b blanker.BlankSpec) gen.Blank {
 	apiBlank := gen.Blank{
 		Id:         b.ID,

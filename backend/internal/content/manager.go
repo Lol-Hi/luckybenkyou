@@ -11,8 +11,9 @@ import (
 
 const defaultPollReloadTimeout = 30 * time.Second
 
-// Manager holds the active immutable Snapshot behind an atomic pointer
-// and coordinates periodic or on-demand reloads.
+// Manager holds the active immutable [Snapshot] behind an atomic pointer
+// and coordinates periodic or on-demand reloads. Reads via [Manager.Current] are lock-free;
+// reloads are serialized by an internal mutex.
 type Manager struct {
 	loader      SnapshotLoader
 	logger      *slog.Logger
@@ -22,7 +23,7 @@ type Manager struct {
 	lastChecked atomic.Pointer[time.Time]
 }
 
-// NewManager creates a Manager backed by loader.
+// NewManager creates a [Manager] backed by loader. It falls back to slog.Default when logger is nil.
 func NewManager(loader SnapshotLoader, logger *slog.Logger) *Manager {
 	if logger == nil {
 		logger = slog.Default()
@@ -43,6 +44,7 @@ func (m *Manager) setLastChecked(t time.Time) {
 	m.lastChecked.Store(&t)
 }
 
+// isFresh reports whether a snapshot is loaded and was checked within interval.
 func (m *Manager) isFresh(interval time.Duration) bool {
 	if m.snap.Load() == nil || interval <= 0 {
 		return false
@@ -51,8 +53,8 @@ func (m *Manager) isFresh(interval time.Duration) bool {
 	return last != nil && m.now().Sub(*last) < interval
 }
 
-// ReloadIfChanged checks the live dataset version and atomically swaps in a new Snapshot
-// if the version changed. On any load or validation error, the previous Snapshot remains intact.
+// ReloadIfChanged checks the live dataset version and atomically swaps in a new [Snapshot]
+// if the version changed. On any load or validation error, the previous [Snapshot] remains intact.
 func (m *Manager) ReloadIfChanged(ctx context.Context) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -60,7 +62,7 @@ func (m *Manager) ReloadIfChanged(ctx context.Context) (bool, error) {
 	return m.reloadLocked(ctx)
 }
 
-// ReloadIfStale checks the live dataset version at most once per interval when a snapshot is
+// ReloadIfStale checks the live dataset version at most once per interval when a [Snapshot] is
 // already loaded. If no snapshot is loaded yet, it always attempts to load.
 func (m *Manager) ReloadIfStale(ctx context.Context, interval time.Duration) (bool, error) {
 	if m.isFresh(interval) {
@@ -77,6 +79,8 @@ func (m *Manager) ReloadIfStale(ctx context.Context, interval time.Duration) (bo
 	return m.reloadLocked(ctx)
 }
 
+// reloadLocked checks the live version and swaps in a newly built snapshot when it differs.
+// Callers must hold m.mu.
 func (m *Manager) reloadLocked(ctx context.Context) (bool, error) {
 	liveVersion, err := m.loader.LiveVersion(ctx)
 	if err != nil {

@@ -1,3 +1,4 @@
+// Package config loads and validates runtime configuration from environment variables.
 package config
 
 import (
@@ -18,7 +19,7 @@ const (
 	defaultLogLevel           = "info"
 )
 
-// Config holds runtime configuration loaded from environment variables.
+// Config holds runtime configuration loaded from environment variables with sensible local defaults.
 type Config struct {
 	Port               string
 	DatabaseURL        string
@@ -35,7 +36,7 @@ func Load() (Config, error) {
 	return LoadFrom(os.LookupEnv)
 }
 
-// LoadFrom reads Config using the supplied lookup function.
+// LoadFrom reads [Config] using lookup, validating BACKEND_DB_URL, numeric bounds, durations, and log levels.
 func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	dbURL, ok := lookup("BACKEND_DB_URL")
 	if !ok || strings.TrimSpace(dbURL) == "" {
@@ -110,6 +111,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	}, nil
 }
 
+// parseOrigins splits a comma-separated CORS origin list into trimmed, non-empty patterns.
 func parseOrigins(raw string) []string {
 	parts := strings.Split(raw, ",")
 	origins := make([]string, 0, len(parts))
@@ -122,6 +124,7 @@ func parseOrigins(raw string) []string {
 	return origins
 }
 
+// parseLogLevel maps case-insensitive log level names ("debug", "info", "warn"/"warning", "error") to slog levels.
 func parseLogLevel(raw string) (slog.Level, error) {
 	switch strings.ToLower(raw) {
 	case "debug":
