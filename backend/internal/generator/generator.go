@@ -1,3 +1,4 @@
+// Package generator deterministically samples and fills grammar forms from a content snapshot.
 package generator
 
 import (
@@ -47,13 +48,14 @@ const (
 	nestedFormChanceDenom        = 4
 )
 
-// NewPCG constructs a deterministic math/rand/v2 PCG generator from seed.
+// NewPCG constructs a deterministic math/rand/v2 PCG generator seeded from seed.
 func NewPCG(seed int64) *rand.Rand {
 	u := uint64(seed)
 	return rand.New(rand.NewPCG(u, u^pcgStreamSalt))
 }
 
-// Generate samples req.Count forms matching req from snap and recursively fills their slots up to maxDepth.
+// Generate deterministically samples req.Count forms matching req from snap and recursively fills
+// their slots up to maxDepth. It returns [ErrNoMatchingForms] when snap is nil or no forms match.
 func Generate(snap *content.Snapshot, req Request, maxDepth int) ([]GeneratedItem, error) {
 	if snap == nil {
 		return nil, ErrNoMatchingForms
@@ -88,7 +90,8 @@ func Generate(snap *content.Snapshot, req Request, maxDepth int) ([]GeneratedIte
 	return items, nil
 }
 
-// FillForm deterministically fills a single grammar form from itemSeed, bounding recursion at maxDepth.
+// FillForm deterministically fills a single grammar [content.Form] using itemSeed, bounding nested form
+// expansion at maxDepth.
 func FillForm(snap *content.Snapshot, form *content.Form, itemSeed int64, maxDepth int) ([]FilledSlot, error) {
 	if snap == nil {
 		return nil, fmt.Errorf("snapshot must not be nil")
@@ -100,6 +103,7 @@ func FillForm(snap *content.Snapshot, form *content.Form, itemSeed int64, maxDep
 	return fillFormRecursive(snap, form, rng, 0, maxDepth)
 }
 
+// fillFormRecursive expands every slot of form in order, recursing into nested forms up to maxDepth.
 func fillFormRecursive(
 	snap *content.Snapshot,
 	form *content.Form,
@@ -140,6 +144,7 @@ func fillFormRecursive(
 	return out, nil
 }
 
+// fillFixedSlot resolves a Fixed slot from its static surface or by conjugating its referenced lexeme.
 func fillFixedSlot(snap *content.Snapshot, slot content.Slot, depth int) (FilledSlot, error) {
 	if slot.LexemeID == "" && slot.LexemeInline == nil {
 		return FilledSlot{
@@ -157,6 +162,8 @@ func fillFixedSlot(snap *content.Snapshot, slot content.Slot, depth int) (Filled
 	return conjugateToSlot(slot, depth, word, reading, role, conjClass)
 }
 
+// fillInflectableSlot fills an inflectable slot either by expanding a nested grammar candidate (with
+// probability 1/nestedFormChanceDenom when depth < maxDepth) or by conjugating a sampled pool vocab item.
 func fillInflectableSlot(
 	snap *content.Snapshot,
 	slot content.Slot,
@@ -191,6 +198,7 @@ func fillInflectableSlot(
 	return []FilledSlot{filled}, nil
 }
 
+// conjugateToSlot conjugates a dictionary lexeme into slot's target bundle and packages the resulting [FilledSlot].
 func conjugateToSlot(slot content.Slot, depth int, word, reading, role, conjClass string) (FilledSlot, error) {
 	res, err := conjugation.Conjugate(word, reading, role, conjClass, slot.Bundle)
 	if err != nil {
@@ -209,6 +217,7 @@ func conjugateToSlot(slot content.Slot, depth int, word, reading, role, conjClas
 	}, nil
 }
 
+// resolveFixedLexeme extracts the dictionary word, reading, role, and class for a Fixed slot's lexeme.
 func resolveFixedLexeme(snap *content.Snapshot, slot content.Slot) (word, reading, role, conjClass string, err error) {
 	if slot.LexemeID != "" {
 		v, ok := snap.VocabByID[slot.LexemeID]
@@ -223,6 +232,7 @@ func resolveFixedLexeme(snap *content.Snapshot, slot content.Slot) (word, readin
 	return "", "", "", "", fmt.Errorf("fixed slot %q missing lexeme", slot.SlotID)
 }
 
+// filterForms returns all forms in snap matching level, topics, quizTypes, and fillable within maxDepth.
 func filterForms(snap *content.Snapshot, level string, topics, quizTypes []string, maxDepth int) []*content.Form {
 	candidates := snap.FormsByLevel[level]
 	if len(candidates) == 0 {
@@ -254,6 +264,7 @@ func intersects(a, b []string) bool {
 	return false
 }
 
+// formHasQuizzableSlot reports whether form contains at least one slot matching quizTypes.
 func formHasQuizzableSlot(form *content.Form, quizTypes []string) bool {
 	for _, slot := range form.Slots {
 		if len(slot.QuizTypes) == 0 {
@@ -266,6 +277,7 @@ func formHasQuizzableSlot(form *content.Form, quizTypes []string) bool {
 	return false
 }
 
+// usableCandidates filters candIDs to forms present in snap that can be filled at nextDepth <= maxDepth.
 func usableCandidates(snap *content.Snapshot, candIDs []string, nextDepth, maxDepth int) []*content.Form {
 	if nextDepth > maxDepth || len(candIDs) == 0 {
 		return nil
@@ -280,6 +292,7 @@ func usableCandidates(snap *content.Snapshot, candIDs []string, nextDepth, maxDe
 	return out
 }
 
+// formCanFill reports whether every inflectable slot in form has a non-empty pool or a fillable nested candidate.
 func formCanFill(snap *content.Snapshot, form *content.Form, depth, maxDepth int) bool {
 	for _, slot := range form.Slots {
 		switch slot.Role {

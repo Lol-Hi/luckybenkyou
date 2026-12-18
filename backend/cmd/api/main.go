@@ -1,3 +1,4 @@
+// Command api runs the LuckyBenkyou HTTP API server with background content snapshot polling.
 package main
 
 import (

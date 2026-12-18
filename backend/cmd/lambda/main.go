@@ -1,3 +1,4 @@
+// Command lambda runs the LuckyBenkyou API as an AWS Lambda HTTP adapter with lazy snapshot reloads.
 package main
 
 import (
@@ -21,6 +22,7 @@ const (
 	snapshotRefreshTimeout        = 5 * time.Second
 )
 
+// newPoolConfig builds a pgxpool configuration bounded to defaultLambdaDBMaxConns when DBMaxConns is unset.
 func newPoolConfig(cfg config.Config) (*pgxpool.Config, error) {
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
@@ -35,6 +37,8 @@ func newPoolConfig(cfg config.Config) (*pgxpool.Config, error) {
 	return poolCfg, nil
 }
 
+// withLazyReload refreshes the content snapshot at most once per interval before delegating to next.
+// Reload errors are logged as warnings so requests continue serving against the last loaded snapshot.
 func withLazyReload(mgr *content.Manager, interval time.Duration, logger *slog.Logger, next http.Handler) http.Handler {
 	if logger == nil {
 		logger = slog.Default()

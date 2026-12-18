@@ -9,6 +9,7 @@ import (
 	"time"
 )
 
+// statusRecorder wraps an http.ResponseWriter to capture the first status code and total bytes written.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -34,7 +35,8 @@ func (sr *statusRecorder) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// RequestLogger logs structured HTTP request summaries via log/slog.
+// RequestLogger returns middleware that logs structured HTTP request summaries via log/slog.
+// It falls back to slog.Default when logger is nil.
 func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
@@ -55,7 +57,8 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	}
 }
 
-// Recover catches panics in downstream handlers and returns a 500 application/problem+json response.
+// Recover returns middleware that catches panics in downstream handlers, logs a stack trace,
+// and writes a 500 application/problem+json response. It falls back to slog.Default when logger is nil.
 func Recover(logger *slog.Logger) func(http.Handler) http.Handler {
 	if logger == nil {
 		logger = slog.Default()
@@ -90,6 +93,8 @@ type originRule struct {
 	isWildcard bool
 }
 
+// compileOriginRules parses configured CORS origin strings into exact or single-wildcard rules.
+// It returns allowAll=true when "*" is present.
 func compileOriginRules(allowedOrigins []string) (bool, []originRule) {
 	rules := make([]originRule, 0, len(allowedOrigins))
 	for _, raw := range allowedOrigins {
@@ -109,6 +114,7 @@ func compileOriginRules(allowedOrigins []string) (bool, []originRule) {
 	return false, rules
 }
 
+// parseOriginURL parses raw as a bare scheme://host[:port] origin without path, query, or fragment.
 func parseOriginURL(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
@@ -117,6 +123,7 @@ func parseOriginURL(raw string) (*url.URL, bool) {
 	return u, true
 }
 
+// parseWildcardOriginRule parses an origin pattern containing a single "*" host wildcard.
 func parseWildcardOriginRule(pattern string) (originRule, bool) {
 	if strings.Count(pattern, "*") != 1 {
 		return originRule{}, false
@@ -140,6 +147,7 @@ func parseWildcardOriginRule(pattern string) (originRule, bool) {
 	}, true
 }
 
+// isSingleDNSLabel reports whether s is a non-empty lowercase alphanumeric/hyphen DNS label without dots.
 func isSingleDNSLabel(s string) bool {
 	if s == "" {
 		return false
@@ -154,6 +162,7 @@ func isSingleDNSLabel(s string) bool {
 	return true
 }
 
+// matchOrigin reports whether origin satisfies any exact or wildcard rule in rules.
 func matchOrigin(origin string, rules []originRule) bool {
 	parsed, parsedOK := parseOriginURL(origin)
 	for _, r := range rules {
@@ -167,6 +176,7 @@ func matchOrigin(origin string, rules []originRule) bool {
 	return false
 }
 
+// matchWildcardOrigin checks that u matches r's scheme, port, host affixes, and single-label wildcard constraint.
 func matchWildcardOrigin(u *url.URL, r originRule) bool {
 	if strings.ToLower(u.Scheme) != r.scheme || u.Port() != r.port {
 		return false
@@ -182,6 +192,7 @@ func matchWildcardOrigin(u *url.URL, r originRule) bool {
 	return isSingleDNSLabel(middle)
 }
 
+// resolveAllowedOrigin returns the Access-Control-Allow-Origin header value and whether Vary: Origin is required.
 func resolveAllowedOrigin(origin string, allowAll bool, rules []originRule) (allowed string, vary bool) {
 	if origin == "" {
 		return "", false
@@ -195,7 +206,8 @@ func resolveAllowedOrigin(origin string, allowAll bool, rules []originRule) (all
 	return "", false
 }
 
-// CORS adds Cross-Origin Resource Sharing headers for configured origins and handles preflight OPTIONS requests.
+// CORS returns middleware that sets Cross-Origin Resource Sharing headers for matching origins
+// and terminates preflight OPTIONS requests with 204 No Content.
 func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 	allowAll, rules := compileOriginRules(allowedOrigins)
 	return func(next http.Handler) http.Handler {

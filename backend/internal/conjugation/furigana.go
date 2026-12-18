@@ -10,11 +10,12 @@ type surfaceSpan struct {
 	isKana bool
 }
 
+// isKanaRune reports whether r is a Unicode hiragana or katakana code point.
 func isKanaRune(r rune) bool {
 	return (r >= 0x3040 && r <= 0x309F) || (r >= 0x30A0 && r <= 0x30FF)
 }
 
-// SplitFurigana aligns a Japanese surface string and its kana reading into Segments,
+// SplitFurigana aligns a Japanese surface string and its kana reading into [Segment] values,
 // stripping common kana prefix/suffix and splitting mixed kanji/kana compounds so
 // Ruby attaches only to kanji spans.
 func SplitFurigana(surface, reading string) []Segment {
@@ -57,6 +58,8 @@ func SplitFurigana(surface, reading string) []Segment {
 	return out
 }
 
+// splitMixedMid segments the non-affix middle portion of surface and reading into kanji/kana spans.
+// It falls back to a single plain segment without Ruby when alignment fails.
 func splitMixedMid(midS, midR []rune) []Segment {
 	spans := groupSpans(midS)
 	if len(spans) == 1 {
@@ -74,6 +77,7 @@ func splitMixedMid(midS, midR []rune) []Segment {
 	return []Segment{{Text: string(midS)}}
 }
 
+// groupSpans partitions runes into contiguous runs of kana or non-kana runes.
 func groupSpans(runes []rune) []surfaceSpan {
 	var spans []surfaceSpan
 	start := 0
@@ -90,6 +94,7 @@ func groupSpans(runes []rune) []surfaceSpan {
 	return spans
 }
 
+// alignSpans recursively aligns grouped surface spans against the kana reading r.
 func alignSpans(spans []surfaceSpan, r []rune) ([]Segment, bool) {
 	if len(spans) == 0 {
 		return nil, len(r) == 0
@@ -139,6 +144,7 @@ func alignSpans(spans []surfaceSpan, r []rune) ([]Segment, bool) {
 	return nil, false
 }
 
+// appendSegmentsMerged appends src to dst, skipping empty text and coalescing adjacent plain segments without Ruby.
 func appendSegmentsMerged(dst, src []Segment) []Segment {
 	for _, s := range src {
 		if s.Text == "" {

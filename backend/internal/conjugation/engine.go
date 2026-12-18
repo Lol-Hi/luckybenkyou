@@ -1,3 +1,4 @@
+// Package conjugation implements rule-based Japanese inflection and furigana alignment.
 package conjugation
 
 import (
@@ -33,6 +34,7 @@ func Supports(role, conjClass string, bundle Bundle) bool {
 }
 
 // Conjugate inflects (word, reading) for (role, conjClass, bundle) using the generated rule tables.
+// It returns [ErrInvalidInput], [ErrUnsupportedBundle], or [ErrUnsupportedClass] on invalid inputs or rules.
 func Conjugate(word, reading, role, conjClass string, bundle Bundle) (Result, error) {
 	if word == "" || reading == "" || !utf8.ValidString(word) || !utf8.ValidString(reading) {
 		return Result{}, fmt.Errorf("%w: word and reading must be non-empty valid UTF-8", ErrInvalidInput)
@@ -71,6 +73,7 @@ func Conjugate(word, reading, role, conjClass string, bundle Bundle) (Result, er
 	}, nil
 }
 
+// resolveSteps selects the ordered conjugation step names for (role, bundle) from generated step branches.
 func resolveSteps(role string, bundle Bundle) ([]string, error) {
 	shapeBranches, ok := roleShapeSteps[role][bundle.Shape]
 	if !ok {
@@ -97,6 +100,7 @@ func resolveSteps(role string, bundle Bundle) ([]string, error) {
 	return nil, fmt.Errorf("%w: no matching step branch for (%s, %+v)", ErrUnsupportedBundle, role, bundle)
 }
 
+// matchesCond reports whether all feature key-value pairs in cond match b.
 func matchesCond(b Bundle, cond map[string]string) bool {
 	for k, v := range cond {
 		if b.get(k) != v {
@@ -106,6 +110,7 @@ func matchesCond(b Bundle, cond map[string]string) bool {
 	return true
 }
 
+// applyRuleStep applies the first matching suffix rule for (currentClass, step) and returns the updated surface, reading, and next class.
 func applyRuleStep(surface, reading, currentClass, step string) (string, string, string, error) {
 	classRules, ok := conjugationRules[currentClass]
 	if !ok {
