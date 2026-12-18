@@ -277,6 +277,10 @@ def cmd_all(
     promote: Annotated[bool, typer.Option("--promote")] = False,
 ) -> None:
     """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
+    resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
+    if promote and not resolved_db:
+        raise typer.BadParameter("--promote requires --db-url or PIPELINE_DB_URL")
+
     parsed_levels = _parse_levels(levels)
     resolved_templates = templates_dir or _default_templates_dir()
     resolved_data = data_dir or _default_data_dir()
@@ -294,7 +298,6 @@ def cmd_all(
     )
     _write_build_outputs(artifact, resolved_data)
 
-    resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
     if resolved_db:
         loaded_id = load_to_staging(resolved_db, artifact, version_id=version_id)
         typer.echo(f"Loaded staging version: {loaded_id}")
@@ -302,8 +305,6 @@ def cmd_all(
         if promote:
             promote_version(resolved_db, loaded_id)
             typer.echo(f"Promoted {loaded_id} to live")
-    elif promote:
-        raise typer.BadParameter("--promote requires --db-url or PIPELINE_DB_URL")
 
 
 def main() -> None:
