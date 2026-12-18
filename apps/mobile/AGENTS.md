@@ -48,3 +48,10 @@ Before completing any mobile feature or refactor:
 - Read [`README.md`](README.md), [`apps/dev-guide.md`](../dev-guide.md), and [`apps/README.md#roadmap`](../README.md#roadmap) before starting work.
 - Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a finished item in the frontend roadmap or a stale screen/command reference in docs.
+
+## PR Screenshots
+
+For any PR that changes visible mobile UI, layout, copy, or error states:
+1. When an iOS Simulator or Android Emulator is active, capture 1–4 focused PNGs in **Offline Demo Mode** via Expo MCP (`automation_take_screenshot`) into `/tmp/luckybenkyou-pr-shots/` (never commit PNGs to Git).
+2. Visually inspect the captured PNGs, reference them in `### Screenshots (UI changes)`, and attach them via `gh pr create --attach` or `gh pr edit --attach`.
+3. In headless environments with no running simulator, state `N/A — headless environment (no simulator)` in `### Screenshots (UI changes)`.

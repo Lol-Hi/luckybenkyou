@@ -45,3 +45,11 @@ Before completing any web feature or refactor:
 - Read [`README.md`](README.md), [`apps/README.md#roadmap`](../README.md#roadmap), and [`apps/dev-guide.md`](../dev-guide.md) before starting work.
 - Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `apps/README.md#roadmap` or a stale reference in docs.
+
+## PR Screenshots
+
+For any PR that changes visible web UI, layout, copy, or error states:
+1. Capture 1–4 focused PNGs of the affected screens/states using headless Playwright against `VITE_USE_MOCKS=true` (never live or production data).
+2. Save temporary images outside the repository (e.g., `/tmp/luckybenkyou-pr-shots/`) — **never commit PNGs to Git**.
+3. Visually inspect the captured PNGs before uploading to confirm layout, copy, and error states rendered as intended.
+4. Reference the local paths in `### Screenshots (UI changes)` and attach them via `gh pr create --attach` or `gh pr edit --attach` so GitHub rewrites them to hosted asset URLs.
