@@ -49,10 +49,10 @@ function isFetchFn(value: unknown): value is FetchFn {
 
 function resolveGlobalFetch(): FetchFn {
   const root: object = globalThis;
-  if (hasFetchProperty(root) && isFetchFn(root.fetch)) {
-    return root.fetch;
+  if (!hasFetchProperty(root) || !isFetchFn(root.fetch)) {
+    throw new Error("globalThis.fetch is not available in this runtime.");
   }
-  throw new Error("globalThis.fetch is not available in this runtime.");
+  return root.fetch;
 }
 
 function toApiError(
