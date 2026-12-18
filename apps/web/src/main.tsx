@@ -4,6 +4,10 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
 import "./index.css";
 
+/**
+ * Starts the MSW browser service worker when `VITE_USE_MOCKS` is `"true"`,
+ * allowing unhandled requests to pass through to the network.
+ */
 async function enableMocking() {
   if (import.meta.env.VITE_USE_MOCKS !== "true") {
     return;

@@ -5,11 +5,20 @@ import {
 import { useEffect, useRef } from "react";
 import { FuriganaSentence } from "./FuriganaSentence.js";
 
+/** Props for {@link QuizSummary}. */
 interface QuizSummaryProps {
+  /** Aggregated score, accuracy, and item-by-item results for the completed quiz. */
   readonly summary: QuizSummaryData;
+  /** Callback invoked when the learner chooses to start a new quiz. */
   readonly onNewQuiz: () => void;
 }
 
+/**
+ * End-of-quiz summary view showing overall score, accuracy percentage,
+ * and a per-item review list with expected answers and grammar targets.
+ *
+ * @param props - Component props.
+ */
 export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 

@@ -7,4 +7,5 @@ const DEFAULT_BASE_URL =
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || DEFAULT_BASE_URL;
 
+/** Shared Quiz API client configured from `VITE_API_BASE_URL` or `window.location.origin`. */
 export const quizApi = createQuizApiClient(API_BASE_URL);
