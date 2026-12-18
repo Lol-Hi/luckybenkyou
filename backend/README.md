@@ -75,7 +75,7 @@ Production runs [`cmd/lambda/`](cmd/lambda/main.go) on AWS Lambda behind a Funct
 - [`internal/api/`](internal/api/server.go) & [`internal/config/`](internal/config/config.go): OpenAPI strict server handlers, middleware, and env config.
 - [`internal/content/`](internal/content/manager.go) & [`internal/store/`](internal/store/content.sql.go): Read-only `sqlc` loader and atomic `Snapshot` manager reading [`docs/data-model.md`](../docs/data-model.md).
 - [`internal/generator/`](internal/generator/generator.go), [`internal/conjugation/`](internal/conjugation/engine.go), & [`internal/blanker/`](internal/blanker/blanker.go): Seeded form sampling, rule-driven inflection with furigana, and distractor blanking.
-- [`spec/`](../spec/README.md) & [`apps/web/`](../apps/web/README.md): Shared OpenAPI/conjugation contracts and primary web consumer.
+- [`spec/`](../spec/README.md) & [`apps/`](../apps/README.md): Shared OpenAPI/conjugation contracts and web/mobile clients.
 - [`dev-guide.md`](dev-guide.md): Sub-component details, request sequence diagrams, and implemented feature log.
 
 ## Main Features

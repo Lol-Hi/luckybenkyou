@@ -1,6 +1,6 @@
 # Quiz Core Package (`packages/quiz-core/`)
 
-Platform-agnostic TypeScript helpers shared by `apps/web/` and `apps/mobile/` with zero DOM or React Native dependencies. Both apps depend on `packages/quiz-core` as the single source of truth for domain constants and quiz logic. See [`apps/web/dev-guide.md`](../../apps/web/dev-guide.md) for how client flows use these helpers.
+Platform-agnostic TypeScript helpers shared by `apps/web/` and `apps/mobile/` with zero DOM or React Native dependencies. Both apps depend on `packages/quiz-core` as the single source of truth for domain constants and quiz logic. See [`apps/dev-guide.md`](../../apps/dev-guide.md) for how client flows use these helpers.
 
 ## Commands
 

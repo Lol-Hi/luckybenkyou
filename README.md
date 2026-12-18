@@ -49,7 +49,7 @@ just dev
 |---|---|---|---|---|
 | Data Pipeline | [`data-pipeline/`](data-pipeline/README.md) | Cleans OpenJLPT vocab, expands templates, validates, and promotes datasets | [dev-guide](data-pipeline/dev-guide.md) | [Roadmap](data-pipeline/README.md#roadmap) |
 | Backend | [`backend/`](backend/README.md) | Serves `/v1/*` REST API with in-memory snapshots and runtime conjugation | [dev-guide](backend/dev-guide.md) | [Roadmap](backend/README.md#roadmap) |
-| Web & Clients | [`apps/web/`](apps/web/README.md) | React quiz UI with furigana, hints, and shared TS packages | [dev-guide](apps/web/dev-guide.md) | [Roadmap](apps/web/README.md#roadmap) |
+| Frontend & Apps | [`apps/`](apps/README.md) | React web and Expo mobile quiz clients sharing TS packages | [dev-guide](apps/dev-guide.md) | [Roadmap](apps/README.md#roadmap) |
 
 Supporting components:
 
@@ -59,6 +59,7 @@ Supporting components:
 | Database | [`supabase/`](supabase/README.md) | Postgres `content` schema, roles, atomic promotion, local seed | [AGENTS.md](supabase/AGENTS.md) |
 | API Client | [`packages/api-client/`](packages/api-client/README.md) | Generated TypeScript OpenAPI types and fetch client | [AGENTS.md](packages/api-client/AGENTS.md) |
 | Quiz Core | [`packages/quiz-core/`](packages/quiz-core/README.md) | Answer normalization, furigana helpers, quiz session state | [AGENTS.md](packages/quiz-core/AGENTS.md) |
+| Web App | [`apps/web/`](apps/web/README.md) | Vite + React 19 web quiz application | [AGENTS.md](apps/web/AGENTS.md) |
 | Mobile App | [`apps/mobile/`](apps/mobile/README.md) | Expo Router React Native app sharing TS packages | [AGENTS.md](apps/mobile/AGENTS.md) |
 
 ## Roadmap
@@ -66,7 +67,7 @@ Supporting components:
 Component roadmaps track upcoming work across the monorepo:
 - [Data Pipeline roadmap](data-pipeline/README.md#roadmap)
 - [Backend roadmap](backend/README.md#roadmap)
-- [Web & Clients roadmap](apps/web/README.md#roadmap)
+- [Frontend & Apps roadmap](apps/README.md#roadmap)
 
 ## Documentation
 

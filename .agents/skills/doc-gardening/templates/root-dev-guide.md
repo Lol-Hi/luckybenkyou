@@ -51,4 +51,4 @@ See [`backend/dev-guide.md`](../backend/dev-guide.md).
 
 ### Frontend & Shared Packages
 <!-- Deeper summary of web app, shared packages, and mobile plans. -->
-See [`apps/web/dev-guide.md`](../apps/web/dev-guide.md).
+See [`apps/dev-guide.md`](../apps/dev-guide.md).

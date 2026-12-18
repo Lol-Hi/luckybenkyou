@@ -1,6 +1,6 @@
 # Mobile App (`apps/mobile/`)
 
-Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`apps/web/dev-guide.md`](../web/dev-guide.md) for shared frontend architecture and [`apps/web/README.md#roadmap`](../web/README.md#roadmap) for the frontend roadmap.
+Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`apps/dev-guide.md`](../dev-guide.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
 
 ## Screens (`app/`)
 
