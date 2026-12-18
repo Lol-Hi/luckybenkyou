@@ -21,6 +21,7 @@
 
 - **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md).
 - **Code documentation:** [`code-documentation`](../../.agents/skills/code-documentation/SKILL.md) with TSDoc/JSDoc rules in [`references/typescript.md`](../../.agents/skills/code-documentation/references/typescript.md).
+- **UX writing & usability:** [`ux-writing-and-heuristics`](../../.agents/skills/ux-writing-and-heuristics/SKILL.md) with [`references/patterns.md`](../../.agents/skills/ux-writing-and-heuristics/references/patterns.md) (`modern-web-guidance` and `chrome-devtools` keep precedence on HTML/CSS/a11y mechanics).
 - **Already-installed authorities (use these directly):**
   - `modern-web-guidance` — HTML/CSS/DOM, forms, `<ruby>` furigana semantics, and accessibility.
   - `chrome-devtools` (`a11y-debugging`, `debug-optimize-lcp`, `memory-leak-debugging`) — live browser debugging and audits only.

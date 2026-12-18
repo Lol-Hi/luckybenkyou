@@ -63,6 +63,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 | [`doc-gardening`](.agents/skills/doc-gardening/SKILL.md) | Updating docs, roadmaps, and feature logs on every increment or repo audit |
 | [`coding-standards`](.agents/skills/coding-standards/SKILL.md) | Enforcing KISS, YAGNI, SLAP, happy-path control flow, and language idioms |
 | [`code-documentation`](.agents/skills/code-documentation/SKILL.md) | Writing human-readable docstrings and doc comments for Python, Go, and TypeScript |
+| [`ux-writing-and-heuristics`](.agents/skills/ux-writing-and-heuristics/SKILL.md) | Writing or reviewing UI copy, selection flows, form validation, and error states |
 
 *Component-scoped TDD (`test-driven-development`) is checked into `data-pipeline/.agents/skills/` and `backend/.agents/skills/` for deterministic pipeline and backend logic only.*
 
