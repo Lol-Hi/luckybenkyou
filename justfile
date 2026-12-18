@@ -40,6 +40,7 @@ test: spec-check
 lint:
 	cd data-pipeline && uv run ruff check . && uv run pyright
 	cd backend && go vet ./...
+	cd backend && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
 	pnpm lint
 	pnpm typecheck
 

@@ -43,6 +43,12 @@ jobs:
         working-directory: backend
         run: go vet ./...
 
+      - name: Run golangci-lint (GoDoc checks)
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: backend
+
       - name: Apply WP2 migrations and seed to Postgres service
         env:
           PGPASSWORD: postgres

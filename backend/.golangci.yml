@@ -1,0 +1,32 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - revive
+    - godot
+  settings:
+    revive:
+      enable-default-rules: false
+      rules:
+        - name: exported
+        - name: package-comments
+    godot:
+      scope: declarations
+      period: true
+      capital: false
+      exclude:
+        - "^go:"
+        - "^TODO:"
+        - "^FIXME:"
+  exclusions:
+    generated: lax
+    paths:
+      - "^internal/api/gen/"
+      - "^internal/store/"
+      - "^internal/conjugation/rules_gen\\.go$"
+    rules:
+      - path: "_test\\.go$"
+        linters:
+          - revive
+          - godot
