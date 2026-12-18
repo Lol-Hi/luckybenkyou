@@ -30,6 +30,7 @@ uv run pipeline fetch|build|validate|load|diff|promote|all --levels N5
 ## Skills Guidance
 
 - **Coding standards:** [`coding-standards`](../.agents/skills/coding-standards/SKILL.md) with Python idioms in [`references/python.md`](../.agents/skills/coding-standards/references/python.md).
+- **Code documentation:** [`code-documentation`](../.agents/skills/code-documentation/SKILL.md) with Python docstring rules in [`references/python.md`](../.agents/skills/code-documentation/references/python.md).
 - **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for slot expansion, pool building, matching, sibling detection, and loader logic.
 - **Recommended tooling skill (optional):** `astral-sh/agent-plugins` (`uv` and `ruff` skills **only**).
   - **Skip `ty`:** This component standardizes on `pyright`.

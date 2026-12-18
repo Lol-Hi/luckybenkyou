@@ -69,6 +69,10 @@ GOVERNED_PROSE_DOCS = [
     ".agents/skills/coding-standards/references/go.md",
     ".agents/skills/coding-standards/references/python.md",
     ".agents/skills/coding-standards/references/typescript.md",
+    ".agents/skills/code-documentation/SKILL.md",
+    ".agents/skills/code-documentation/references/go.md",
+    ".agents/skills/code-documentation/references/python.md",
+    ".agents/skills/code-documentation/references/typescript.md",
 ]
 
 COMPONENT_DOC_RULES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
