@@ -112,8 +112,8 @@ def _insert_rows(
     cur.executemany(statement, rows)
 
 
-def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _StagedRows:
-    vocab_rows = [
+def _build_vocab_rows(target_version: str, artifact: BuildArtifact) -> list[tuple[Any, ...]]:
+    return [
         (
             target_version,
             v.id,
@@ -133,43 +133,11 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         for v in artifact.vocab
     ]
 
-    template_rows = [
-        (
-            target_version,
-            t.id,
-            t.written,
-            t.jlpt_level,
-            list(t.topics),
-            t.description,
-            Jsonb(artifact.raw_templates[t.id]) if t.id in artifact.raw_templates else None,
-        )
-        for t in artifact.filled.templates
-    ]
 
-    form_rows = [
-        (
-            target_version,
-            f.id,
-            f.template_id,
-            f.written,
-            f.result.role,
-            f.result.head,
-            Jsonb(f.result.features.model_dump(exclude_none=True)),
-        )
-        for f in artifact.filled.forms
-    ]
-
-    pool_rows = [
-        (target_version, p.id, p.role, Jsonb(p.constraints))
-        for p in artifact.filled.pools.values()
-    ]
-
-    pool_member_rows = [
-        (target_version, p.id, vid)
-        for p in artifact.filled.pools.values()
-        for vid in p.vocab_ids
-    ]
-
+def _build_slot_and_candidate_rows(
+    target_version: str,
+    artifact: BuildArtifact,
+) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
     slot_rows: list[tuple[Any, ...]] = []
     candidate_rows: list[tuple[Any, ...]] = []
     for form in artifact.filled.forms:
@@ -199,10 +167,48 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
             )
             for cand_id in slot.grammar_candidates or []:
                 candidate_rows.append((target_version, form.id, pos, cand_id))
+    return slot_rows, candidate_rows
+
+
+def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _StagedRows:
+    template_rows = [
+        (
+            target_version,
+            t.id,
+            t.written,
+            t.jlpt_level,
+            list(t.topics),
+            t.description,
+            Jsonb(artifact.raw_templates[t.id]) if t.id in artifact.raw_templates else None,
+        )
+        for t in artifact.filled.templates
+    ]
+    form_rows = [
+        (
+            target_version,
+            f.id,
+            f.template_id,
+            f.written,
+            f.result.role,
+            f.result.head,
+            Jsonb(f.result.features.model_dump(exclude_none=True)),
+        )
+        for f in artifact.filled.forms
+    ]
+    pool_rows = [
+        (target_version, p.id, p.role, Jsonb(p.constraints))
+        for p in artifact.filled.pools.values()
+    ]
+    pool_member_rows = [
+        (target_version, p.id, vid)
+        for p in artifact.filled.pools.values()
+        for vid in p.vocab_ids
+    ]
+    slot_rows, candidate_rows = _build_slot_and_candidate_rows(target_version, artifact)
 
     return _StagedRows(
         rows_by_table={
-            "vocab": vocab_rows,
+            "vocab": _build_vocab_rows(target_version, artifact),
             "grammar_templates": template_rows,
             "grammar_forms": form_rows,
             "candidate_pools": pool_rows,

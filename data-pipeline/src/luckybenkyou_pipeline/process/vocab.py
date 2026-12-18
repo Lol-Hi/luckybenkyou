@@ -74,14 +74,13 @@ def _base_fields(raw: RawOpenJLPTEntry) -> dict[str, Any]:
     }
 
 
-def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
-    raw = RawOpenJLPTEntry.model_validate(entry)
-    base = _base_fields(raw)
-    results: list[VocabRecord] = []
-
+def _convert_verb_records(raw: RawOpenJLPTEntry) -> list[VocabRecord]:
+    is_transitive = "vt" in raw.pos
+    is_intransitive = "vi" in raw.pos
+    records: list[VocabRecord] = []
     for verb_class in (p for p in raw.pos if p in VERB_POS):
         is_vs = verb_class == "vs"
-        results.append(
+        records.append(
             VerbRecord(
                 id=f"{raw.id}:verb",
                 openjlpt_id=raw.id,
@@ -92,16 +91,22 @@ def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
                 meanings=raw.meanings,
                 conj_class=verb_class,
                 jlpt_level=raw.level,
-                is_transitive="vt" in raw.pos,
-                is_intransitive="vi" in raw.pos,
+                is_transitive=is_transitive,
+                is_intransitive=is_intransitive,
             )
         )
+    return records
+
+
+def _convert_non_verb_records(raw: RawOpenJLPTEntry) -> list[VocabRecord]:
+    base = _base_fields(raw)
+    records: list[VocabRecord] = []
 
     noun_subtypes: list[NounSubtype] = [
         _NOUN_SUBTYPE_MAP[p] for p in raw.pos if p in _NOUN_SUBTYPE_MAP
     ]
     if noun_subtypes:
-        results.append(
+        records.append(
             NounRecord(
                 id=f"{raw.id}:noun",
                 conj_class="n",
@@ -111,24 +116,17 @@ def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
         )
 
     for adj_class in (p for p in raw.pos if p in ADJ_POS):
-        results.append(
-            AdjectiveRecord(
-                id=f"{raw.id}:adj",
-                conj_class=adj_class,
-                **base,
-            )
-        )
+        records.append(AdjectiveRecord(id=f"{raw.id}:adj", conj_class=adj_class, **base))
 
     for adv_class in (p for p in raw.pos if p in ADV_POS):
-        results.append(
-            AdverbRecord(
-                id=f"{raw.id}:adv",
-                conj_class=adv_class,
-                **base,
-            )
-        )
+        records.append(AdverbRecord(id=f"{raw.id}:adv", conj_class=adv_class, **base))
 
-    return results
+    return records
+
+
+def _convert_entry(entry: dict[str, Any]) -> list[VocabRecord]:
+    raw = RawOpenJLPTEntry.model_validate(entry)
+    return [*_convert_verb_records(raw), *_convert_non_verb_records(raw)]
 
 
 def normalize_vocab(raw_entries: Iterable[dict[str, Any]]) -> list[VocabRecord]:

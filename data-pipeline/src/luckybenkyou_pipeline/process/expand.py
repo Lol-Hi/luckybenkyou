@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -141,6 +141,22 @@ def _resolve_matching_alias(
     return None
 
 
+def _resolve_vary_values(
+    features_meta: dict[str, Any],
+    feat: str,
+    vals: Sequence[str] | None,
+) -> list[str]:
+    supported = list(features_meta[feat]["v1_supported"])
+    if vals is None:
+        return supported
+
+    supported_set = set(supported)
+    for val in vals:
+        if val not in supported_set:
+            raise ValueError(f"vary value {feat}={val!r} is not v1_supported")
+    return list(vals)
+
+
 def _build_vary_map(
     spec: LoadedSpec,
     role: InflectableRole,
@@ -149,50 +165,45 @@ def _build_vary_map(
 ) -> dict[str, list[str]]:
     features_meta = spec.forms["features"]
     applicable = set(spec.forms["role_shapes"][role][shape]["applicable"])
+    items: Iterable[tuple[str, Sequence[str] | None]] = (
+        ((feat, None) for feat in vary) if isinstance(vary, Sequence) else vary.items()
+    )
 
-    if isinstance(vary, Sequence):
-        vary_map: dict[str, list[str]] = {}
-        for feat in vary:
-            if feat not in applicable:
-                raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
-            vary_map[feat] = list(features_meta[feat]["v1_supported"])
-        return vary_map
-
-    vary_map = {}
-    for feat, vals in vary.items():
+    vary_map: dict[str, list[str]] = {}
+    for feat, vals in items:
         if feat not in applicable:
             raise ValueError(f"vary feature {feat!r} not applicable to ({role}, {shape})")
-        supported = set(features_meta[feat]["v1_supported"])
-        for val in vals:
-            if val not in supported:
-                raise ValueError(f"vary value {feat}={val!r} is not v1_supported")
-        vary_map[feat] = list(vals)
+        vary_map[feat] = _resolve_vary_values(features_meta, feat, vals)
     return vary_map
 
 
-def _expand_slot_bundles(
+def _generate_bundle_candidates(
     spec: LoadedSpec,
     role: InflectableRole,
-    form: str | None,
-    forms: list[str] | None,
+    exprs: Sequence[str],
     vary: Sequence[str] | Mapping[str, Sequence[str]] | None,
-) -> list[_ExpandedBundle]:
-    exprs = [form] if form is not None else (forms or [])
+) -> list[tuple[dict[str, str], str]]:
     base_pairs = [(resolve_alias_expr(spec, role, expr), expr) for expr in exprs]
+    if not vary:
+        return base_pairs
 
     candidates: list[tuple[dict[str, str], str]] = []
-    if not vary:
-        candidates = base_pairs
-    else:
-        for base, expr in base_pairs:
-            vary_map = _build_vary_map(spec, role, base["shape"], vary)
-            keys = list(vary_map.keys())
-            for combo in itertools.product(*(vary_map[k] for k in keys)):
-                bundle = dict(base)
-                for k, val in zip(keys, combo, strict=True):
-                    bundle[k] = val
-                candidates.append((bundle, expr))
+    for base, expr in base_pairs:
+        vary_map = _build_vary_map(spec, role, base["shape"], vary)
+        keys = list(vary_map.keys())
+        for combo in itertools.product(*(vary_map[k] for k in keys)):
+            bundle = dict(base)
+            for k, val in zip(keys, combo, strict=True):
+                bundle[k] = val
+            candidates.append((bundle, expr))
+    return candidates
 
+
+def _deduplicate_expanded_bundles(
+    spec: LoadedSpec,
+    role: InflectableRole,
+    candidates: Sequence[tuple[dict[str, str], str]],
+) -> list[_ExpandedBundle]:
     expanded: list[_ExpandedBundle] = []
     seen_bundle_ids: set[str] = set()
     for bundle, expr in candidates:
@@ -203,6 +214,18 @@ def _expand_slot_bundles(
         alias = _resolve_matching_alias(spec, role, bundle, expr)
         expanded.append(_ExpandedBundle(bundle=bundle, bundle_id=bid, alias=alias))
     return expanded
+
+
+def _expand_slot_bundles(
+    spec: LoadedSpec,
+    role: InflectableRole,
+    form: str | None,
+    forms: list[str] | None,
+    vary: Sequence[str] | Mapping[str, Sequence[str]] | None,
+) -> list[_ExpandedBundle]:
+    exprs = [form] if form is not None else (forms or [])
+    candidates = _generate_bundle_candidates(spec, role, exprs, vary)
+    return _deduplicate_expanded_bundles(spec, role, candidates)
 
 
 def pool_spec_for_slot(slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot) -> PoolSpec:
@@ -400,11 +423,12 @@ def _expand_single_slot(
     return _expand_inflectable_slot(slot, spec)
 
 
-def _resolve_result(
+def _resolve_grammar_result_metadata(
     template: GrammarTemplate,
     variants: tuple[_ResolvedSlotVariant, ...],
     spec: LoadedSpec,
 ) -> ExpandedResult:
+    """Resolve a template's FollowResult or ExplicitResult declaration into an ExpandedResult."""
     res = template.result
     if isinstance(res, FollowResult):
         by_id = {v.slot.id: v for v in variants}
@@ -474,7 +498,7 @@ def expand_templates(
             seen_form_ids.add(form_id)
 
             written = "".join(v.display_name for v in combo)
-            result = _resolve_result(template, combo, spec)
+            result = _resolve_grammar_result_metadata(template, combo, spec)
             forms.append(
                 ExpandedGrammarForm(
                     id=form_id,

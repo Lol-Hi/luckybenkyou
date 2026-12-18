@@ -50,10 +50,10 @@ def validate_vocab(vocab: Sequence[VocabRecord], spec: LoadedSpec) -> None:
             )
 
 
-def _validate_single_template(
+def _validate_template_slots(
     tmpl: GrammarTemplate,
     spec: LoadedSpec,
-) -> None:
+) -> dict[str, TemplateSlot]:
     slot_map: dict[str, TemplateSlot] = {}
     for slot in tmpl.slots:
         if slot.id in slot_map:
@@ -63,16 +63,24 @@ def _validate_single_template(
         slot_map[slot.id] = slot
 
         if isinstance(slot, FixedLexemeSlot):
-            if isinstance(slot.lexeme, str):
-                _, conj_class = slot.lexeme.split(":", 1)
-            else:
-                conj_class = slot.lexeme.conj_class
+            conj_class = (
+                slot.lexeme.split(":", 1)[1]
+                if isinstance(slot.lexeme, str)
+                else slot.lexeme.conj_class
+            )
             if conj_class not in spec.supported_classes:
                 raise ValidationIssueError(
                     f"Template {tmpl.id!r} slot {slot.id!r} uses unsupported "
                     f"conj_class {conj_class!r}"
                 )
+    return slot_map
 
+
+def _validate_template_result(
+    tmpl: GrammarTemplate,
+    slot_map: dict[str, TemplateSlot],
+    spec: LoadedSpec,
+) -> None:
     res = tmpl.result
     if isinstance(res, FollowResult):
         target = slot_map.get(res.follows)
@@ -92,6 +100,13 @@ def _validate_single_template(
                 f"Template {tmpl.id!r} explicit result error: {exc}"
             ) from exc
 
+
+def _validate_single_template(
+    tmpl: GrammarTemplate,
+    spec: LoadedSpec,
+) -> None:
+    slot_map = _validate_template_slots(tmpl, spec)
+    _validate_template_result(tmpl, slot_map, spec)
     try:
         expand_templates([tmpl], [], spec)
     except ValueError as exc:
@@ -195,34 +210,11 @@ def _validate_pools(
             )
 
 
-def _validate_slot(
+def _validate_slot_bundle_id(
+    spec: LoadedSpec,
     form_id: str,
     slot: ExpandedSlot,
-    pools: dict[str, CandidatePool],
-    form_ids: set[str],
-    vocab_ids: set[str] | None,
-    spec: LoadedSpec,
 ) -> None:
-    if slot.pool is not None and slot.pool not in pools:
-        raise ValidationIssueError(
-            f"Form {form_id!r} slot {slot.id!r} references unknown pool {slot.pool!r}"
-        )
-    if slot.lexeme is not None and slot.lexeme.conj_class not in spec.supported_classes:
-        raise ValidationIssueError(
-            f"Form {form_id!r} slot {slot.id!r} inline lexeme uses unsupported "
-            f"conj_class {slot.lexeme.conj_class!r}"
-        )
-    if vocab_ids is not None and slot.lexeme_id is not None and slot.lexeme_id not in vocab_ids:
-        raise ValidationIssueError(
-            f"Form {form_id!r} slot {slot.id!r} references unknown lexeme_id {slot.lexeme_id!r}"
-        )
-
-    for cand in slot.grammar_candidates or []:
-        if cand not in form_ids:
-            raise ValidationIssueError(
-                f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
-            )
-
     if slot.features is None:
         return
     if slot.bundle_id is None:
@@ -240,16 +232,82 @@ def _validate_slot(
             slot.bundle_id,
             context,
         )
-        return
+    else:
+        try:
+            expected_bid = compute_bundle_id(spec, slot.features)
+        except ValueError as exc:
+            raise ValidationIssueError(f"{context}: {exc}") from exc
+        if slot.bundle_id != expected_bid:
+            raise ValidationIssueError(
+                f"{context}: bundle_id {slot.bundle_id!r} != expected {expected_bid!r}"
+            )
 
-    try:
-        expected_bid = compute_bundle_id(spec, slot.features)
-    except ValueError as exc:
-        raise ValidationIssueError(f"{context}: {exc}") from exc
-    if slot.bundle_id != expected_bid:
+
+def _validate_particle_slot(
+    form_id: str,
+    slot: ExpandedSlot,
+    form_ids: set[str],
+    spec: LoadedSpec,
+) -> None:
+    for cand in slot.grammar_candidates or []:
+        if cand not in form_ids:
+            raise ValidationIssueError(
+                f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
+            )
+    _validate_slot_bundle_id(spec, form_id, slot)
+
+
+def _validate_fixed_slot(
+    form_id: str,
+    slot: ExpandedSlot,
+    vocab_ids: set[str] | None,
+    spec: LoadedSpec,
+) -> None:
+    if slot.lexeme is not None and slot.lexeme.conj_class not in spec.supported_classes:
         raise ValidationIssueError(
-            f"{context}: bundle_id {slot.bundle_id!r} != expected {expected_bid!r}"
+            f"Form {form_id!r} slot {slot.id!r} inline lexeme uses unsupported "
+            f"conj_class {slot.lexeme.conj_class!r}"
         )
+    if vocab_ids is not None and slot.lexeme_id is not None and slot.lexeme_id not in vocab_ids:
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} references unknown lexeme_id {slot.lexeme_id!r}"
+        )
+    _validate_slot_bundle_id(spec, form_id, slot)
+
+
+def _validate_inflectable_slot(
+    form_id: str,
+    slot: ExpandedSlot,
+    pools: dict[str, CandidatePool],
+    form_ids: set[str],
+    spec: LoadedSpec,
+) -> None:
+    if slot.pool is not None and slot.pool not in pools:
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} references unknown pool {slot.pool!r}"
+        )
+    for cand in slot.grammar_candidates or []:
+        if cand not in form_ids:
+            raise ValidationIssueError(
+                f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
+            )
+    _validate_slot_bundle_id(spec, form_id, slot)
+
+
+def _validate_slot(
+    form_id: str,
+    slot: ExpandedSlot,
+    pools: dict[str, CandidatePool],
+    form_ids: set[str],
+    vocab_ids: set[str] | None,
+    spec: LoadedSpec,
+) -> None:
+    if slot.role == "Particle":
+        _validate_particle_slot(form_id, slot, form_ids, spec)
+    elif slot.role == "Fixed":
+        _validate_fixed_slot(form_id, slot, vocab_ids, spec)
+    else:
+        _validate_inflectable_slot(form_id, slot, pools, form_ids, spec)
 
 
 def _validate_form(
