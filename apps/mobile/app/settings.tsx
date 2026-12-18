@@ -26,6 +26,13 @@ import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
 const MODE_OPTIONS: readonly QuizMode[] = ["multiple_choice", "typed"];
 
+/**
+ * Settings card for editing the API base URL, default answer mode, default
+ * question count, furigana visibility, offline demo mode, and resetting defaults.
+ *
+ * @param props - Current settings, draft URL state, feedback notices, and change handlers.
+ * @returns Connection and quiz defaults card.
+ */
 function ConnectionDefaultsCard({
   settings,
   apiUrlInput,
@@ -298,6 +305,12 @@ function ConnectionDefaultsCard({
   );
 }
 
+/**
+ * Displays the app version and required `OPENJLPT_ATTRIBUTION` notice.
+ *
+ * @param props - Resolved app version string and theme colors.
+ * @returns About and attribution card.
+ */
 function AboutCard({
   appVersion,
   colors,
@@ -330,6 +343,12 @@ function AboutCard({
   );
 }
 
+/**
+ * Settings screen (`/settings`). Allows configuring API connectivity, default
+ * quiz preferences, offline demo mode, and viewing OpenJLPT attribution.
+ *
+ * @returns Settings screen element.
+ */
 export default function SettingsScreen() {
   const colorScheme = useColorScheme();
   const colors = getThemeColors(colorScheme);
@@ -342,6 +361,13 @@ export default function SettingsScreen() {
   const apiUrlInput = draftApiUrl ?? settings.apiBaseUrl;
   const appVersion = Constants.expoConfig?.version ?? "0.1.0";
 
+  /**
+   * Executes an async settings persistence action while clearing prior errors
+   * and surfacing a user-friendly failure message if storage writes reject.
+   *
+   * @param actionLabel - Short verb phrase describing the action for logs and error text.
+   * @param action - Async persistence operation to execute.
+   */
   async function runPersistenceAction(
     actionLabel: string,
     action: () => Promise<void>,

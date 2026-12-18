@@ -1,5 +1,8 @@
 import type { ColorSchemeName } from "react-native";
 
+/**
+ * Semantic color palette for light and dark mobile themes.
+ */
 export interface ThemeColors {
   readonly background: string;
   readonly card: string;
@@ -51,6 +54,12 @@ const DARK_COLORS: ThemeColors = {
   errorSubtle: "#450A0A",
 };
 
+/**
+ * Returns the semantic color palette for the active system color scheme.
+ *
+ * @param scheme - Current React Native color scheme (`"light"`, `"dark"`, or nullish).
+ * @returns Dark palette when `scheme` is `"dark"`; otherwise the light palette.
+ */
 export function getThemeColors(scheme: ColorSchemeName): ThemeColors {
   return scheme === "dark" ? DARK_COLORS : LIGHT_COLORS;
 }

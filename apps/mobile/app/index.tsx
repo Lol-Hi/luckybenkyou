@@ -33,11 +33,22 @@ import { clampQuizCount, type AppSettings } from "../src/lib/settings";
 import { useSettings } from "../src/lib/settingsContext";
 import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
+/**
+ * Minimal API client contract satisfied by both the live HTTP client and the
+ * offline mock adapter.
+ */
 interface QuizClient {
   getMeta: () => Promise<MetaResponse>;
   createQuiz: (request: CreateQuizRequest) => Promise<Quiz>;
 }
 
+/**
+ * Selects either the offline N5 mock adapter or the live HTTP API client
+ * based on `settings.offlineDemoMode`.
+ *
+ * @param settings - Current persisted app settings.
+ * @returns Client implementing `getMeta` and `createQuiz`.
+ */
 function resolveQuizClient(settings: AppSettings): QuizClient {
   if (settings.offlineDemoMode) {
     return {
@@ -48,6 +59,13 @@ function resolveQuizClient(settings: AppSettings): QuizClient {
   return createQuizApiClient(settings.apiBaseUrl);
 }
 
+/**
+ * Top header showing the app title, active API target or offline mode badge,
+ * and a navigation button to `/settings`.
+ *
+ * @param props - Active settings and theme colors.
+ * @returns Header row element.
+ */
 function SetupHeader({
   settings,
   colors,
@@ -104,6 +122,13 @@ function SetupHeader({
   );
 }
 
+/**
+ * Shared scroll wrapper for the setup screen that renders `SetupHeader` above
+ * loading, error, or configuration content.
+ *
+ * @param props - Active settings, theme colors, and body content.
+ * @returns Scrollable setup container.
+ */
 function SetupScrollContainer({
   settings,
   colors,
@@ -129,6 +154,12 @@ function SetupScrollContainer({
   );
 }
 
+/**
+ * Placeholder card displayed while persisted settings or quiz metadata are loading.
+ *
+ * @param props - Active theme colors.
+ * @returns Loading indicator card.
+ */
 function MetadataLoadingCard({ colors }: { readonly colors: ThemeColors }) {
   return (
     <View
@@ -151,6 +182,13 @@ function MetadataLoadingCard({ colors }: { readonly colors: ThemeColors }) {
   );
 }
 
+/**
+ * Error card displayed when `/v1/meta` fails to load, offering retry and
+ * Settings navigation actions.
+ *
+ * @param props - Theme colors, thrown error, and retry callback.
+ * @returns Metadata error card.
+ */
 function MetadataErrorCard({
   colors,
   error,
@@ -223,6 +261,13 @@ function MetadataErrorCard({
   );
 }
 
+/**
+ * Quiz setup screen (`/`). Loads available JLPT levels, topics, question types,
+ * and answer modes, validates user selections, starts a quiz session, and
+ * navigates to `/quiz`.
+ *
+ * @returns Setup screen element.
+ */
 export default function SetupScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();

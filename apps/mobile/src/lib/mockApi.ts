@@ -166,6 +166,11 @@ const MOCK_CATALOG: readonly MockCatalogEntry[] = [
   },
 ];
 
+/**
+ * Returns offline demo metadata describing supported levels, topics, types, and modes.
+ *
+ * @returns Static `MetaResponse` matching the built-in N5 mock catalog.
+ */
 export function getMockMeta(): MetaResponse {
   return {
     dataset_version: MOCK_DATASET_VERSION,
@@ -176,6 +181,16 @@ export function getMockMeta(): MetaResponse {
   };
 }
 
+/**
+ * Clones a catalog item with a deterministic per-item seed and strips choices
+ * when running in `"typed"` mode.
+ *
+ * @param item - Source catalog item.
+ * @param mode - Active quiz answer mode.
+ * @param baseSeed - Quiz-level seed used to derive item seeds.
+ * @param index - Zero-based item position in the generated quiz.
+ * @returns Mode-adapted `QuizItem` copy.
+ */
 function adaptItemForMode(
   item: QuizItem,
   mode: QuizMode,
@@ -197,8 +212,15 @@ function adaptItemForMode(
 }
 
 /**
- * Generates an offline demo Quiz matching the OpenAPI v1 CreateQuizRequest and
- * Quiz schemas, respecting level, topic, quiz_types, mode, and count filters.
+ * Generates an offline demo `Quiz` matching the OpenAPI v1 `CreateQuizRequest`
+ * and `Quiz` schemas, cycling through filtered N5 catalog items when `count`
+ * exceeds the matching pool size.
+ *
+ * @param request - Quiz generation parameters (`level`, `topics`, `quiz_types`, `mode`, `count`, `seed`).
+ * @returns Generated offline `Quiz` with `request.count` items.
+ * @throws `QuizApiError` with status `400` if `count` is not an integer within `[MIN_QUIZ_COUNT, MAX_QUIZ_COUNT]`.
+ * @throws `QuizApiError` with status `404` if `level` is not `"N5"` or no catalog items match the requested filters.
+ * @throws `QuizApiError` with status `500` if cyclic catalog indexing encounters an unexpected missing entry.
  */
 export function createMockQuiz(request: CreateQuizRequest): Quiz {
   const count = request.count;

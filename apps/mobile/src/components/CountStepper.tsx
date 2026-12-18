@@ -1,14 +1,29 @@
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { ThemeColors } from "../theme/colors";
 
+/**
+ * Props for `CountStepper`.
+ */
 interface CountStepperProps {
+  /** Field heading displayed above the stepper controls. */
   readonly label: string;
+  /** Controlled text value shown in the numeric input. */
   readonly value: string;
+  /** Called when the user edits the numeric input directly. */
   readonly onChangeText: (value: string) => void;
+  /** Called with `-1` or `+1` when the decrement or increment button is pressed. */
   readonly onStep: (delta: number) => void;
+  /** Active theme color palette. */
   readonly colors: ThemeColors;
 }
 
+/**
+ * Numeric stepper combining decrement/increment buttons with direct text input
+ * for selecting a quiz question count.
+ *
+ * @param props - Stepper label, controlled value, change callbacks, and theme colors.
+ * @returns Labeled stepper control element.
+ */
 export function CountStepper({
   label,
   value,
