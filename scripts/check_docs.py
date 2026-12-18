@@ -20,7 +20,7 @@ EXCLUDED_DIRS = {".git", "node_modules", ".venv", "dist", ".pytest_cache", ".ruf
 ALLOWED_MERMAID = ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", "stateDiagram-v2")
 
 MAX_DIAGRAM_LABEL_LINES = 3
-MAX_DIAGRAM_LINE_CHARS = 24
+MAX_DIAGRAM_LINE_CHARS = 20
 MAX_CAPTION_WORDS = 20
 MAX_DEV_GUIDE_LINES = 400
 MAX_SENTENCES_PER_PARAGRAPH = 3
