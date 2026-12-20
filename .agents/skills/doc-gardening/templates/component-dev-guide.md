@@ -5,7 +5,9 @@
   Rules:
   - Trace actual orchestrator/entrypoint code line-by-line before writing (see .agents/skills/doc-fidelity/SKILL.md).
   - Never alter call order, drop edges, or collapse multi-pass stages for visual neatness.
-  - Explain behavior in simple English first; define domain terms inline only when needed (<=35 words/sentence, <=4 sentences/paragraph).
+  - Lead with WHY and WHAT FOR before naming functions or fields; cut internal trivia (stdlib helpers, constants, routine exceptions).
+  - Write in simple English first and explain unavoidable domain terms inline (<=35 words/sentence, <=4 sentences/paragraph).
+  - Do not repeat diagram fields or table rows in prose; phrase validation checks as guarantees against an explained contract.
   - Introduce each data model where it is first created; annotate fields populated later and show cross-model links in the populating stage.
 -->
 
@@ -13,18 +15,13 @@
 
 ## Overview
 
-```mermaid
-flowchart LR
-    %% Wrap internal modules in subgraph comp["component/"] and keep labels <=20 chars/line.
-    %% Every edge and multi-pass stage must match real orchestrator/caller code 100%.
-    subgraph comp["component/"]
-        A["stage-a"] --> B["stage-b"]
-    end
-    B --> Ext["external-target"]
-```
-*One-sentence caption (≤20 words) explaining how the component's real stages connect.*
-
-<!-- Optional: add a complementary classDiagram (with `layout: elk` frontmatter if needed) to show real module/interface dependencies. -->
+<!--
+  Lead with one clean primary diagram that dictates this guide's organisational flow (keep overviews high-level; abstract stage internals into their own sections).
+  Do NOT draw intermediate disk-file nodes (like data/raw/) in component flowcharts.
+  A second overview diagram (such as a small, labeled dependency classDiagram) is optional—include it only if it adds a clean, uncluttered view.
+  If included, sandwich the plain-English overview text between the two diagrams.
+  State the chosen organisational flow explicitly in one sentence (for example: "This guide follows execution order / dual lifecycles / bottom-up dependency layers, matching the diagram above.").
+-->
 
 <!-- Name the coordinator/entrypoint file, then list each major stage or layer in real execution order. -->
 - **<Stage A> (`path/a/`):** <!-- Plain-English role of this stage. -->

@@ -3,6 +3,7 @@
 <!--
   Short 1-2 sentence orientation pointing readers to component dev-guides for deep implementation details.
   Trace all cross-component boundaries and flows directly against code (see .agents/skills/doc-fidelity/SKILL.md).
+  Keep overviews high-level: explain why boundaries exist in plain English, cut implementation trivia, and avoid noisy import spiderwebs.
 -->
 
 ## System Overview

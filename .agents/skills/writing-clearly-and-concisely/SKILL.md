@@ -33,15 +33,34 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 - **Scope:** Applies to prose paragraphs, bullet items (each bullet counts as one paragraph), and diagram captions.
 - **Exemptions:** Markdown tables, code blocks, headings, and quoted CLI commands are exempt.
 
+### Purpose-First ("Why over What")
+- **Lead with why:** Explain what a section or model is for before naming functions or fields.
+- **Avoid overlap:** Show structure in diagrams or tables, and use prose for purpose and reasoning.
+- **Cut implementation trivia:** Omit internal helpers, constants, minor fallbacks, and routine error checks unless a failure rule is a contract.
+- **Phrase checks as guarantees:** Explain what the contract does, link to it, and write *"checks that"* or *"ensures that."*
+
+### Plain Vocabulary
+- **Use everyday English:** Replace dense words with simple terms, and describe files by what they provide instead of dumping paths.
+- **Explain domain terms:** Define unavoidable codebase terms (such as `lexeme`, `snapshot`, `MSW`, or `PCG`) in plain English on first use.
+
+| Avoid | Prefer |
+|---|---|
+| `multi-POS` | multiple parts of speech |
+| `deduplicate` | remove duplicates / avoid duplicates |
+| `canonical` | standard |
+| `provenance` | version tracking |
+| `coalesce` | merge |
+| `conformance` | matches |
+
 ### Dev-Guide Tone & Examples
 Write in plain developer-to-developer English.
 Explain what the code does and why using simple words first, and define domain terms inline only when needed.
 Never trade accuracy or causal clarity for telegraphic compression, and never add chatty padding.
 
-| Avoid (over-compressed / opaque) | Prefer (plain / accurate) |
+| Avoid (code-dump / opaque) | Prefer (purpose-first / plain English) |
 |---|---|
-| `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`. | `FollowResult` transfers the grammatical properties of a referenced slot to `ExpandedResult`, while `ExplicitResult` encodes fixed properties directly. |
-| `populate_excluded_distractors` compares slot signatures across forms so alternative valid particles are excluded. | `populate_excluded_distractors` compares related grammar forms and excludes any particle that produces another valid sibling form. |
+| `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`. | `FollowResult` copies grammatical properties from a head slot, while `ExplicitResult` sets fixed properties directly. |
+| `_resolve_commit_ref()` queries GitHub; on failure `fetch_openjlpt()` falls back to `"{ref}:{etag}"` and returns `FetchResult`. | `fetch_openjlpt()` downloads level files and saves the upstream commit hash (or CDN ETag) so datasets stay traceable. |
 
 ### Anti-AI-Filler Rules (adapted from `humanizer`)
 - **Ban puffery:** Avoid *robust, seamless, pivotal, crucial, comprehensive, groundbreaking, tapestry, delve, leverage, foster, empower,* and *streamline*.

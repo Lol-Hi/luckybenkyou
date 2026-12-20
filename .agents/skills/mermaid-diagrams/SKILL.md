@@ -83,8 +83,12 @@ flowchart LR
 ## LuckyBenkyou Addendum
 
 - **Accuracy first:** Follow [`doc-fidelity`](../doc-fidelity/SKILL.md). Code accuracy strictly overrides the ~12-node visual budget.
+- **Abstract overviews:** Keep overview flowcharts high-level, and zoom into a stage's internal steps inside its own section.
+- **Right diagram type:** Use `flowchart` for stage flows and `classDiagram` for data models (or small, labeled dependency maps—never import spiderwebs).
+- **No disk-file nodes:** Show components, stages, external sources, and databases in component flowcharts, not intermediate files like `data/raw/`.
+- **Cut clutter arrows:** Omit trivial or bidirectional clutter edges, and label only meaningful architectural relationships.
+- **Earn every diagram:** Skip trivial linear wrapper stacks and diagrams that only repeat a table.
 - **Split rather than fake:** If an accurate diagram exceeds ~12 nodes, split into an overview and sub-stage detail diagrams.
-- **Overview class diagrams:** Pair an overview `flowchart` with a `classDiagram` when showing real implementation dependencies clarifies the codebase.
 - **Use real names:** Label nodes with real repository component, package, or file names.
 - **Caption every diagram:** Place a single-sentence italicized caption (20 words or fewer) directly below each diagram.
 - **Accompany with explanation:** Follow the caption with bullets, numbered steps, or a short lead-in explaining key roles.

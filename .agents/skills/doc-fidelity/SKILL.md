@@ -21,10 +21,10 @@ Code accuracy must always be maintained along with visual neatness, node budgets
 - Show multi-pass modules wherever they actually run (for example, validating inputs up front and outputs at the end).
 - Never invent, reverse, or drop edges to make a diagram look linear or compact.
 
-### 2. Disclose Every Abstraction
-- Simplify only by omitting leaf details, such as representative subclasses or private helpers inside one stage box.
-- Keep all external inputs, outputs, and invocation order of every grouped box 100% exact.
-- Add an explicit note whenever a diagram or section omits subclasses, fields, or branches.
+### 2. Allow Clean Abstractions
+- **Abstractions are allowed:** Collapse stage internals into one overview box, group similar subclasses in prose, and omit routine helpers.
+- Keep all external inputs, outputs, and execution order of every grouped box 100% accurate.
+- Add an explicit note whenever a diagram omits subclasses, fields, or branches.
 - Example: `*Only selected subclasses of TemplateSlot are shown.*`
 
 ### 3. Mandatory Code-Trace Audit
