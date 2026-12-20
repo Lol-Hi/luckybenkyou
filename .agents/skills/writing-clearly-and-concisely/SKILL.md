@@ -28,10 +28,20 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 ## LuckyBenkyou Addendum
 
 ### Length Limits
-- **Sentence cap:** 20 words maximum per sentence.
-- **Paragraph cap:** 3 sentences maximum per paragraph.
+- **Scannable docs** (`README.md`, diagram captions, skills, PR summaries): 20 words max per sentence, 3 sentences max per paragraph.
+- **Technical dev-guides** (`dev-guide.md`, `docs/data-model.md`): 35 words max per sentence, 4 sentences max per paragraph.
 - **Scope:** Applies to prose paragraphs, bullet items (each bullet counts as one paragraph), and diagram captions.
 - **Exemptions:** Markdown tables, code blocks, headings, and quoted CLI commands are exempt.
+
+### Dev-Guide Tone & Examples
+Write in plain developer-to-developer English.
+Explain what the code does and why using simple words first, and define domain terms inline only when needed.
+Never trade accuracy or causal clarity for telegraphic compression, and never add chatty padding.
+
+| Avoid (over-compressed / opaque) | Prefer (plain / accurate) |
+|---|---|
+| `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`. | `FollowResult` transfers the grammatical properties of a referenced slot to `ExpandedResult`, while `ExplicitResult` encodes fixed properties directly. |
+| `populate_excluded_distractors` compares slot signatures across forms so alternative valid particles are excluded. | `populate_excluded_distractors` compares related grammar forms and excludes any particle that produces another valid sibling form. |
 
 ### Anti-AI-Filler Rules (adapted from `humanizer`)
 - **Ban puffery:** Avoid *robust, seamless, pivotal, crucial, comprehensive, groundbreaking, tapestry, delve, leverage, foster, empower,* and *streamline*.

@@ -21,7 +21,8 @@ Use only diagram types that GitHub Markdown renders reliably:
 
 ## Label Wrapping & Line Budget
 
-- **Line length:** Cap every node, participant, and edge label at 20 characters per line and 3 lines maximum.
+- **Line length:** Cap node, participant, and edge/message labels at 20 characters per line and 3 lines maximum.
+- **Notes:** Wrap `note` strings with `<br/>` at 40 characters per line maximum.
 - **Flowcharts:** Use Markdown strings (`` "`Line 1`` + Enter + ``Line 2`" ``) with literal newlines, never `\n`.
 - **Sequence & state diagrams:** Use `<br/>` for line breaks because sequence and state blocks do not parse Markdown backticks.
 - **Quote punctuation:** Wrap labels with parentheses or slashes in quotes, e.g. `A["API (Go)"]`.
@@ -39,7 +40,7 @@ Use only diagram types that GitHub Markdown renders reliably:
 
 ## Syntax Safety
 
-- **Declare type first:** Start every block with the exact diagram keyword.
+- **Declare type first:** Start every block with the exact diagram keyword. Optional YAML frontmatter (`---\nconfig:\n  layout: elk\n---`) may precede it.
 - **Avoid reserved IDs:** Never use `end`, `subgraph`, or `class` as unquoted node IDs.
 - **Balance blocks:** Close every `subgraph`, `box`, `alt`, `opt`, and `loop` block with `end`.
 - **Escape comments:** Use `%%` for comments and avoid `{}` inside comment text.
@@ -81,10 +82,11 @@ flowchart LR
 
 ## LuckyBenkyou Addendum
 
-- **Use diagrams liberally:** Add diagrams to docs and PRs when adding or changing a workflow, component interaction, or lifecycle.
-- **Clarity budget:** Show one concept per diagram with roughly 12 nodes maximum; split larger systems into overview and detail diagrams.
+- **Accuracy first:** Follow [`doc-fidelity`](../doc-fidelity/SKILL.md). Code accuracy strictly overrides the ~12-node visual budget.
+- **Split rather than fake:** If an accurate diagram exceeds ~12 nodes, split into an overview and sub-stage detail diagrams.
+- **Overview class diagrams:** Pair an overview `flowchart` with a `classDiagram` when showing real implementation dependencies clarifies the codebase.
 - **Use real names:** Label nodes with real repository component, package, or file names.
 - **Caption every diagram:** Place a single-sentence italicized caption (20 words or fewer) directly below each diagram.
-- **Accompany with bullets:** Follow the caption with concise bullet points (1 per key interaction or role). Prefer bullets over multi-sentence paragraphs.
+- **Accompany with explanation:** Follow the caption with bullets, numbered steps, or a short lead-in explaining key roles.
 
 > **LuckyBenkyou note:** Adapted from `softaworks/agent-toolkit` (`skills/mermaid-diagrams`, MIT License, Copyright (c) 2026 Leonardo Flores).

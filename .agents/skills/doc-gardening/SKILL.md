@@ -9,6 +9,7 @@ Run this skill after implementing a change and before `verification-before-compl
 
 ## Authority Delegation
 
+- **Code accuracy:** Follow [`doc-fidelity`](../doc-fidelity/SKILL.md).
 - **Prose style & length limits:** Follow [`writing-clearly-and-concisely`](../writing-clearly-and-concisely/SKILL.md).
 - **Diagrams:** Follow [`mermaid-diagrams`](../mermaid-diagrams/SKILL.md).
 
@@ -34,9 +35,9 @@ Shared root docs: `README.md`, `docs/dev-guide.md`, `docs/data-model.md`, `docs/
 
 1. **Scope:** Run `git diff --stat main..HEAD` and map changed paths to components and shared docs.
 2. **Features:** Remove finished bullets from the component `README.md` `## Roadmap`. Add a row (`DP-XX`, `BE-XX`, or `FE-XX`) to that component's `dev-guide.md` **Implemented features** table. Update the README main features list (3–5 bullets) if primary.
-3. **Explain:** Update affected `dev-guide.md` sections, `docs/data-model.md`, and Mermaid diagrams. Ensure every diagram uses `subgraph`/`box` grouping, wrapped labels, sequence activation bars, and bullet-point explanations.
+3. **Explain:** Trace orchestrator code per `doc-fidelity`, then update affected `dev-guide.md` sections, `docs/data-model.md`, and diagrams. Introduce data models where first created, and explain diagrams with bullets, numbered steps, or a short lead-in.
 4. **Prune:** Search docs for renamed or removed paths, symbols, commands, env vars, or endpoints. Fix or delete every stale match.
-5. **Refactor:** Deduplicate repeated sections by keeping one canonical home and linking from others. Split any `dev-guide.md` over ~400 lines into a `dev-guide/` folder with one file per sub-component.
+5. **Refactor:** Deduplicate repeated sections by keeping one canonical home and linking from others. Split a `dev-guide.md` into a `dev-guide/` folder only when requested.
 6. **Cross-links:** Keep root `README.md` `## Roadmap` entries (with stable anchor headings) aligned with component one-liners (`Item → [root roadmap](../README.md#anchor)`).
 7. **Verify:** Run `just docs-check` and tick the Docs checkbox in `.github/PULL_REQUEST_TEMPLATE.md`.
 

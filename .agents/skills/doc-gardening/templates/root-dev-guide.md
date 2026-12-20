@@ -1,12 +1,16 @@
 # LuckyBenkyou Developer Guide
 
-<!-- Short 1–2 sentence orientation pointing readers to component dev-guides for deep implementation details. -->
+<!--
+  Short 1-2 sentence orientation pointing readers to component dev-guides for deep implementation details.
+  Trace all cross-component boundaries and flows directly against code (see .agents/skills/doc-fidelity/SKILL.md).
+-->
 
 ## System Overview
 
 ```mermaid
 flowchart TD
-    %% Use component subgraphs and Markdown strings with literal newlines (<=24 chars/line)
+    %% Use component subgraphs and Markdown strings with literal newlines (<=20 chars/line)
+    %% Every arrow must reflect a real build-time or runtime dependency; split into overview + detail if needed.
     A["data-pipeline/"] --> DB[("supabase/")]
     DB --> B["backend/"]
     subgraph clients["Clients"]
@@ -16,7 +20,8 @@ flowchart TD
 ```
 *One-sentence caption (≤20 words) describing the system overview.*
 
-- <!-- Bullet per component role or interaction (≤20 words per sentence). -->
+- <!-- Bullet or numbered step per component role or interaction (≤35 words per sentence). -->
+<!-- Optional: add a companion dependency classDiagram or contract boundary table if it clarifies cross-component coupling. -->
 
 ## Key Architectural Properties
 

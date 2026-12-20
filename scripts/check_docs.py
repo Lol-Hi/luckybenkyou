@@ -20,24 +20,27 @@ EXCLUDED_DIRS = {".git", "node_modules", ".venv", "dist", ".pytest_cache", ".ruf
 ALLOWED_MERMAID = ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", "stateDiagram-v2")
 
 MAX_DIAGRAM_LABEL_LINES = 3
-MAX_DIAGRAM_LINE_CHARS = 24  # TODO: tighten to 20 once existing diagrams wrap within 20 chars
+MAX_DIAGRAM_LINE_CHARS = 20
+MAX_CLASS_NOTE_LINE_CHARS = 40
 MAX_CAPTION_WORDS = 20
-MAX_DEV_GUIDE_LINES = 400
 MAX_SENTENCES_PER_PARAGRAPH = 3
 MAX_WORDS_PER_SENTENCE = 20
+MAX_DEV_GUIDE_SENTENCES_PER_PARAGRAPH = 4
+MAX_DEV_GUIDE_WORDS_PER_SENTENCE = 35
+
+DEV_GUIDE_PROSE_DOCS = {
+    "docs/dev-guide.md",
+    "docs/data-model.md",
+    "data-pipeline/dev-guide.md",
+    "backend/dev-guide.md",
+    "apps/dev-guide.md",
+}
 
 ROADMAP_READMES = [
     "README.md",
     "data-pipeline/README.md",
     "backend/README.md",
     "apps/README.md",
-]
-
-DEV_GUIDES = [
-    "docs/dev-guide.md",
-    "data-pipeline/dev-guide.md",
-    "backend/dev-guide.md",
-    "apps/dev-guide.md",
 ]
 
 FEATURE_LOG_GUIDES = [
@@ -64,6 +67,7 @@ GOVERNED_PROSE_DOCS = [
     "apps/mobile/README.md",
     ".agents/skills/writing-clearly-and-concisely/SKILL.md",
     ".agents/skills/mermaid-diagrams/SKILL.md",
+    ".agents/skills/doc-fidelity/SKILL.md",
     ".agents/skills/doc-gardening/SKILL.md",
     ".agents/skills/coding-standards/SKILL.md",
     ".agents/skills/coding-standards/references/go.md",
@@ -212,6 +216,15 @@ def find_link_errors(files: list[pathlib.Path]) -> list[str]:
     return errors
 
 
+def _strip_mermaid_frontmatter(raw_lines: list[str]) -> list[str]:
+    if not raw_lines or raw_lines[0].strip() != "---":
+        return raw_lines
+    for idx in range(1, len(raw_lines)):
+        if raw_lines[idx].strip() == "---":
+            return raw_lines[idx + 1 :]
+    return raw_lines
+
+
 def _iter_mermaid_blocks(lines: list[str]) -> Iterator[_MermaidBlock]:
     idx = 0
     while idx < len(lines):
@@ -225,8 +238,9 @@ def _iter_mermaid_blocks(lines: list[str]) -> Iterator[_MermaidBlock]:
         if end >= len(lines):
             yield _MermaidBlock(start_line=start, end_idx=end, raw="", lines=(), unclosed=True)
             return
-        raw_block = "\n".join(lines[start:end])
-        stripped_lines = tuple(line.strip() for line in lines[start:end] if line.strip())
+        body_lines = _strip_mermaid_frontmatter(lines[start:end])
+        raw_block = "\n".join(body_lines)
+        stripped_lines = tuple(line.strip() for line in body_lines if line.strip())
         yield _MermaidBlock(start_line=start, end_idx=end, raw=raw_block, lines=stripped_lines)
         idx = end + 1
 
@@ -268,10 +282,31 @@ def _find_mermaid_syntax_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> li
     return errors
 
 
+_CLASS_NOTE_RE = re.compile(r'^note\s+for\s+\S+\s+"(.*)"$', re.IGNORECASE)
+
+
 def _find_mermaid_label_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
     errors: list[str] = []
     start = block.start_line
-    for m in re.finditer(r"\"`?(.*?)`?\"", block.raw, re.DOTALL):
+    is_class = bool(block.lines and block.lines[0].startswith("classDiagram"))
+    filtered_lines: list[str] = []
+
+    for raw_line in block.raw.splitlines():
+        if is_class:
+            note_match = _CLASS_NOTE_RE.match(raw_line.strip())
+            if note_match:
+                for seg in re.split(r"<br\s*/?>", note_match.group(1)):
+                    stripped = seg.strip()
+                    if len(stripped) > MAX_CLASS_NOTE_LINE_CHARS:
+                        errors.append(
+                            f"{rel_f}:{start}: class note line >{MAX_CLASS_NOTE_LINE_CHARS} chars "
+                            f"({len(stripped)}): '{stripped}'"
+                        )
+                continue
+        filtered_lines.append(raw_line)
+
+    scan_raw = "\n".join(filtered_lines)
+    for m in re.finditer(r"\"`?(.*?)`?\"", scan_raw, re.DOTALL):
         label_lines = [x.strip() for x in m.group(1).splitlines()]
         if len(label_lines) > MAX_DIAGRAM_LABEL_LINES:
             errors.append(
@@ -345,12 +380,21 @@ def _find_mermaid_caption_errors(
     return errors, cap_idx
 
 
-def _find_mermaid_bullet_errors(rel_f: pathlib.Path, lines: list[str], cap_idx: int) -> list[str]:
+def _find_mermaid_explanation_errors(
+    rel_f: pathlib.Path, lines: list[str], cap_idx: int
+) -> list[str]:
     p_idx = cap_idx + 1
-    while p_idx < len(lines) and not lines[p_idx].strip():
-        p_idx += 1
-    if p_idx >= len(lines) or not lines[p_idx].strip().startswith("- "):
-        return [f"{rel_f}:{cap_idx + 1}: expected bullet-point explanation below caption"]
+    while p_idx < len(lines):
+        stripped = lines[p_idx].strip()
+        if not stripped or (stripped.startswith("*") and stripped.endswith("*")):
+            p_idx += 1
+            continue
+        break
+    if p_idx >= len(lines):
+        return [f"{rel_f}:{cap_idx + 1}: expected explanation below diagram caption"]
+    first = lines[p_idx].strip()
+    if first.startswith(("#", "```", "|")):
+        return [f"{rel_f}:{cap_idx + 1}: expected explanation below diagram caption"]
     return []
 
 
@@ -370,7 +414,7 @@ def find_mermaid_errors(files: list[pathlib.Path]) -> list[str]:
             cap_errs, cap_idx = _find_mermaid_caption_errors(rel_f, lines, block.end_idx)
             errors.extend(cap_errs)
             if cap_idx is not None and not is_template:
-                errors.extend(_find_mermaid_bullet_errors(rel_f, lines, cap_idx))
+                errors.extend(_find_mermaid_explanation_errors(rel_f, lines, cap_idx))
     return errors
 
 
@@ -380,11 +424,6 @@ def find_structure_errors() -> list[str]:
         text = (ROOT / rel).read_text(encoding="utf-8")
         if "## Roadmap" not in text:
             errors.append(f"{rel}: missing '## Roadmap' section")
-
-    for rel in DEV_GUIDES:
-        lines = (ROOT / rel).read_text(encoding="utf-8").splitlines()
-        if len(lines) > MAX_DEV_GUIDE_LINES:
-            errors.append(f"{rel}: {len(lines)} lines exceeds {MAX_DEV_GUIDE_LINES}-line soft cap")
 
     for rel, prefix in FEATURE_LOG_GUIDES:
         text = (ROOT / rel).read_text(encoding="utf-8")
@@ -427,6 +466,11 @@ def _iter_prose_paragraphs(text: str) -> Iterator[str]:
 def find_prose_errors() -> list[str]:
     errors: list[str] = []
     for rel in GOVERNED_PROSE_DOCS:
+        is_dev_guide = rel in DEV_GUIDE_PROSE_DOCS
+        max_words = MAX_DEV_GUIDE_WORDS_PER_SENTENCE if is_dev_guide else MAX_WORDS_PER_SENTENCE
+        max_sents = (
+            MAX_DEV_GUIDE_SENTENCES_PER_PARAGRAPH if is_dev_guide else MAX_SENTENCES_PER_PARAGRAPH
+        )
         text = strip_frontmatter((ROOT / rel).read_text(encoding="utf-8"))
         for para in _iter_prose_paragraphs(text):
             sents = [
@@ -434,16 +478,16 @@ def find_prose_errors() -> list[str]:
                 for x in re.split(r"(?<=[.!?])\s+(?=[A-Z0-9`*\"\[])", para)
                 if x.strip()
             ]
-            if len(sents) > MAX_SENTENCES_PER_PARAGRAPH:
+            if len(sents) > max_sents:
                 errors.append(
-                    f"{rel}: paragraph/bullet exceeds {MAX_SENTENCES_PER_PARAGRAPH} "
+                    f"{rel}: paragraph/bullet exceeds {max_sents} "
                     f"sentences ({len(sents)}): {para[:60]}..."
                 )
             for sent in sents:
                 words = [w for w in sent.split() if w]
-                if len(words) > MAX_WORDS_PER_SENTENCE:
+                if len(words) > max_words:
                     errors.append(
-                        f"{rel}: sentence exceeds {MAX_WORDS_PER_SENTENCE} words "
+                        f"{rel}: sentence exceeds {max_words} words "
                         f"({len(words)}): {sent}"
                     )
     return errors
@@ -503,16 +547,16 @@ def main() -> int:
     all_errors.extend(struct_errs)
     if not struct_errs:
         print(
-            "OK: required README roadmaps, dev-guide feature logs, and "
-            f"{MAX_DEV_GUIDE_LINES}-line caps passed"
+            "OK: required README roadmaps and dev-guide feature logs passed"
         )
 
     prose_errs = find_prose_errors()
     all_errors.extend(prose_errs)
     if not prose_errs:
         print(
-            f"OK: prose length limits (<={MAX_WORDS_PER_SENTENCE} words/sentence, "
-            f"<={MAX_SENTENCES_PER_PARAGRAPH} sentences/paragraph) passed on "
+            f"OK: prose length limits (<={MAX_WORDS_PER_SENTENCE}w/{MAX_SENTENCES_PER_PARAGRAPH}s "
+            f"scannable, <={MAX_DEV_GUIDE_WORDS_PER_SENTENCE}w/"
+            f"{MAX_DEV_GUIDE_SENTENCES_PER_PARAGRAPH}s dev-guides) passed on "
             f"{len(GOVERNED_PROSE_DOCS)} docs"
         )
 

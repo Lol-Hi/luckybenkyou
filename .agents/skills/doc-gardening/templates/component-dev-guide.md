@@ -1,36 +1,93 @@
 # <Component Name> Developer Guide
 
-<!-- 1–2 short sentences on what this guide covers. Link back to ../docs/dev-guide.md. -->
+<!--
+  Goal: A human reviewer can cross-reference this guide with the source code and understand inner workings in ~10 minutes.
+  Rules:
+  - Trace actual orchestrator/entrypoint code line-by-line before writing (see .agents/skills/doc-fidelity/SKILL.md).
+  - Never alter call order, drop edges, or collapse multi-pass stages for visual neatness.
+  - Explain behavior in simple English first; define domain terms inline only when needed (<=35 words/sentence, <=4 sentences/paragraph).
+  - Introduce each data model where it is first created; annotate fields populated later and show cross-model links in the populating stage.
+-->
+
+<!-- 1-2 short sentences on what this component does. Link back to ../docs/dev-guide.md. -->
 
 ## Overview
 
 ```mermaid
 flowchart LR
-    %% Wrap internal sub-components in subgraph comp["component/"] and drop repeated prefixes
+    %% Wrap internal modules in subgraph comp["component/"] and keep labels <=20 chars/line.
+    %% Every edge and multi-pass stage must match real orchestrator/caller code 100%.
     subgraph comp["component/"]
-        A["sub-component-a"] --> B["sub-component-b"]
+        A["stage-a"] --> B["stage-b"]
     end
     B --> Ext["external-target"]
 ```
-*One-sentence caption (≤20 words) explaining how the sub-components connect.*
+*One-sentence caption (≤20 words) explaining how the component's real stages connect.*
 
-- <!-- Bullet per key interaction or sub-component boundary (≤20 words per sentence). -->
+<!-- Optional: add a complementary classDiagram (with `layout: elk` frontmatter if needed) to show real module/interface dependencies. -->
+
+<!-- Name the coordinator/entrypoint file, then list each major stage or layer in real execution order. -->
+- **<Stage A> (`path/a/`):** <!-- Plain-English role of this stage. -->
+- **<Stage B> (`path/b/`):** <!-- Plain-English role of this stage. -->
 
 ## Sub-Components
 
-### <Sub-Component Name>
-- **Purpose:** <!-- One sentence. -->
-- **Key files:** [`path/to/file`](path/to/file)
+<!--
+  Order ### stages either by 
+  - actual execution or call flow; or
+  - architecture depth
+  Use #### sub-stages for complex internal steps, or sub-components
+  Archetype guide:
+  - Data Pipeline (data-pipeline/): End-to-end stage flowchart, orchestrator order, and stage-scoped Input -> Steps -> Output models.
+  - Backend Service (backend/): Package/interface dependency diagram (SnapshotProvider, Snapshot, GeneratedItem, BlankedItem, Result) plus two flows: startup/background snapshot sync (store -> content.Manager) and runtime request pipeline (POST /v1/quizzes -> generator -> conjugation -> blanker).
+  - Frontend & Shared Packages (apps/ + packages/): App/package dependency diagram, shared domain/state models (quiz-core session state machine, api-client HTTP/error boundary, live vs. mock toggle), and screen/component tree contrasting web and mobile differences (MSW vs. mockApi.ts, <ruby> vs. native FuriganaSentence).
+-->
 
-<!-- Add a Mermaid diagram here if this sub-component introduces a new concept, followed by a caption and bullet-point explanation. -->
+### <Stage or Sub-Component Name>
+**Purpose:** <!-- One plain-English sentence explaining what this stage does and why. -->
 
-<!-- Short implementation notes (≤20 words/sentence, ≤3 sentences/paragraph; snippets ≤15 lines only if needed). -->
+**Key files:** [`path/to/file`](path/to/file)
+
+<!--
+  For non-trivial transformation or core-logic stages, follow:
+  1. Input model (stage-scoped classDiagram if first introduced here; explicitly note any omitted subclasses or fields).
+  2. Numbered algorithm steps matching actual code execution order (cite exact functions/files).
+  3. Output model (stage-scoped classDiagram showing fields populated by this stage + caveats or current tech debt).
+-->
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class InputModel {
+        +id: str
+    }
+    class OutputModel {
+        +id: str
+    }
+    InputModel --> OutputModel : transforms
+```
+*Stage-scoped input and output models for this sub-component (≤20 words).*
+*Note: Explicitly disclose any omitted subclasses, fields populated later, or temporary implementation caveats.*
+
+1. <!-- Step 1 referencing the exact function and file in real call order. -->
+2. <!-- Step 2 explaining what happens and why in simple English. -->
+
+#### <Optional Sub-Stage Name>
+**Purpose:** <!-- Use #### when a stage coordinates distinct internal steps. -->
+
+**Key files:** [`path/to/subfile`](path/to/subfile)
+
+- <!-- Concise implementation notes or numbered steps (<=35 words/sentence, <=4 sentences/paragraph; snippets <=15 lines only if needed). -->
 
 ## Key Flows
 
 ```mermaid
 sequenceDiagram
-    %% Use box transparent for component participants and activate/deactivate on every call
+    %% Use box transparent for component participants and activate/deactivate on every call.
+    %% Keep message/participant lines <=20 chars; trace exact runtime calls against source code.
     participant Ext as External
     box transparent component/
         participant A as part-a
@@ -41,9 +98,9 @@ sequenceDiagram
     deactivate B
     A-->>-Ext: Response
 ```
-*One-sentence caption (≤20 words) explaining the flow.*
+*One-sentence caption (≤20 words) explaining the end-to-end flow.*
 
-- <!-- Bullet per key step or participant role (≤20 words per sentence). -->
+- <!-- Bullet or numbered step per key interaction or participant role. -->
 
 ## Testing & Verification
 

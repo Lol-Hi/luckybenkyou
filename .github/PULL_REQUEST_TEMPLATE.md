@@ -24,7 +24,7 @@
 - [ ] `spec/` was not modified outside a contract PR ([ADR 0012](docs/adr/0012-contract-change-process.md))
 - [ ] Generated code (`backend/internal/{api/gen,conjugation/rules_gen.go,store}`, `packages/api-client/src/gen`) is up to date if applicable
 - [ ] If modifying `data-pipeline/templates/`, the Grammar Template checklist in `docs/contributing.md` is satisfied
-- [ ] Docs updated via `doc-gardening` (or `Docs: N/A — <reason>`)
+- [ ] Docs updated via `doc-gardening` and verified against source code per `doc-fidelity` (or `Docs: N/A — <reason>`)
 - [ ] New or changed public functions follow [`code-documentation`](.agents/skills/code-documentation/SKILL.md)
 - [ ] Review Guide explains each key file's purpose and logic to inspect (plus a Mermaid diagram if a workflow was added or changed)
 - [ ] Relevant UI screenshots attached via `gh --attach` for visual changes (or `N/A — no visual UI change`)
