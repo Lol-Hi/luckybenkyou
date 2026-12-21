@@ -9,7 +9,7 @@ flowchart LR
     OpenJLPT["OpenJLPT"] --> DP["data-pipeline/"]
     Spec["spec/"] --> DP
     Spec --> BE["backend/"]
-    Spec --> Clients
+    Spec --> clients
     DP --> DB[("`supabase/
     content.*`")]
     DB --> BE
@@ -40,6 +40,7 @@ flowchart LR
 just --list
 just spec-check
 just setup
+supabase start
 just dev
 ```
 

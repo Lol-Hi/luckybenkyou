@@ -7,9 +7,9 @@
 - **`content` schema:** `data-pipeline/` writes to it, and `backend/` reads it. `supabase/config.toml` excludes it from PostgREST by setting `[api].schemas = ["public"]`. All privileges on `content` are revoked from `PUBLIC`, `anon`, and `authenticated`, with RLS enabled on all tables.
 - **`app` schema (deferred):** Will store user profiles, quiz attempts, item results, and spaced-repetition state.
 
-Database `NOLOGIN` roles:
-- `backend_reader`: Grants `USAGE` on `content` and `SELECT` on all tables. Denies writes and `EXECUTE` on promotion or pruning functions.
-- `pipeline_writer`: Grants read, write, and DDL privileges on `content`. Grants `EXECUTE` on `content.promote_dataset_version` and `content.prune_retired_versions`.
+Database `NOLOGIN` roles decouple credentials from permissions so every connection obeys least privilege:
+- `backend_reader`: Grants `USAGE` on `content` and `SELECT` on all tables, while denying writes and `EXECUTE` on promotion or pruning functions. Even if the API process is compromised, it cannot corrupt or delete `content.*` rows.
+- `pipeline_writer`: Grants read, write, and DDL privileges on `content`, plus `EXECUTE` on `content.promote_dataset_version` and `content.prune_retired_versions`. Keeping `pipeline_writer` scoped to `content` isolates batch loads from future `app.*` user tables and blocks browser `anon`/`authenticated` access.
 
 ## Entity-Relationship Model
 
@@ -87,41 +87,52 @@ erDiagram
 
 ## `content` Tables
 
-Every `content` table includes `dataset_version` in its primary key and composite foreign keys with `ON DELETE CASCADE`. Staging loads never affect the `live` dataset, and pruning retired versions cascades cleanly.
+Every child table includes `dataset_version` in its primary key and composite foreign keys with `ON DELETE CASCADE` for three reasons:
+- **Version isolation:** `staging`, `live`, and `retired` snapshots coexist in the same tables without primary-key collisions on stable IDs like `n1-no-n2`.
+- **Referential integrity:** Composite foreign keys make cross-version links impossible at the database level, so a slot in one version can never point to a pool or vocab row in another.
+- **Clean pruning:** `ON DELETE CASCADE` lets Postgres delete an old `dataset_versions` row and clean up all seven child tables atomically with zero orphaned rows.
 
-| Table | Purpose | Key Columns |
+| Table | Purpose | Why Key Fields Exist |
 |---|---|---|
-| `dataset_versions` | Version registry & atomic promotion | `id` (PK), `status` (`staging` \| `live` \| `retired`), `openjlpt_ref`, `templates_hash`, `spec_hash`, `summary` (`jsonb`), `created_at`, `promoted_at` |
-| `vocab` | Normalized OpenJLPT entries | `dataset_version`, `id` (PK), `openjlpt_id`, `jmdict_id`, `word`, `reading`, `romaji`, `meanings` (`text[]`), `role`, `conj_class`, `jlpt_level`, `noun_subtypes` (`text[]`), `is_transitive`, `is_intransitive` |
-| `grammar_templates` | Raw template metadata | `dataset_version`, `id` (PK), `written`, `jlpt_level`, `topics` (`text[]`), `description`, `source` (`jsonb`) |
-| `grammar_forms` | Expanded form variants | `dataset_version`, `id` (PK), `template_id`, `written`, `result_role`, `result_head_slot`, `result_features` (`jsonb`) |
-| `candidate_pools` | Deduplicated vocab pools | `dataset_version`, `id` (PK), `role`, `constraints` (`jsonb`) |
-| `pool_members` | Vocab membership in pools | `dataset_version`, `pool_id`, `vocab_id` (PK) |
-| `grammar_slots` | Ordered slots per form | `dataset_version`, `form_id`, `position` (PK), `slot_id` (UNIQUE per form), `role`, `surface`, `reading`, `lexeme_id`, `lexeme_inline` (`jsonb`), `pool_id`, `alias`, `features` (`jsonb`), `bundle_id`, `quiz_types` (`text[]`), `excluded_distractors` (`text[]`) |
-| `slot_grammar_candidates` | Valid nested forms per slot | `dataset_version`, `form_id`, `position`, `candidate_form_id` (PK) |
+| `dataset_versions` | Version registry & atomic promotion | Provenance hashes (`openjlpt_ref`, `templates_hash`, `spec_hash`) and `summary` support pre-promotion audits, while `created_at` and `promoted_at` order rollback and pruning history. |
+| `vocab` | Normalized OpenJLPT entries | Stores `reading`, `romaji`, and `meanings` for display and grading, while `noun_subtypes` and transitivity flags preserve linguistic constraints without re-parsing raw OpenJLPT tags. |
+| `grammar_templates` | Raw template metadata | Keeps display metadata (`written`, `description`) and the original `source` JSON so expanded forms stay traceable to their authored template. |
+| `grammar_forms` | Expanded form variants | Captures resolved output grammar (`result_head_slot`, `result_features`) so nesting logic knows how the whole pattern behaves inside another slot. |
+| `candidate_pools` | Shared vocab pools | Records the `constraints` JSON that generated the pool so pool membership remains self-describing and auditable. |
+| `pool_members` | Vocab membership in pools | Pure join table letting multiple slots share one vocab list instead of duplicating candidate rows per form. |
+| `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), and stores `quiz_types` and `excluded_distractors` to prevent ambiguous blanks. |
+| `slot_grammar_candidates` | Valid nested forms per slot | Precomputed join table of compatible child forms so runtime nesting stays fast without re-evaluating grammar rules. |
 
 ### Indexes
 
-- `dataset_versions_single_live_idx`: Partial unique index `ON content.dataset_versions ((true)) WHERE status = 'live'` enforcing at most one `live` version.
-- `grammar_templates_version_jlpt_idx` on `grammar_templates(dataset_version, jlpt_level)`.
-- `grammar_forms_version_template_idx` on `grammar_forms(dataset_version, template_id)`.
-- `pool_members_version_vocab_idx` on `pool_members(dataset_version, vocab_id)`.
-- `slot_grammar_candidates_version_candidate_idx` on `slot_grammar_candidates(dataset_version, candidate_form_id)`.
+- **Enforce one live dataset (`dataset_versions_single_live_idx`):** Partial unique index (`WHERE status = 'live'`) guarantees at the database level that concurrent promotions can never leave two `live` versions active.
+- **Filter templates by JLPT level (`grammar_templates_version_jlpt_idx`):** Speeds up version-scoped queries and audits by `jlpt_level` without scanning every template in the dataset.
+- **Look up forms per template (`grammar_forms_version_template_idx`):** Indexes the `grammar_templates` foreign key so querying expanded variants for a template—or cascading deletes—avoids full table scans.
+- **Reverse-index vocab membership (`pool_members_version_vocab_idx`):** Indexes the non-leading `vocab_id` foreign key so Postgres can find all pools containing a word and cascade `vocab` deletes efficiently.
+- **Reverse-index nested candidates (`slot_grammar_candidates_version_candidate_idx`):** Indexes the non-leading `candidate_form_id` foreign key so Postgres can enforce referential integrity and cascade `grammar_forms` deletes without scanning all links.
 
 ## Atomic Dataset Promotion & Pruning
+
+Staging loads plus single-transaction promotion give zero-downtime refreshes so `backend/` never reads half-loaded or empty tables during a pipeline run. Locking `content.dataset_versions` in `EXCLUSIVE` mode alongside `dataset_versions_single_live_idx` guarantees concurrent promotions cannot leave zero or two `live` datasets. Keeping only the newest three retired versions bounds storage growth while preserving recent snapshots for quick rollback or inspection.
 
 Both lifecycle functions run with `SET search_path = content, pg_temp` and execute only for `pipeline_writer`:
 
 1. `data-pipeline/` inserts a `content.dataset_versions` row with `status = 'staging'`, then loads rows via pipelined `INSERT`.
 2. `content.promote_dataset_version(p_version_id text)` locks `content.dataset_versions` in `EXCLUSIVE` mode and verifies `p_version_id` is `staging`. It retires any existing `live` version and marks `p_version_id` as `live` inside one transaction.
-3. `backend/` polls `content.dataset_versions` for the `live` ID and swaps its in-memory snapshot atomically on change.
+3. `backend/` checks `content.dataset_versions` for the `live` ID via `cmd/api` polling or `cmd/lambda` lazy checks and swaps its snapshot.
 4. `content.prune_retired_versions(p_keep integer DEFAULT 3)` deletes older retired versions. `ON DELETE CASCADE` removes dependent rows across the seven child tables.
 
-## Local Seed & Verification
+## Local Seed & Schema Verification
 
-- [`supabase/seed.sql`](../supabase/seed.sql) loads `'seed-v1'` (`live`) with 10 N5 vocab items and 2 grammar templates (`n1-no-n2`, `v-hou-ga-ii`). It matches [`spec/examples/filled-grammar-sample.json`](../spec/examples/filled-grammar-sample.json).
-- [`supabase/tests/verify_schema.sql`](../supabase/tests/verify_schema.sql) tests seed counts, `backend_reader` read-only access, `anon`/`authenticated` denial, atomic promotion, and cascade pruning.
+- [`supabase/seed.sql`](../supabase/seed.sql) loads `'seed-v1'` (`live`) with 10 N5 vocab items and 2 grammar templates (`n1-no-n2`, `v-hou-ga-ii`), matching [`spec/examples/filled-grammar-sample.json`](../spec/examples/filled-grammar-sample.json).
+- [`supabase/tests/verify_schema.sql`](../supabase/tests/verify_schema.sql) runs inside a single `BEGIN ... ROLLBACK` transaction so it can test live Postgres constraints, permissions, and destructive lifecycle operations without dirtying seed data:
+  1. **Seed completeness:** Asserts every `content.*` table has rows after `supabase db reset`.
+  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 8 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
+  3. **PostgREST role isolation:** Verifies `anon` and `authenticated` cannot `SELECT` from `content.vocab`.
+  4. **Atomic promotion & single-live index:** Confirms direct insertion of a second `'live'` row fails, promoting `'test-v2'` retires `'seed-v1'` atomically, and invalid promotions (missing, retired, or already-live IDs) raise errors.
+  5. **Cascade pruning:** Verifies `content.prune_retired_versions(0)` deletes retired versions and cascades cleanly to child tables.
+- `ci-db.yml` also checks that `supabase/config.toml` excludes `"content"` from `[api].schemas`.
 
-## Future Syllabus Extension
+For exact reset and verification commands, see [`supabase/README.md`](../supabase/README.md).
 
-Later increments will add `syllabi`, `syllabus_units`, `vocab_syllabus_units`, and `grammar_syllabus_units`. This will place JLPT alongside textbooks like Genki and Minna no Nihongo.
+

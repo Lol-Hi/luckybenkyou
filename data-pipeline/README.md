@@ -72,7 +72,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
-- Builds deduplicated candidate pools and feature-aware nested grammar candidates (`slot_grammar_candidates`).
+- Builds shared candidate pools and feature-aware nested grammar candidates (`slot_grammar_candidates`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
 - Loads versioned staging datasets into Postgres and promotes them atomically after invariant checks.
 
@@ -83,5 +83,5 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 ### Later
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
-- Streamline part-of-speech slot matching contract with both vocabulary records and grammar forms
+- Standardize part-of-speech slot matching across vocabulary records and grammar forms
 - Support additional syllabi such as Minna no Nihongo and Genki.
