@@ -82,8 +82,24 @@ classDiagram
 
 ## Testing & Verification
 
-See [Testing & Verification in README.md](README.md) for exact commands.
-<!-- Add short notes on test strategy, fixtures, or invariants only if not covered in README.md. -->
+<!--
+  Explain WHY tests exist before linking to HOW to run them (keep this section diagram-free):
+  1. Test strategy & isolation bullets (offline fixtures, fakes, deterministic seeds, no live network).
+  2. Grouped coverage & invariants table (`Layer / Focus | Test File(s) | What It Guards Against`) phrased as regressions prevented rather than listing individual test function names.
+  3. CI-only and static verification gates (dead-code checks, drift checks, live DB or E2E runs skipped locally).
+  4. Closing link to README.md for exact run commands ("why before how").
+-->
+
+**Strategy & isolation:** 
+<!-- Bullet points to explain how tests run offline and deterministically (fakes, frozen fixtures, seed sweeps). -->
+
+| Layer / Focus | Test File(s) | What It Guards Against |
+|---|---|---|
+| <!-- Layer --> | [`path/to/test`](path/to/test) | <!-- Invariant or regression prevented --> |
+
+**CI-only & static gates:** <!-- Note checks that CI runs beyond local `just test` (drift checks, dead-code tools, DB/E2E containers). -->
+
+For exact run commands, see [Testing & Verification in README.md](README.md#testing--verification).
 
 ## Implemented Features
 

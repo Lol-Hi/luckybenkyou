@@ -406,7 +406,25 @@ sequenceDiagram
 
 ## Testing & Verification
 
-See [Testing & Verification in README.md](../../data-pipeline/README.md#testing--verification) for exact commands. Unit and golden tests (`tests/unit/`, `tests/golden/`) use frozen fixtures in `tests/fixtures/` with zero network calls. Integration tests (`tests/integration/test_postgres_load.py`) verify staging loads, diffs, and atomic promotion against local Supabase.
+**Strategy & isolation:** 
+- Unit and golden tests make zero network calls, using `httpx.MockTransport` for HTTP fetching and the frozen 27-entry [`openjlpt-n5-sample.json`](../../data-pipeline/tests/fixtures/openjlpt-n5-sample.json) fixture (covering all 21 conjugation classes). 
+- Integration tests run as a non-superuser `NOSUPERUSER NOBYPASSRLS` role inheriting `pipeline_writer` and read back under `SET LOCAL ROLE backend_reader` so permission bugs cannot hide behind superuser access.
+
+| Layer / Focus | Test File(s) | What It Guards Against |
+|---|---|---|
+| **Spec & models** | [`test_spec_and_models.py`](../../data-pipeline/tests/unit/test_spec_and_models.py) | Contract drift between `spec/` and Pydantic models, invalid slot unions, and broken JSON round-trips. |
+| **Fetch provenance** | [`test_fetch.py`](../../data-pipeline/tests/unit/test_fetch.py) | Live network calls, broken UTF-8 Japanese output, and missing provenance fallback when GitHub API rate-limits. |
+| **Vocab normalization** | [`test_vocab.py`](../../data-pipeline/tests/unit/test_vocab.py) | Unmapped OpenJLPT tags, dropped conjugation classes, and missing `する` suffixes on `vs` verbs. |
+| **Template expansion** | [`test_expand.py`](../../data-pipeline/tests/unit/test_expand.py) | Invalid feature bundles, broken fixed-lexeme lookup or inline fallback, and duplicate `form_id` collisions. |
+| **Pools, candidates & siblings** | [`test_pools_candidates_siblings.py`](../../data-pipeline/tests/unit/test_pools_candidates_siblings.py) | Grammatically invalid recursive nesting and ambiguous multiple-choice particle questions (ADR 0011 single-answer policy). |
+| **Contract validator** | [`test_validator.py`](../../data-pipeline/tests/unit/test_validator.py) | Checked-in templates drifting from JSON Schema/spec rules and corrupt artifacts reaching Postgres. |
+| **Loader unit & CLI guards** | [`test_postgres_load_unit.py`](../../data-pipeline/tests/unit/test_postgres_load_unit.py), [`test_cli_and_diff.py`](../../data-pipeline/tests/unit/test_cli_and_diff.py) | Accidental `COPY` regressions blocked by RLS, negative prune retention, unreadable diffs, and wasted work on misconfigured CLI flags. |
+| **Golden build snapshot** | [`test_golden_build.py`](../../data-pipeline/tests/golden/test_golden_build.py) | Unintended behavioral or serialization drift across the full build pipeline against `expected-n5-sample.json`. |
+| **Postgres integration** | [`test_postgres_load.py`](../../data-pipeline/tests/integration/test_postgres_load.py) | Broken foreign keys, least-privilege role denials, or non-atomic staging promotion against local Supabase. |
+
+**CI-only & static gates:** `ci-pipeline.yml` runs `ruff`, `pyright`, `vulture` dead-code checks, and spins up `postgres:17` to execute `@pytest.mark.integration`. Local `just test` skips Postgres integration and runs only `tests/unit` and `tests/golden`.
+
+For exact run commands, see [Testing & Verification in README.md](../../data-pipeline/README.md#testing--verification).
 
 ## Implemented Features
 

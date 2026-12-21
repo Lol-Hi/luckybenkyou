@@ -150,18 +150,7 @@ The backend provides two entrypoints because local development and serverless pr
 | Snapshot refresh | Background goroutine (`StartPolling`) | Per-request `withLazyReload` (`ReloadIfStale`) |
 | Shutdown | 10s graceful HTTP shutdown | Managed by Lambda runtime |
 
-Environment variables are validated at boot so misconfigured processes fail immediately:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `BACKEND_DB_URL` | *(required)* | Postgres connection string |
-| `PORT` | `8080` | HTTP listen port for `cmd/api` (`1`–`65535`) |
-| `DB_ROLE` | `""` | Optional Postgres role assumed per transaction |
-| `DB_MAX_CONNS` | `0` | Maximum `pgxpool` connections (`0` uses runtime default) |
-| `RELOAD_INTERVAL` | `30s` | Poll period (`cmd/api`) or lazy refresh TTL (`cmd/lambda`) |
-| `MAX_DEPTH` | `1` | Maximum recursive nesting depth for grammar slots |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated allowed origins (supports single-label `*` host wildcards) |
-| `LOG_LEVEL` | `info` | Structured `slog` level (`debug`, `info`, `warn`, `error`) |
+Environment variables are validated at boot so misconfigured processes fail immediately; see the [Backend Environment Variables table](../../backend/README.md#environment-variables).
 
 #### Loading & Validating from Postgres
 **Purpose:** Reads the `live` dataset from Postgres in read-only transactions and verifies conjugation rule compatibility before `content.Manager` publishes the snapshot.
@@ -323,7 +312,25 @@ classDiagram
 
 ## Testing & Verification
 
-See [Testing & Verification in README.md](../../backend/README.md#testing--verification) for exact commands. Golden tests verify all 318 conjugation rows in `spec/`, fuzz tests verify panic-freedom, handler tests validate OpenAPI contracts, and integration tests exercise `PostgresLoader` against local Supabase.
+**Strategy & isolation:** 
+- Co-located Go `*_test.go` files use small in-package fakes (no mocking frameworks) and injected fake clocks (`mgr.now`) so TTL tests never sleep. 
+- Tests also run explicit seed sweeps and validate directly against `spec/` CSVs and OpenAPI schemas via `kin-openapi`. 
+- `TestPostgresIntegrationSeedV1` self-skips when `BACKEND_TEST_DB_URL` is unset.
+
+| Layer / Focus | Test File(s) | What It Guards Against |
+|---|---|---|
+| **Config validation** | [`config_test.go`](../../backend/internal/config/config_test.go) | Misparsed environment variables, silent invalid defaults, and environment leakage across tests. |
+| **Conjugation golden, unit & furigana** | [`golden_test.go`](../../backend/internal/conjugation/golden_test.go), [`engine_test.go`](../../backend/internal/conjugation/engine_test.go), [`furigana_test.go`](../../backend/internal/conjugation/furigana_test.go) | Divergence from the 318 `spec/` golden rows, misaligned ruby readings on kana/compounds, and panics on reserved or malformed inputs. |
+| **Conjugation fuzz & benchmarks** | [`fuzz_test.go`](../../backend/internal/conjugation/fuzz_test.go), [`bench_test.go`](../../backend/internal/conjugation/bench_test.go) | Slice out-of-bounds panics on malformed UTF-8 or short stems, and hot-path allocation regressions. |
+| **Snapshot loader & manager** | [`loader_test.go`](../../backend/internal/content/loader_test.go), [`manager_test.go`](../../backend/internal/content/manager_test.go) | Corrupt DB datasets overwriting healthy live snapshots, `-race` swap bugs, stuck `nil` cold starts, and redundant Lambda DB polls. |
+| **Generator & blanker** | [`generator_test.go`](../../backend/internal/generator/generator_test.go), [`blanker_test.go`](../../backend/internal/blanker/blanker_test.go) | Non-deterministic seeds, unbounded recursion depth, ambiguous distractors (ADR 0011), and `typed` mode leaking choices. |
+| **HTTP API & OpenAPI contract** | [`handler_test.go`](../../backend/internal/api/handler_test.go) | Wire-level drift from `spec/openapi/quiz-api.v1.yaml` (200/400/404/503 plus RFC 7807 errors) and CORS wildcard bypasses. |
+| **Serverless Lambda adapter** | [`main_test.go`](../../backend/cmd/lambda/main_test.go) | Broken API Gateway v2 proxy wiring, unbounded serverless connection pools, and missing 503 degradation on DB outages. |
+| **Postgres integration** | [`integration_test.go`](../../backend/internal/api/integration_test.go) | Broken `sqlc` queries, `backend_reader` permission denials, and end-to-end DB-to-HTTP contract mismatches on `seed-v1`. |
+
+**CI-only & static gates:** `ci-backend.yml` checks generated-code drift (`go generate` plus `sqlc generate` with `git diff --exit-code`) and runs `go vet` and `golangci-lint`. It also runs `go test -count=1 -race` against `postgres:17`, and builds both binaries plus the container image.
+
+For exact run commands, see [Testing & Verification in README.md](../../backend/README.md#testing--verification).
 
 ## Implemented Features
 

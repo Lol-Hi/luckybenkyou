@@ -227,11 +227,22 @@ flowchart TD
 
 ## Testing & Verification
 
-See [Setup in README.md](../../apps/README.md#local) for workspace commands, plus [`web/README.md`](../../apps/web/README.md), [`packages/api-client/README.md`](../../packages/api-client/README.md), [`packages/quiz-core/README.md`](../../packages/quiz-core/README.md), and [`mobile/README.md`](../../apps/mobile/README.md).
+**Strategy & isolation:** 
+- Automated frontend tests run with zero live Go backend. 
+- Web shares one typed **MSW v2** mock layer ([`apps/web/src/mocks/handlers.ts`](../../apps/web/src/mocks/handlers.ts)) across Vitest/jsdom (`onUnhandledRequest: "error"` fails unexpected network calls) and Playwright Chromium (`VITE_USE_MOCKS=true`). 
+- Mobile aliases `react-native` to [`react-native-stub.ts`](../../apps/mobile/src/__tests__/react-native-stub.ts) so logic, settings, and offline catalog tests run in Node without Metro or simulators.
 
-- **Quiz Core (`packages/quiz-core/`):** Vitest unit tests verify answer normalization, grading, count validation, error formatting, and session transitions (`pnpm --filter @luckybenkyou/quiz-core test`).
-- **Web (`apps/web/`):** Vitest and React Testing Library test components against `MSW`, and Playwright runs browser end-to-end specs with `VITE_USE_MOCKS=true`.
-- **Mobile (`apps/mobile/`):** Vitest stubs `react-native` so furigana tokenization, offline mock filtering, and settings persistence run as fast Node unit tests without a simulator.
+| Layer / Focus | Test File(s) | What It Guards Against |
+|---|---|---|
+| **API client contract** | [`packages/api-client/`](../../packages/api-client/README.md) | OpenAPI TypeScript drift and type mismatches (verified via codegen drift check, ESLint, and `tsc` rather than runtime unit tests). |
+| **Shared quiz core** | [`quiz-core.test.ts`](../../packages/quiz-core/src/__tests__/quiz-core.test.ts) | Japanese normalization bugs (NFKC and full-width spaces), illegal state transitions, count validation priority, and unreadable API error copy. |
+| **Web component integration** | [`App.test.tsx`](../../apps/web/src/__tests__/App.test.tsx) | Broken React + TanStack Query + `quiz-core` wiring, missing `<ruby>` furigana or `aria-invalid` semantics, and failed 503 retry recovery. |
+| **Web browser E2E** | [`quiz.spec.ts`](../../apps/web/tests/e2e/quiz.spec.ts) | Real Chromium bundling, service-worker interception, and visibility issues that jsdom cannot reproduce. |
+| **Mobile unit & offline catalog** | [`furigana.test.ts`](../../apps/mobile/src/__tests__/furigana.test.ts), [`mockApi.test.ts`](../../apps/mobile/src/__tests__/mockApi.test.ts), [`settings.test.ts`](../../apps/mobile/src/__tests__/settings.test.ts) | Broken native ruby wrapping or screen-reader labels, offline catalog drift from `quiz-core`, and crashes from corrupt `AsyncStorage` or URLs. |
+
+**CI-only & static gates:** `ci-js.yml` verifies OpenAPI client drift (`@luckybenkyou/api-client gen` plus `git diff --exit-code`), ESLint, `tsc`, and Knip (`apps/web/knip.json` and `apps/mobile/knip.json`). It also builds production bundles and runs Playwright Chromium E2E, which root `just test` skips.
+
+For exact workspace commands, see [Setup in README.md](../../apps/README.md#local) along with [`web/README.md`](../../apps/web/README.md), [`packages/api-client/README.md`](../../packages/api-client/README.md), [`packages/quiz-core/README.md`](../../packages/quiz-core/README.md), and [`mobile/README.md`](../../apps/mobile/README.md).
 
 ## Implemented Features
 
