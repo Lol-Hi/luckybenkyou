@@ -47,9 +47,9 @@ just dev
 
 | Component | Path | Main Features | Dev Guide | Roadmap |
 |---|---|---|---|---|
-| Data Pipeline | [`data-pipeline/`](data-pipeline/README.md) | Cleans OpenJLPT vocab, expands templates, validates, and promotes datasets | [dev-guide](data-pipeline/dev-guide.md) | [Roadmap](data-pipeline/README.md#roadmap) |
-| Backend | [`backend/`](backend/README.md) | Serves `/v1/*` REST API with in-memory snapshots and runtime conjugation | [dev-guide](backend/dev-guide.md) | [Roadmap](backend/README.md#roadmap) |
-| Frontend & Apps | [`apps/`](apps/README.md) | React web and Expo mobile quiz clients sharing TS packages | [dev-guide](apps/dev-guide.md) | [Roadmap](apps/README.md#roadmap) |
+| Data Pipeline | [`data-pipeline/`](data-pipeline/README.md) | Cleans OpenJLPT vocab, expands templates, validates, and promotes datasets | [dev-guide](docs/dev-guides/data-pipeline.md) | [Roadmap](data-pipeline/README.md#roadmap) |
+| Backend | [`backend/`](backend/README.md) | Serves `/v1/*` REST API with in-memory snapshots and runtime conjugation | [dev-guide](docs/dev-guides/backend.md) | [Roadmap](backend/README.md#roadmap) |
+| Frontend & Apps | [`apps/`](apps/README.md) | React web and Expo mobile quiz clients sharing TS packages | [dev-guide](docs/dev-guides/apps.md) | [Roadmap](apps/README.md#roadmap) |
 
 Supporting components:
 

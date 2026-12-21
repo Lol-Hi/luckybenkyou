@@ -64,21 +64,21 @@ sequenceDiagram
 
 - **Snapshot Sync:** `backend/` loads the `live` `content.*` dataset from `supabase/` at startup or when `RELOAD_INTERVAL` expires.
 - **Quiz Serving:** `backend/` handles `POST /v1/quizzes` from memory with zero database round-trips.
-- **Internal Details:** See [Quiz Request Lifecycle in `backend/dev-guide.md`](../backend/dev-guide.md#quiz-request-lifecycle) for handler, generator, conjugator, and blanker steps.
+- **Internal Details:** See [Quiz Request Lifecycle in `docs/dev-guides/backend.md`](dev-guides/backend.md#quiz-request-lifecycle) for handler, generator, conjugator, and blanker steps.
 
 ## Components
 
 ### Data Pipeline & Database
 `data-pipeline/` fetches OpenJLPT vocabulary, expands raw templates into canonical feature bundles, computes pools and nested candidates, and validates against `spec/`. It loads versioned rows into Postgres `content.*` staging and promotes them atomically.
-See [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) and [`docs/data-model.md`](data-model.md).
+See [`docs/dev-guides/data-pipeline.md`](dev-guides/data-pipeline.md) and [`docs/data-model.md`](data-model.md).
 
 ### Backend & Conjugation Engine
 `backend/` serves `/v1/health`, `/v1/meta`, and `/v1/quizzes` via `cmd/api` locally or `cmd/lambda` in production. Its conjugation engine compiles `spec/conjugation/` rules at codegen time and validates snapshots on load.
-See [`backend/dev-guide.md`](../backend/dev-guide.md).
+See [`docs/dev-guides/backend.md`](dev-guides/backend.md).
 
 ### Frontend & Shared Packages
 `apps/web/` (React + Vite) and `apps/mobile/` (Expo) share generated OpenAPI types in `packages/api-client/` and pure session/grading helpers in `packages/quiz-core/`. Both apps support mock/offline modes when the Go API is not running.
-See [`apps/dev-guide.md`](../apps/dev-guide.md).
+See [`docs/dev-guides/apps.md`](dev-guides/apps.md).
 
 ### Shared Contracts
 [`spec/`](../spec/README.md) is the read-only contract boundary across Python, Go, and TypeScript. Changes follow [ADR 0012](adr/0012-contract-change-process.md) and are validated with `just spec-check`.
