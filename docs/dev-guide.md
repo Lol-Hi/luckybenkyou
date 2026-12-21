@@ -73,7 +73,6 @@ sequenceDiagram
     API->>+DB: Load live<br/>dataset_version
     DB-->>-API: Content snapshot
     Client->>+API: POST /v1/quizzes<br/>(level, topics,<br/>seed)
-    Note right of API: Zero DB round-trips<br/>during quiz assembly
     API-->>-Client: 200 OK (Quiz JSON)
 ```
 *Cross-component boundary showing offline snapshot loading from Postgres and in-memory quiz serving.*

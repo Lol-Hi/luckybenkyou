@@ -70,7 +70,7 @@ classDiagram
 *Stage-scoped input and output models for this sub-component (≤20 words).*
 *Note: Explicitly disclose any omitted subclasses, fields populated later, or temporary implementation caveats.*
 
-1. <!-- Step 1 referencing the exact function and file in real call order. -->
+1. <!-- Step 1 referencing the exact function and file in real call order. Disclose any omitted subclasses, fields populated later, or caveats in prose below the caption. -->
 2. <!-- Step 2 explaining what happens and why in simple English. -->
 
 #### <Optional Sub-Stage Name>

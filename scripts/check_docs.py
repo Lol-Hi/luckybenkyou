@@ -22,7 +22,6 @@ ALLOWED_MERMAID = ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", 
 MAX_DIAGRAM_LABEL_LINES = 3
 MAX_DIAGRAM_LINE_CHARS = 20
 MAX_FLOWCHART_LINE_CHARS = 15
-MAX_CLASS_NOTE_LINE_CHARS = 40
 MAX_CAPTION_WORDS = 20
 MAX_SENTENCES_PER_PARAGRAPH = 3
 MAX_WORDS_PER_SENTENCE = 20
@@ -112,7 +111,6 @@ _SEQ_CONTROL_PREFIXES = (
     "loop ",
     "alt ",
     "else",
-    "Note ",
     "activate ",
     "deactivate ",
     "%%",
@@ -254,6 +252,10 @@ def _find_mermaid_syntax_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> li
         errors.append(f"{rel_f}:{start}: disallowed mermaid type '{hdr}'")
     if "\\n" in block.raw:
         errors.append(f"{rel_f}:{start}: literal \\n found in mermaid block")
+    if any(re.match(r"^note\b", line, re.IGNORECASE) for line in block.lines):
+        errors.append(
+            f"{rel_f}:{start}: Mermaid note blocks are forbidden; move notes into surrounding prose"
+        )
 
     opens = sum(
         1
@@ -283,35 +285,15 @@ def _find_mermaid_syntax_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> li
     return errors
 
 
-_CLASS_NOTE_RE = re.compile(r'^note\s+for\s+\S+\s+"(.*)"$', re.IGNORECASE)
-
-
 def _find_mermaid_label_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> list[str]:
     errors: list[str] = []
     start = block.start_line
-    is_class = bool(block.lines and block.lines[0].startswith("classDiagram"))
     is_box_diagram = bool(
         block.lines and block.lines[0].startswith(("flowchart", "stateDiagram-v2"))
     )
     max_chars = MAX_FLOWCHART_LINE_CHARS if is_box_diagram else MAX_DIAGRAM_LINE_CHARS
-    filtered_lines: list[str] = []
 
-    for raw_line in block.raw.splitlines():
-        if is_class:
-            note_match = _CLASS_NOTE_RE.match(raw_line.strip())
-            if note_match:
-                for seg in re.split(r"<br\s*/?>", note_match.group(1)):
-                    stripped = seg.strip()
-                    if len(stripped) > MAX_CLASS_NOTE_LINE_CHARS:
-                        errors.append(
-                            f"{rel_f}:{start}: class note line >{MAX_CLASS_NOTE_LINE_CHARS} chars "
-                            f"({len(stripped)}): '{stripped}'"
-                        )
-                continue
-        filtered_lines.append(raw_line)
-
-    scan_raw = "\n".join(filtered_lines)
-    for m in re.finditer(r"\"`?(.*?)`?\"", scan_raw, re.DOTALL):
+    for m in re.finditer(r"\"`?(.*?)`?\"", block.raw, re.DOTALL):
         label_lines = [
             seg.strip()
             for line in m.group(1).splitlines()
@@ -393,12 +375,8 @@ def _find_mermaid_explanation_errors(
     rel_f: pathlib.Path, lines: list[str], cap_idx: int
 ) -> list[str]:
     p_idx = cap_idx + 1
-    while p_idx < len(lines):
-        stripped = lines[p_idx].strip()
-        if not stripped or (stripped.startswith("*") and stripped.endswith("*")):
-            p_idx += 1
-            continue
-        break
+    while p_idx < len(lines) and not lines[p_idx].strip():
+        p_idx += 1
     if p_idx >= len(lines):
         return [f"{rel_f}:{cap_idx + 1}: expected explanation below diagram caption"]
     first = lines[p_idx].strip()

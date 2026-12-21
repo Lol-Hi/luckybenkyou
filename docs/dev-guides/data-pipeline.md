@@ -116,7 +116,6 @@ classDiagram
         +conj_class: str
         +role: str
     }
-    note for VocabRecord "BaseVocabRecord omits openjlpt_id,<br/>jmdict_id, and jlpt_level here."
 
     class NounRecord {
         +role: "Noun"
@@ -149,8 +148,8 @@ classDiagram
     VocabRecord <|-- AdverbRecord
 ```
 *Normalized `VocabRecord` union and role-specific subclasses produced by `process/vocab.py`.*
-*Note: Base metadata fields `openjlpt_id`, `jmdict_id`, and `jlpt_level` are omitted from `VocabRecord` above for clarity.*
 
+- **Omitted base metadata:** `openjlpt_id`, `jmdict_id`, and `jlpt_level` are omitted from `VocabRecord` in the diagram above for clarity.
 - **Contract check:** `validate_vocab()` checks that no duplicate record IDs exist and every `conj_class` appears in `spec.supported_classes`.
 
 #### 2. Template Loading & Pre-Validation
@@ -216,9 +215,8 @@ classDiagram
     GrammarTemplate o--> "1" Result : result
 ```
 *Hand-authored `GrammarTemplate` model showing its core `slots` and `result` structure.*
-*Note: The four inflectable role slots (`NounSlot`, `VerbSlot`, `AdjectiveSlot`, and `AdverbSlot`) are omitted above for clarity.*
 
-- **`slots`:** Ordered pattern pieces, including particles (`ParticleSlot`), literal fixed text for the grammar template (`FixedSurfaceSlot`), fixed words that still conjugate (`FixedLexemeSlot`), and four inflectable role slots (`NounSlot`, `VerbSlot`, `AdjectiveSlot`, `AdverbSlot`).
+- **`slots`:** Ordered pattern pieces, including particles (`ParticleSlot`), literal fixed text for the grammar template (`FixedSurfaceSlot`), fixed words that still conjugate (`FixedLexemeSlot`), and four inflectable role slots omitted from the diagram above (`NounSlot`, `VerbSlot`, `AdjectiveSlot`, `AdverbSlot`).
 - **`result`:** Declares the grammatical properties of the whole pattern using either `FollowResult` (copying a head slot) or `ExplicitResult` (setting a fixed role and form).
 
 #### 3. Candidate Pooling
@@ -313,9 +311,8 @@ classDiagram
     ExpandedResult o--> "1" FeatureBundle : features
 ```
 *Stage-scoped `ExpandedGrammarForm` output produced by `process/expand.py`.*
-*Note: `grammar_candidates` and `excluded_distractors` start empty (`[]`) here and are populated in the next step.*
 
-Allowed `FeatureBundle` values from [`models/filled.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/filled.py):
+In this stage, `grammar_candidates` and `excluded_distractors` start empty (`[]`) and are populated in the next step. Allowed `FeatureBundle` values from [`models/filled.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/filled.py):
 
 | Field | Allowed values |
 |---|---|
@@ -355,7 +352,8 @@ classDiagram
     ExpandedSlot --> "*" ExpandedGrammarForm : grammar_candidates
 ```
 *Cross-model links populated on `ExpandedSlot` by `process/candidates.py`.*
-*Note: Vocabulary pools (`pools.py`) and nested grammar candidates (`candidates.py`) use separate matching code paths today and will be unified in a future increment.*
+
+Today, vocabulary pools (`pools.py`) and nested grammar candidates (`candidates.py`) use separate matching code paths and will be unified in a future increment.
 
 Multiple templates can share identical surrounding slots and differ only at one particle position (such as `は` vs. `が`). `populate_excluded_distractors()` records those valid alternative surfaces in `excluded_distractors` so quiz generation never offers a valid sibling particle as a wrong answer.
 

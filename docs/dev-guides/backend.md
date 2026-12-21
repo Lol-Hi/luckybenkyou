@@ -37,12 +37,9 @@ sequenceDiagram
         participant Loader as PostgresLoader
     end
 
-    Note over Mgr,Loader: Reload lifecycle updates cache
     Mgr->>+Loader: Check & load live
     Loader-->>-Mgr: Validated *Snapshot
     Mgr->>Mgr: Swap active pointer
-
-    Note over API,Mgr: Quiz lifecycle reads cache
     API->>+Mgr: Current() (no DB)
     Mgr-->>-API: Active *Snapshot
 ```
@@ -96,10 +93,10 @@ classDiagram
     Form "1" --> "*" Slot : Slots
 ```
 *In-memory `Snapshot` domain graph stored inside `content.Manager`.*
-*Note: Lookup maps (`FormsByLevel`, `FormsByID`), `InlineLexeme`, and leaf metadata fields (`Topics`, `Levels`, `Alias`, `ExcludedDistractors`, `GrammarCandidates`) are omitted for readability.*
 
 - **Pre-indexed lookups (`Snapshot` & `Pool`):** Group forms by JLPT level and word pools by ID so quiz generation needs no runtime scans or database queries.
 - **Validated sentence templates (`Form` & `Slot`):** Store pre-parsed conjugation bundles and quiz eligibility so invalid rules never reach `generator`.
+- **Omitted fields:** The diagram omits lookup maps (`FormsByLevel`, `FormsByID`), `InlineLexeme`, and leaf metadata fields (`Topics`, `Levels`, `Alias`, `ExcludedDistractors`, `GrammarCandidates`) for readability.
 
 ### Startup & Snapshot Reload Lifecycle
 
@@ -307,9 +304,6 @@ classDiagram
 ```
 *Stage output transition from `GeneratedItem` to `BlankedItem`.*
 *Note: `FilledSlot` fields on `GeneratedItem` are omitted; `BlankHint` is populated only for `form` blanks and `Choices` only in `multiple_choice` mode.*
-
-- **Output shape:** `Blank()` converts each `GeneratedItem` into display `Segments` and one `BlankSpec` for `api.Server` to serialize.
-
 
 ## Testing & Verification
 
