@@ -51,7 +51,7 @@ flowchart LR
     Client -->|"live mode"| Backend["`backend/
     (Go API)`"]
     Client -.->|"mock mode"| MSW["`MSW
-    (web/src/mocks/)`"]
+    (src/mocks/)`"]
     Mob -->|"live mode"| Client
     Mob -.->|"offline demo"| MockApi["`mockApi.ts
     (5 N5 items)`"]
@@ -138,9 +138,9 @@ classDiagram
 ```mermaid
 stateDiagram-v2
     state "Set up new quiz" as Setup
-    state "Answer a question" as Answering
-    state "Review answer result" as Reviewed
-    state "View quiz summary" as Summary
+    state "Answer a<br/>question" as Answering
+    state "Review answer<br/>result" as Reviewed
+    state "View quiz<br/>summary" as Summary
     state ans_choice <<choice>>
     state rev_choice <<choice>>
 
@@ -172,9 +172,11 @@ flowchart TD
     subgraph web["apps/web/src/"]
         Main["main.tsx"] --> App["App.tsx"]
         App -->|"!session"| Setup["QuizSetup.tsx"]
-        App -->|"answering / reviewed"| Runner["QuizRunner.tsx"]
+        App -->|"`answering /
+        reviewed`"| Runner["QuizRunner.tsx"]
         App -->|"completed"| Summary["QuizSummary.tsx"]
-        Runner --> Furigana["FuriganaSentence.tsx"]
+        Runner --> Furigana["`Furigana
+        Sentence.tsx`"]
         Summary --> Furigana
     end
 ```
@@ -194,15 +196,17 @@ flowchart TD
 flowchart TD
     subgraph mob["apps/mobile/"]
         Layout["`app/_layout.tsx
-        (Stack & stores)`"] --> Setup["`app/index.tsx
+        (Stack, stores)`"] --> Setup["`app/index.tsx
         (Setup)`"]
         Layout --> Quiz["`app/quiz.tsx
         (Quiz)`"]
         Layout --> Summary["`app/summary.tsx
         (Summary)`"]
-        Layout --> Settings["`app/settings.tsx
+        Layout --> Settings["`app/
+        settings.tsx
         (Settings)`"]
-        Quiz --> Furigana["FuriganaSentence.tsx"]
+        Quiz --> Furigana["`Furigana
+        Sentence.tsx`"]
         Summary --> Furigana
     end
 ```

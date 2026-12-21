@@ -6,17 +6,20 @@ The `data-pipeline/` (`luckybenkyou_pipeline`) package fetches OpenJLPT vocabula
 
 ```mermaid
 flowchart LR
-    OpenJLPT["OpenJLPT"] --> Fetch["fetch/openjlpt.py"]
+    OpenJLPT["OpenJLPT"] --> Fetch["`fetch/
+    openjlpt.py`"]
     SpecDir["spec/"] --> Spec["spec.py"]
     Tpl["`templates/
-    grammar/`"] --> Build["process/build.py"]
+    grammar/`"] --> Build["`process/
+    build.py`"]
 
     subgraph dp["data-pipeline/"]
         Fetch --> Build
         Spec --> Build
         Spec --> Val["`validate/
         validator.py`"]
-        Build --> Load["load/postgres.py"]
+        Build --> Load["`load/
+        postgres.py`"]
     end
 
     Load --> DB[("`supabase/

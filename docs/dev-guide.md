@@ -11,7 +11,8 @@ flowchart TD
     OpenJLPT["OpenJLPT"] --> DP["`data-pipeline/
     (Python)`"]
     Spec["`spec/
-    (Contracts & Rules)`"] --> DP
+    (Contracts &
+    Rules)`"] --> DP
     Spec --> BE["`backend/
     (Go)`"]
     Spec --> APIClient

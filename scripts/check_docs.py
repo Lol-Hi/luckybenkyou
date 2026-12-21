@@ -21,6 +21,7 @@ ALLOWED_MERMAID = ("flowchart", "sequenceDiagram", "classDiagram", "erDiagram", 
 
 MAX_DIAGRAM_LABEL_LINES = 3
 MAX_DIAGRAM_LINE_CHARS = 20
+MAX_FLOWCHART_LINE_CHARS = 15
 MAX_CLASS_NOTE_LINE_CHARS = 40
 MAX_CAPTION_WORDS = 20
 MAX_SENTENCES_PER_PARAGRAPH = 3
@@ -289,6 +290,10 @@ def _find_mermaid_label_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> lis
     errors: list[str] = []
     start = block.start_line
     is_class = bool(block.lines and block.lines[0].startswith("classDiagram"))
+    is_box_diagram = bool(
+        block.lines and block.lines[0].startswith(("flowchart", "stateDiagram-v2"))
+    )
+    max_chars = MAX_FLOWCHART_LINE_CHARS if is_box_diagram else MAX_DIAGRAM_LINE_CHARS
     filtered_lines: list[str] = []
 
     for raw_line in block.raw.splitlines():
@@ -307,16 +312,20 @@ def _find_mermaid_label_errors(rel_f: pathlib.Path, block: _MermaidBlock) -> lis
 
     scan_raw = "\n".join(filtered_lines)
     for m in re.finditer(r"\"`?(.*?)`?\"", scan_raw, re.DOTALL):
-        label_lines = [x.strip() for x in m.group(1).splitlines()]
+        label_lines = [
+            seg.strip()
+            for line in m.group(1).splitlines()
+            for seg in re.split(r"<br\s*/?>", line)
+        ]
         if len(label_lines) > MAX_DIAGRAM_LABEL_LINES:
             errors.append(
                 f"{rel_f}:{start}: node/edge label exceeds "
                 f"{MAX_DIAGRAM_LABEL_LINES} lines: {label_lines}"
             )
         for label_line in label_lines:
-            if len(label_line) > MAX_DIAGRAM_LINE_CHARS:
+            if len(label_line) > max_chars:
                 errors.append(
-                    f"{rel_f}:{start}: label line >{MAX_DIAGRAM_LINE_CHARS} chars "
+                    f"{rel_f}:{start}: label line >{max_chars} chars "
                     f"({len(label_line)}): '{label_line}'"
                 )
     return errors

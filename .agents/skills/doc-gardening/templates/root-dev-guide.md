@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart TD
-    %% Use component subgraphs and Markdown strings with literal newlines (<=20 chars/line)
+    %% Use component subgraphs and Markdown strings with literal newlines (<=15 chars/line)
     %% Every arrow must reflect a real build-time or runtime dependency; split into overview + detail if needed.
     A["data-pipeline/"] --> DB[("supabase/")]
     DB --> B["backend/"]

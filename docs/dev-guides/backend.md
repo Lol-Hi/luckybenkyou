@@ -10,9 +10,9 @@ flowchart RL
     content.*`")] --> Sync["`1. Startup &
     Snapshot Reload`"]
     Sync -->|"updates cache"| Mem["`In-Memory Cache
-    (content.Manager)`"]
-    Mem -->|"reads (no DB)"| Serve["`2. Quiz Request
-    Serving (api.Server)`"]
+    content.Manager`"]
+    Mem -->|"reads (no DB)"| Serve["`2. Quiz Serving
+    (api.Server)`"]
     Serve --> Client["Web / Mobile"]
 ```
 *How `content.Manager` buffers Postgres snapshots in memory between reload triggers and HTTP quiz serving.*
@@ -231,20 +231,21 @@ Conjugation rules are compiled from all three `spec/` YAML files at build time s
 
 ```mermaid
 flowchart LR
-    Specs["`spec/forms.yaml,
-    steps.yaml,
-    rules.yaml`"] -->|"go generate"| Rules["rules_gen.go"]
+    Specs["`spec/forms,
+    steps & rules
+    (.yaml)`"] -->|"go generate"| Rules["rules_gen.go"]
     In["`word, reading,
-    role, conjClass,
+    role, class,
     Bundle`"] --> Val["Validate input"]
     subgraph conj["conjugation/"]
         Rules --> Val
         Val --> Steps["Resolve steps"]
-        Steps --> Apply["Apply rule steps"]
+        Steps --> Apply["Apply rules"]
         Apply --> Split["Split furigana"]
     end
-    Split --> Out["`Result {Surface,
-    Reading, Segments}`"]
+    Split --> Out["`Result {Surface
+    Reading,
+    Segments}`"]
 ```
 *Build-time rule codegen and runtime conjugation pipeline from input validation to furigana alignment.*
 
