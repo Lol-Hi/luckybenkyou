@@ -1,0 +1,246 @@
+# Frontend Developer Guide
+
+This guide explains how the shared TypeScript packages (`packages/api-client/`, `packages/quiz-core/`) and the web (`apps/web/`) and mobile (`apps/mobile/`) clients work together. For the full system overview, see [System Developer Guide](../dev-guide.md).
+
+## Overview
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class OpenAPI["spec/openapi/"]
+    namespace pkgs {
+        class ApiClient["api-client/"]
+        class QuizCore["quiz-core/"]
+    }
+    namespace clients {
+        class Web["web/"]
+        class Mobile["mobile/"]
+    }
+    OpenAPI ..> ApiClient : generates types
+    QuizCore ..> ApiClient : types only
+    Web --> ApiClient
+    Web --> QuizCore
+    Mobile --> ApiClient
+    Mobile --> QuizCore
+```
+*Workspace dependencies connecting OpenAPI contracts, shared packages, and frontend apps.*
+
+This guide follows bottom-up dependency layers, starting with shared TypeScript packages and moving to the web and mobile clients, matching the dependency diagram above.
+
+- **API Client (`packages/api-client/`):** Wraps `/v1/*` HTTP calls using types generated from `spec/openapi/quiz-api.v1.yaml`.
+- **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
+- **Web App (`apps/web/`):** Renders the browser quiz in React with HTML `<ruby>` furigana and optional network mocks.
+- **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with persisted device settings and native furigana layout.
+
+```mermaid
+flowchart LR
+    subgraph apps["apps/"]
+        Web["`web/
+        (React UI)`"]
+        Mob["`mobile/
+        (iOS & Android)`"]
+    end
+    subgraph pkgs["packages/"]
+        Client["`api-client/
+        (HTTP client)`"]
+    end
+    Web --> Client
+    Client -->|"live mode"| Backend["`backend/
+    (Go API)`"]
+    Client -.->|"mock mode"| MSW["`MSW
+    (web/src/mocks/)`"]
+    Mob -->|"live mode"| Client
+    Mob -.->|"offline demo"| MockApi["`mockApi.ts
+    (5 N5 items)`"]
+```
+*Runtime transport paths showing live Go API calls versus local mock or offline adapters.*
+
+- **Web Live Mode:** `web/src/lib/api.ts` sends requests through `api-client/` to the Go backend; in local dev, `web/vite.config.ts` proxies `/v1` requests to `http://localhost:8080`.
+- **Web Mock Mode:** When browser mocking is enabled, `web/src/main.tsx` starts Mock Service Worker (`MSW`), which intercepts `/v1/*` requests from `api-client/` before they leave the browser.
+- **Mobile Live vs. Offline Mode:** `resolveQuizClient` in `mobile/app/index.tsx` sends requests through `api-client/` to the configured server URL, or skips HTTP for `mobile/src/lib/mockApi.ts` in offline demo mode.
+
+## Sub-Components
+
+### API Client (`packages/api-client/`)
+
+**Purpose:** Gives web and mobile one shared, type-safe way to call the Quiz API and handle failures predictably.
+
+**Key files:** [`packages/api-client/src/index.ts`](../../packages/api-client/src/index.ts), [`packages/api-client/src/gen/schema.d.ts`](../../packages/api-client/src/gen/schema.d.ts)
+
+`createQuizApiClient(baseUrl, options)` exposes three async methods: 
+- `getHealth()` for `GET /v1/health`
+- `getMeta()` for `GET /v1/meta`
+- `createQuiz(request)` for `POST /v1/quizzes` 
+
+It turns any non-OK HTTP status or server error payload into a single `QuizApiError` so callers never inspect raw responses. By default, it looks up `globalThis.fetch` lazily on each call so local browser mocks and test runners can intercept requests after imports run.
+
+### Shared Quiz Core (`packages/quiz-core/`)
+
+**Purpose:** Keeps Japanese answer grading, input validation, and session transitions identical across web and mobile.
+
+**Key files:** [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts)
+
+`packages/quiz-core/` has zero browser DOM, React, or React Native dependencies and imports only TypeScript types from `@luckybenkyou/api-client`. Isolating pure quiz logic here guarantees both apps grade answers and run sessions the same way, while letting unit tests run fast without a browser or simulator.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class QuizSessionStatus {
+        <<enumeration>>
+        "answering"
+        "reviewed"
+        "completed"
+    }
+    class QuizSessionState {
+        +quiz: Quiz
+        +currentIndex: number
+    }
+    class QuizItemResult {
+        +formId: string
+        +blankId: string
+        +userAnswer: string
+        +normalizedAnswer: string
+        +expectedAnswer: string
+        +expectedKana: string
+        +isCorrect: boolean
+        +item: QuizItem
+    }
+    class QuizSummary {
+        +total: number
+        +answered: number
+        +correct: number
+        +accuracy: number
+        +accuracyPercent: number
+    }
+    class BlankFill {
+        +text: string
+        +state: "correct" | "incorrect" | "neutral"
+    }
+    QuizSessionState --> QuizSessionStatus : status
+    QuizSessionState "1" *-- "0..*" QuizItemResult : results
+    QuizSummary "1" o-- "0..*" QuizItemResult : results
+    QuizItemResult ..> BlankFill : builds
+```
+*Domain models and immutable state structures exported by `packages/quiz-core/src/index.ts`.*
+
+1. **Japanese Answer Checking:** Standardizes full-width and half-width Unicode characters via `NFKC`, trims extra spaces, and accepts either the written answer or its kana reading.
+2. **Immutable Session Updates:** `createQuizSession()`, `submitAnswer()`, and `nextQuestion()` return fresh session snapshots as learners start, answer, and advance through a quiz.
+3. **Shared UI Labels & Validation:** Provides standard topic, quiz type, and mode labels, `OPENJLPT_ATTRIBUTION`, `validateQuizCount()`, and `formatQuizApiError()` so both clients show consistent copy and error messages.
+
+`quiz-core` does not run a UI loop itself; instead, it exports the transition functions (`createQuizSession`, `submitAnswer`, `nextQuestion`) that advance `QuizSessionState` as each app drives the learner flow below:
+
+```mermaid
+stateDiagram-v2
+    state "Set up new quiz" as Setup
+    state "Answer a question" as Answering
+    state "Review answer result" as Reviewed
+    state "View quiz summary" as Summary
+    state ans_choice <<choice>>
+    state rev_choice <<choice>>
+
+    [*] --> Setup
+    Setup --> Answering : Start quiz
+    Answering --> ans_choice
+    ans_choice --> Reviewed : [submit answer]
+    ans_choice --> Setup : [reset quiz]
+    Reviewed --> rev_choice
+    rev_choice --> Summary : [all answered]
+    rev_choice --> Answering : [questions left]
+    rev_choice --> Setup : [reset quiz]
+    Summary --> Setup : Start new quiz
+```
+*Learner quiz activity loop from setup through answering, reviewing, and viewing the summary.*
+
+- **Session Start (`Set up new quiz`):** When `session` is `null`, starting a quiz calls `createQuizSession(quiz)`, entering the question loop (`"answering"`) while items remain or going straight to `"completed"` if empty.
+- **Question Loop (`Answer a question` → `Review answer result`):** Submitting an answer calls `submitAnswer()` (moving `"answering"` to `"reviewed"`), and advancing calls `nextQuestion()` to loop back while questions remain or finish.
+- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New quiz"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
+
+### Web App (`apps/web/`)
+
+**Purpose:** Renders the browser quiz experience using React, TanStack Query, and HTML `<ruby>` furigana.
+
+**Key files:** [`web/src/main.tsx`](../../apps/web/src/main.tsx), [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/lib/api.ts`](../../apps/web/src/lib/api.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`web/src/components/QuizRunner.tsx`](../../apps/web/src/components/QuizRunner.tsx), [`web/src/components/FuriganaSentence.tsx`](../../apps/web/src/components/FuriganaSentence.tsx), [`web/src/components/QuizSummary.tsx`](../../apps/web/src/components/QuizSummary.tsx), [`web/src/mocks/handlers.ts`](../../apps/web/src/mocks/handlers.ts)
+
+```mermaid
+flowchart TD
+    subgraph web["apps/web/src/"]
+        Main["main.tsx"] --> App["App.tsx"]
+        App -->|"!session"| Setup["QuizSetup.tsx"]
+        App -->|"answering / reviewed"| Runner["QuizRunner.tsx"]
+        App -->|"completed"| Summary["QuizSummary.tsx"]
+        Runner --> Furigana["FuriganaSentence.tsx"]
+        Summary --> Furigana
+    end
+```
+*Web component tree and conditional stage rendering inside `apps/web/src/`.*
+
+- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the web app run and test without the Go server using two N5 sample items filtered by quiz type.
+- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, keeping a persistent `"New quiz"` header button so learners can reset mid-quiz.
+- **Display vs. Input Separation:** `FuriganaSentence.tsx` is display-only, rendering HTML `<ruby>` reading guides and non-interactive blank slots, while `QuizRunner.tsx` owns option buttons and typed input (ignoring `Enter` while confirming Japanese input-method text).
+
+### Mobile App (`apps/mobile/`)
+
+**Purpose:** Delivers the native iOS and Android quiz app using Expo Router, persisted device settings, and Flexbox furigana layout.
+
+**Key files:** [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx), [`mobile/app/quiz.tsx`](../../apps/mobile/app/quiz.tsx), [`mobile/app/summary.tsx`](../../apps/mobile/app/summary.tsx), [`mobile/app/settings.tsx`](../../apps/mobile/app/settings.tsx), [`mobile/src/lib/quizStore.ts`](../../apps/mobile/src/lib/quizStore.ts), [`mobile/src/lib/settings.ts`](../../apps/mobile/src/lib/settings.ts), [`mobile/src/lib/settingsContext.tsx`](../../apps/mobile/src/lib/settingsContext.tsx), [`mobile/src/lib/mockApi.ts`](../../apps/mobile/src/lib/mockApi.ts), [`mobile/src/lib/furigana.ts`](../../apps/mobile/src/lib/furigana.ts), [`mobile/src/components/FuriganaSentence.tsx`](../../apps/mobile/src/components/FuriganaSentence.tsx)
+
+```mermaid
+flowchart TD
+    subgraph mob["apps/mobile/"]
+        Layout["`app/_layout.tsx
+        (Stack & stores)`"] --> Setup["`app/index.tsx
+        (Setup)`"]
+        Layout --> Quiz["`app/quiz.tsx
+        (Quiz)`"]
+        Layout --> Summary["`app/summary.tsx
+        (Summary)`"]
+        Layout --> Settings["`app/settings.tsx
+        (Settings)`"]
+        Quiz --> Furigana["FuriganaSentence.tsx"]
+        Summary --> Furigana
+    end
+```
+*Mobile screen stack and shared furigana component tree inside `apps/mobile/`.*
+
+- **Native Screen Stack:** Expo Router manages four stack screens (`/`, `/quiz`, `/summary`, `/settings`) that share active session state through `QuizProvider` in React context.
+- **Device-Persisted Settings:** `SettingsProvider` saves five learner preferences (API URL, default mode, default count, furigana visibility, and offline demo toggle) to `AsyncStorage` in order so rapid updates never overwrite each other.
+- **Built-In Offline Demo Mode:** Because phones do not run browser service workers, `mockApi.ts` serves five N5 sample items directly when offline demo mode is enabled, skipping HTTP calls.
+- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into character tokens and `FuriganaSentence.tsx` aligns kanji, readings, and blank pills in a wrapping Flexbox row.
+
+### Web vs. Mobile Differences
+
+| Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
+|---|---|---|
+| **Navigation & reset** | Conditional screen render in `App.tsx` with a persistent `"New quiz"` button | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
+| **Persisted settings** | None; setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
+| **Furigana rendering** | HTML `<ruby>` tags, always shown | Character-tokenized Flexbox layout, toggled by user setting |
+| **Setup controls** | Radio/checkbox inputs and text count input | Touch chip groups and +/- stepper |
+| **Japanese IME handling** | Blocks `Enter` submission while composing Japanese text | Standard native keyboard submit |
+| **Attribution & summary** | Attribution in page footer; summary omits dictionary reading | Attribution on settings screen; summary shows dictionary reading |
+
+## Testing & Verification
+
+See [Setup in README.md](../../apps/README.md#local) for workspace commands, plus [`web/README.md`](../../apps/web/README.md), [`packages/api-client/README.md`](../../packages/api-client/README.md), [`packages/quiz-core/README.md`](../../packages/quiz-core/README.md), and [`mobile/README.md`](../../apps/mobile/README.md).
+
+- **Quiz Core (`packages/quiz-core/`):** Vitest unit tests verify answer normalization, grading, count validation, error formatting, and session transitions (`pnpm --filter @luckybenkyou/quiz-core test`).
+- **Web (`apps/web/`):** Vitest and React Testing Library test components against `MSW`, and Playwright runs browser end-to-end specs with `VITE_USE_MOCKS=true`.
+- **Mobile (`apps/mobile/`):** Vitest stubs `react-native` so furigana tokenization, offline mock filtering, and settings persistence run as fast Node unit tests without a simulator.
+
+## Implemented Features
+
+| ID | Feature | Key files / entry points | Added in |
+|---|---|---|---|
+| `FE-01` | Generate TypeScript OpenAPI types and `createQuizApiClient` ([API Client](#api-client-packagesapi-client)) | [`packages/api-client/src/index.ts`](../../packages/api-client/src/index.ts) | WP6 |
+| `FE-02` | Implement pure grading, furigana helpers, and quiz state machine ([lifecycle diagram](#shared-quiz-core-packagesquiz-core)) | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts) | WP6 |
+| `FE-03` | Build React setup, runner, `<ruby>` furigana, and summary views ([Web App](#web-app-appsweb)) | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/QuizRunner.tsx`](../../apps/web/src/components/QuizRunner.tsx) | WP6 |
+| `FE-04` | Add MSW OpenAPI mocks and Playwright E2E coverage | [`web/src/mocks/handlers.ts`](../../apps/web/src/mocks/handlers.ts), [`web/tests/e2e/quiz.spec.ts`](../../apps/web/tests/e2e/quiz.spec.ts) | WP6 |
+| `FE-05` | Build Expo Router mobile app with native furigana and offline demo ([Mobile App](#mobile-app-appsmobile)) | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx) | WP8 |
+| `FE-06` | Isolate mobile workspace knip checks in JS CI | [`mobile/knip.json`](../../apps/mobile/knip.json) | #2 |
+| `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |

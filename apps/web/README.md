@@ -1,6 +1,6 @@
 # Web App (`apps/web/`)
 
-Vite + React 19 + TypeScript + TanStack Query web application for LuckyBenkyou (`@luckybenkyou/web`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`apps/dev-guide.md`](../dev-guide.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
+Vite + React 19 + TypeScript + TanStack Query web application for LuckyBenkyou (`@luckybenkyou/web`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
 
 ## Key Files (`src/`)
 
