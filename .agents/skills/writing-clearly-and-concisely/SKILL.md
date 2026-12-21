@@ -29,12 +29,13 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 
 ### Length Limits
 - **Scannable docs** (`README.md`, diagram captions, skills, PR summaries): 20 words max per sentence, 3 sentences max per paragraph.
-- **Technical dev-guides** (`dev-guide.md`, `docs/data-model.md`): 35 words max per sentence, 4 sentences max per paragraph.
+- **Technical dev-guides** (`docs/dev-guide.md`, `docs/dev-guides/*.md`, `docs/data-model.md`): 35 words max per sentence, 4 sentences max per paragraph.
 - **Scope:** Applies to prose paragraphs, bullet items (each bullet counts as one paragraph), and diagram captions.
 - **Exemptions:** Markdown tables, code blocks, headings, and quoted CLI commands are exempt.
 
 ### Purpose-First ("Why over What")
 - **Lead with why:** Explain what a section or model is for before naming functions or fields.
+- **Action-first bullets:** State the plain-English action before naming the function called in prose.
 - **Avoid overlap:** Show structure in diagrams or tables, and use prose for purpose and reasoning.
 - **Cut implementation trivia:** Omit internal helpers, constants, minor fallbacks, and routine error checks unless a failure rule is a contract.
 - **Phrase checks as guarantees:** Explain what the contract does, link to it, and write *"checks that"* or *"ensures that."*

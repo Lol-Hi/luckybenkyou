@@ -87,6 +87,7 @@ flowchart LR
 - **Right diagram type:** Use `flowchart` for stage flows and `classDiagram` for data models (or small, labeled dependency maps—never import spiderwebs).
 - **No disk-file nodes:** Show components, stages, external sources, and databases in component flowcharts, not intermediate files like `data/raw/`.
 - **Cut clutter arrows:** Omit trivial or bidirectional clutter edges, and label only meaningful architectural relationships.
+- **No duplicate associations:** Never list a relationship as both a class attribute and an association line in `classDiagram`.
 - **Earn every diagram:** Skip trivial linear wrapper stacks and diagrams that only repeat a table.
 - **Split rather than fake:** If an accurate diagram exceeds ~12 nodes, split into an overview and sub-stage detail diagrams.
 - **Use real names:** Label nodes with real repository component, package, or file names.

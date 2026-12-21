@@ -43,18 +43,18 @@ sequenceDiagram
 ```
 *One-sentence caption (≤20 words) describing the cross-component quiz flow.*
 
-- <!-- Bullet per cross-component interaction; link to ../backend/dev-guide.md#quiz-request-lifecycle for internals. -->
+- <!-- Bullet per cross-component interaction; link to dev-guides/backend.md#quiz-request-lifecycle for internals. -->
 
 ## Components
 
 ### Data Pipeline & Database
 <!-- Deeper summary of pipeline stages and schema boundaries. -->
-See [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) and [`docs/data-model.md`](data-model.md).
+See [`docs/dev-guides/data-pipeline.md`](dev-guides/data-pipeline.md) and [`docs/data-model.md`](data-model.md).
 
 ### Backend & Conjugation Engine
 <!-- Deeper summary of request handling, generator, conjugator, and blanker. -->
-See [`backend/dev-guide.md`](../backend/dev-guide.md).
+See [`docs/dev-guides/backend.md`](dev-guides/backend.md).
 
 ### Frontend & Shared Packages
 <!-- Deeper summary of web app, shared packages, and mobile plans. -->
-See [`apps/dev-guide.md`](../apps/dev-guide.md).
+See [`docs/dev-guides/apps.md`](dev-guides/apps.md).

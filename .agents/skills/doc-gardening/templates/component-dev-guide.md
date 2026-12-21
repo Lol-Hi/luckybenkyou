@@ -11,7 +11,7 @@
   - Introduce each data model where it is first created; annotate fields populated later and show cross-model links in the populating stage.
 -->
 
-<!-- 1-2 short sentences on what this component does. Link back to ../docs/dev-guide.md. -->
+<!-- 1-2 short sentences on what this component does. Link back to ../dev-guide.md. -->
 
 ## Overview
 
@@ -33,7 +33,8 @@
   Order ### stages either by 
   - actual execution or call flow; or
   - architecture depth
-  Use #### sub-stages for complex internal steps, or sub-components
+  Use #### sub-stages for complex internal steps, or sub-components.
+  Place sequence or activity flow diagrams directly inside the owning section or lifecycle heading (acting as both overview and visual divider).
   Archetype guide:
   - Data Pipeline (data-pipeline/): End-to-end stage flowchart, orchestrator order, and stage-scoped Input -> Steps -> Output models.
   - Backend Service (backend/): Package/interface dependency diagram (SnapshotProvider, Snapshot, GeneratedItem, BlankedItem, Result) plus two flows: startup/background snapshot sync (store -> content.Manager) and runtime request pipeline (POST /v1/quizzes -> generator -> conjugation -> blanker).
@@ -78,26 +79,6 @@ classDiagram
 **Key files:** [`path/to/subfile`](path/to/subfile)
 
 - <!-- Concise implementation notes or numbered steps (<=35 words/sentence, <=4 sentences/paragraph; snippets <=15 lines only if needed). -->
-
-## Key Flows
-
-```mermaid
-sequenceDiagram
-    %% Use box transparent for component participants and activate/deactivate on every call.
-    %% Keep message/participant lines <=20 chars; trace exact runtime calls against source code.
-    participant Ext as External
-    box transparent component/
-        participant A as part-a
-        participant B as part-b
-    end
-    Ext->>+A: Request
-    A->>+B: Internal call
-    deactivate B
-    A-->>-Ext: Response
-```
-*One-sentence caption (≤20 words) explaining the end-to-end flow.*
-
-- <!-- Bullet or numbered step per key interaction or participant role. -->
 
 ## Testing & Verification
 

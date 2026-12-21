@@ -31,9 +31,9 @@ MAX_DEV_GUIDE_WORDS_PER_SENTENCE = 35
 DEV_GUIDE_PROSE_DOCS = {
     "docs/dev-guide.md",
     "docs/data-model.md",
-    "data-pipeline/dev-guide.md",
-    "backend/dev-guide.md",
-    "apps/dev-guide.md",
+    "docs/dev-guides/data-pipeline.md",
+    "docs/dev-guides/backend.md",
+    "docs/dev-guides/apps.md",
 }
 
 ROADMAP_READMES = [
@@ -44,9 +44,9 @@ ROADMAP_READMES = [
 ]
 
 FEATURE_LOG_GUIDES = [
-    ("data-pipeline/dev-guide.md", "DP-"),
-    ("backend/dev-guide.md", "BE-"),
-    ("apps/dev-guide.md", "FE-"),
+    ("docs/dev-guides/data-pipeline.md", "DP-"),
+    ("docs/dev-guides/backend.md", "BE-"),
+    ("docs/dev-guides/apps.md", "FE-"),
 ]
 
 GOVERNED_PROSE_DOCS = [
@@ -54,11 +54,11 @@ GOVERNED_PROSE_DOCS = [
     "docs/dev-guide.md",
     "docs/data-model.md",
     "data-pipeline/README.md",
-    "data-pipeline/dev-guide.md",
+    "docs/dev-guides/data-pipeline.md",
     "backend/README.md",
-    "backend/dev-guide.md",
+    "docs/dev-guides/backend.md",
     "apps/README.md",
-    "apps/dev-guide.md",
+    "docs/dev-guides/apps.md",
     "apps/web/README.md",
     "supabase/README.md",
     "spec/README.md",
