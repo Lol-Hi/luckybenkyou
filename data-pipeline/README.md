@@ -66,7 +66,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
-- [`dev-guide.md`](dev-guide.md): Sub-component internals, data-flow diagrams, and implemented feature log.
+- [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md): Sub-component internals, data-flow diagrams, and implemented feature log.
 
 ## Main Features
 
@@ -83,4 +83,5 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 ### Later
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
+- Streamline part-of-speech slot matching contract with both vocabulary records and grammar forms
 - Support additional syllabi such as Minna no Nihongo and Genki.

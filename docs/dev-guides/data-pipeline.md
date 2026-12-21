@@ -1,0 +1,422 @@
+# Data Pipeline Developer Guide
+
+The `data-pipeline/` (`luckybenkyou_pipeline`) package fetches OpenJLPT vocabulary and compiles hand-authored grammar templates into validated, versioned datasets. For system-wide architecture and grammar slot mechanics, see [the root developer guide](../dev-guide.md).
+
+## Overview
+
+```mermaid
+flowchart LR
+    OpenJLPT["OpenJLPT"] --> Fetch["fetch/openjlpt.py"]
+    SpecDir["spec/"] --> Spec["spec.py"]
+    Tpl["`templates/
+    grammar/`"] --> Build["process/build.py"]
+
+    subgraph dp["data-pipeline/"]
+        Fetch --> Build
+        Spec --> Build
+        Spec --> Val["`validate/
+        validator.py`"]
+        Build --> Load["load/postgres.py"]
+    end
+
+    Load --> DB[("`supabase/
+    content.*`")]
+```
+*End-to-end pipeline flow from OpenJLPT fetch and spec loading through build processing to Postgres.*
+
+This guide follows execution order from contract loading and vocabulary fetching through build processing and Postgres loading, matching the diagram above. The CLI in [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) exposes eight subcommands (`fetch`, `build`, `validate`, `load`, `diff`, `promote`, `prune`, `all`) across four packages:
+- **Fetch (`fetch/`):** Downloads raw OpenJLPT vocabulary files and records the upstream dictionary snapshot version.
+- **Process (`process/`):** Normalizes vocabulary, builds shared word pools, expands grammar templates, links nested candidates, and detects sibling particle distractors.
+- **Validate (`validate/`):** Checks vocabulary, templates, and built output against `spec/` contracts.
+- **Load (`load/`):** Writes versioned staging rows to `supabase/` `content.*`, diffs against `live`, promotes, and prunes retired versions.
+
+## Sub-Components
+
+### Spec Loader
+**Purpose:** Loads shared contracts from `spec/` so Python, Go, and TypeScript agree on valid grammar forms and conjugation classes.
+
+**Key files:** [`spec.py`](../../data-pipeline/src/luckybenkyou_pipeline/spec.py)
+
+The `spec/` directory is the single source of truth shared across the pipeline, the Go backend, and the frontend clients. `load_spec()` reads those contract files into a `LoadedSpec` bundle and computes a combined SHA-256 `spec_hash` for version tracking. It provides form rules, supported conjugation classes, and JSON validation schemas; see [`spec/README.md`](../../spec/README.md) for the full contract layout.
+
+### Fetch Stage
+**Purpose:** Downloads raw OpenJLPT vocabulary files and pins the upstream snapshot version so built datasets stay traceable.
+
+**Key files:** [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py)
+
+1. Resolves the requested OpenJLPT branch or tag to an exact GitHub commit hash.
+2. Downloads each requested JLPT level file from jsDelivr and saves it under `data/raw/`.
+3. Falls back to the CDN ETag if GitHub resolution fails, then writes the resolved version to `metadata.json` so every build traces back to an exact dictionary snapshot.
+
+### Build & Processing Stage
+**Purpose:** Transforms raw vocabulary and hand-authored templates into validated, candidate-linked datasets ready for Postgres.
+
+**Key files:** [`process/build.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/build.py)
+
+```mermaid
+flowchart LR
+    Spec["spec.py"] --> ValPre
+    Spec --> Expand
+    Spec --> ValPost
+    Tpl["`templates/
+    grammar/`"] --> ValPre
+
+    subgraph proc["process/"]
+        Vocab["vocab.py"] --> ValPre["`validate/
+        validator.py
+        (pre-check)`"]
+        ValPre --> Pools["pools.py"]
+        ValPre --> Expand["expand.py"]
+        Pools --> Cand["candidates.py"]
+        Expand --> Cand
+        Cand --> Sib["siblings.py"]
+        Pools --> ValPost["`validate/
+        validator.py
+        (post-check)`"]
+        Sib --> ValPost
+    end
+```
+*Internal build stages coordinated by `process/build.py` with pre-check and post-check validation.*
+
+`build_dataset()` in `process/build.py` runs eight steps in strict order:
+1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
+2. Check normalized vocabulary against supported conjugation classes ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+3. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+4. Group eligible vocabulary IDs into shared candidate pools ([`process/pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/pools.py)).
+5. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
+6. Link nested grammar forms into eligible inflectable slots ([`process/candidates.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/candidates.py)).
+7. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
+8. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+
+The orchestrator returns a `BuildArtifact`—a single validated package containing vocabulary, expanded grammar, raw templates, and version hashes. Passing this package to the Postgres loader or saving it locally as JSON lets validation and loading run as separate commands.
+
+#### 1. Vocabulary Normalization
+**Purpose:** Splits raw dictionary entries into typed part-of-speech records and checks that every conjugation class is supported.
+
+**Key files:** [`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py), [`models/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/vocab.py), [`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)
+
+OpenJLPT entries often list words with multiple parts of speech on one record. `normalize_vocab()` splits each entry into separate typed records (`Noun`, `Verb`, `Adjective`, or `Adverb`) and removes duplicates by record ID in first-appearance order. For `vs` (suru-verb) entries, it appends `する` (`suru`) so they inflect like standard verbs.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class VocabRecord {
+        <<union>>
+        +id: str
+        +word: str
+        +reading: str
+        +romaji: str
+        +meanings: list[str]
+        +conj_class: str
+        +role: str
+    }
+    note for VocabRecord "BaseVocabRecord omits openjlpt_id,<br/>jmdict_id, and jlpt_level here."
+
+    class NounRecord {
+        +role: "Noun"
+    }
+    class NounSubtype {
+        <<enumeration>>
+        "n"
+        "n-pref"
+        "n-suf"
+        "num"
+        "pn"
+    }
+    NounRecord o--> "1..*" NounSubtype : noun_subtypes
+
+    class VerbRecord {
+        +role: "Verb"
+        +is_transitive: bool
+        +is_intransitive: bool
+    }
+    class AdjectiveRecord {
+        +role: "Adjective"
+    }
+    class AdverbRecord {
+        +role: "Adverb"
+    }
+
+    VocabRecord <|-- NounRecord
+    VocabRecord <|-- VerbRecord
+    VocabRecord <|-- AdjectiveRecord
+    VocabRecord <|-- AdverbRecord
+```
+*Normalized `VocabRecord` union and role-specific subclasses produced by `process/vocab.py`.*
+*Note: Base metadata fields `openjlpt_id`, `jmdict_id`, and `jlpt_level` are omitted from `VocabRecord` above for clarity.*
+
+- **Contract check:** `validate_vocab()` checks that no duplicate record IDs exist and every `conj_class` appears in `spec.supported_classes`.
+
+#### 2. Template Loading & Pre-Validation
+**Purpose:** Loads hand-authored grammar templates and catches structural or expansion errors before processing starts.
+
+**Key files:** [`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py), [`models/template.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/template.py)
+
+Hand-authored grammar templates are compact JSON definitions that describe Japanese grammar patterns without listing every conjugation manually. `load_and_validate_templates()` validates every template file against `spec/` schemas, checks slot and target rules, and runs a dry-run expansion so broken templates fail fast before pooling or full expansion.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class GrammarTemplate {
+        +id: str
+        +written: str
+        +jlpt_level: JLPTLevel
+        +topics: list[str]
+        +description: str
+    }
+
+    class TemplateSlot {
+        <<union>>
+        +id: str
+        +role: str
+    }
+    class FixedSurfaceSlot {
+        +role: "Fixed"
+        +surface: str
+    }
+    class FixedLexemeSlot {
+        +role: "Fixed"
+        +lexeme: str | InlineLexemeSpec
+        +form: str | None
+        +forms: list[str] | None
+        +vary: VarySpec | None
+    }
+    class ParticleSlot {
+        +role: "Particle"
+        +surface: str
+    }
+
+    TemplateSlot <|-- FixedSurfaceSlot
+    TemplateSlot <|-- FixedLexemeSlot
+    TemplateSlot <|-- ParticleSlot
+
+    class Result {
+        <<union>>
+    }
+    class FollowResult {
+        +follows: str
+    }
+    class ExplicitResult {
+        +role: InflectableRole
+        +form: str
+    }
+    Result <|-- FollowResult
+    Result <|-- ExplicitResult
+
+    GrammarTemplate o--> "1..*" TemplateSlot : slots
+    GrammarTemplate o--> "1" Result : result
+```
+*Hand-authored `GrammarTemplate` model showing its core `slots` and `result` structure.*
+*Note: The four inflectable role slots (`NounSlot`, `VerbSlot`, `AdjectiveSlot`, and `AdverbSlot`) are omitted above for clarity.*
+
+- **`slots`:** Ordered pattern pieces, including particles (`ParticleSlot`), literal fixed text for the grammar template (`FixedSurfaceSlot`), fixed words that still conjugate (`FixedLexemeSlot`), and four inflectable role slots (`NounSlot`, `VerbSlot`, `AdjectiveSlot`, `AdverbSlot`).
+- **`result`:** Declares the grammatical properties of the whole pattern using either `FollowResult` (copying a head slot) or `ExplicitResult` (setting a fixed role and form).
+
+#### 3. Candidate Pooling
+**Purpose:** Groups eligible vocabulary IDs into shared pools based on each slot's role and static word filters.
+
+**Key files:** [`process/pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/pools.py), [`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)
+
+Candidate pooling runs before template expansion because pool membership depends only on a slot's role and static word filters, not on its target grammar `form` or `vary` axes (such as tense or politeness). Building pools up front avoids scanning duplicate form variants and produces one shared `CandidatePool` per unique role and constraint pair.
+
+| Slot type | Constraint source | Standard `pool_id` example |
+|---|---|---|
+| `NounSlot` | Sorted `valid_subtypes` | `noun[n\|pn]` |
+| `VerbSlot` | `transitivity` (`vt`, `vi`, `any`) | `verb[vt]` |
+| `AdjectiveSlot` | Sorted `adj_classes` or omitted | `adj[adj-i]`, `adj[any]` |
+| `AdverbSlot` | None | `adv[any]` |
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class CandidatePool {
+        +id: str
+        +role: InflectableRole
+        +constraints: dict
+    }
+    class VocabRecord {
+        <<union>>
+        +id: str
+        +role: str
+    }
+
+    CandidatePool --> "*" VocabRecord : vocab_ids
+```
+*Stage-scoped `CandidatePool` output linking standard pool IDs to matching `VocabRecord` IDs.*
+
+Each `CandidatePool` stores the shared constraint rules and sorted `vocab_ids` list referenced by expanded slots.
+
+#### 4. Template Expansion
+**Purpose:** Expands compact grammar templates into concrete form variants with standard feature bundles.
+
+**Key files:** [`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py), [`models/filled.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/filled.py)
+
+A lexeme is a fixed dictionary word inside a grammar pattern that still has to be conjugated, such as `いい` in `～ほうがいい`. `expand_templates()` turns each template into concrete quiz-ready variants in five steps:
+1. **Expand `form` and `vary` bundles:** Resolves each slot's target forms and variation axes against `spec/` into standard, duplicate-free feature bundles.
+2. **Link fixed lexemes:** Matches each `FixedLexemeSlot` to a normalized vocabulary entry via `lexeme_id`, or embeds an inline lexeme fallback when the word is absent from the vocabulary.
+3. **Assign pools and quiz tags:** Attaches the matching standard `pool` ID to inflectable slots and sets default `quiz` types (`["particle"]`, `["form"]`, or `[]` for fixed and bare slots).
+4. **Combine slot variants:** Takes every combination across slots and assigns a deterministic `form_id`.
+5. **Resolve `ExpandedResult`:** Computes the whole pattern's output grammatical properties:
+   - **`FollowResult`:** Copies role, features, `bundle_id`, and constraints from the target head slot.
+   - **`ExplicitResult`:** Resolves the declared role, form alias, and constraints directly.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class ExpandedGrammarForm {
+        +id: str
+        +template_id: str
+        +written: str
+    }
+    class ExpandedSlot {
+        +id: str
+        +role: SlotRole
+        +pool: str | None
+        +bundle_id: str | None
+        +quiz: list[QuizType]
+        +grammar_candidates: list[str]
+        +excluded_distractors: list[str]
+    }
+    class ExpandedResult {
+        +role: InflectableRole
+        +head: str | None
+        +bundle_id: str
+        +constraints: dict | None
+    }
+    class FeatureBundle {
+        +shape: str
+        +tense: str | None
+        +polarity: str | None
+        +politeness: str | None
+        +voice: str | None
+        +desire: str | None
+    }
+
+    ExpandedGrammarForm o--> "1..*" ExpandedSlot : slots
+    ExpandedGrammarForm o--> "1" ExpandedResult : result
+    ExpandedSlot o--> "0..1" FeatureBundle : features
+    ExpandedResult o--> "1" FeatureBundle : features
+```
+*Stage-scoped `ExpandedGrammarForm` output produced by `process/expand.py`.*
+*Note: `grammar_candidates` and `excluded_distractors` start empty (`[]`) here and are populated in the next step.*
+
+Allowed `FeatureBundle` values from [`models/filled.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/filled.py):
+
+| Field | Allowed values |
+|---|---|
+| `shape` | Required string from `spec/forms.yaml` `role_shapes` |
+| `tense` | `"nonpast"`, `"past"`, or `null` |
+| `polarity` | `"aff"`, `"neg"`, or `null` |
+| `politeness` | `"plain"`, `"polite"`, or `null` |
+| `voice` | `"active"`, `"passive"`, `"causative"`, `"causative_passive"`, `"potential"`, or `null` |
+| `desire` | `"none"`, `"tai"`, or `null` |
+
+#### 5. Slot Enrichment & Final Validation
+**Purpose:** Links nested grammar candidates, excludes valid sibling particles from quiz distractors, and validates the complete output against `spec/`.
+
+**Key files:** [`process/candidates.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/candidates.py), [`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py), [`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)
+
+Some grammar patterns can fill an inflectable slot inside another pattern (for example, a conjugated verb phrase filling a verb slot). `populate_grammar_candidates()` matches each inflectable slot's role, constraints, and `bundle_id` against compatible expanded forms.
+
+```mermaid
+---
+config:
+  layout: elk
+---
+classDiagram
+    class ExpandedSlot {
+        +id: str
+    }
+    class CandidatePool {
+        +id: str
+        +constraints: dict
+    }
+    class ExpandedGrammarForm {
+        +id: str
+        +result: ExpandedResult
+    }
+
+    ExpandedSlot --> "0..1" CandidatePool : pool
+    ExpandedSlot --> "*" ExpandedGrammarForm : grammar_candidates
+```
+*Cross-model links populated on `ExpandedSlot` by `process/candidates.py`.*
+*Note: Vocabulary pools (`pools.py`) and nested grammar candidates (`candidates.py`) use separate matching code paths today and will be unified in a future increment.*
+
+Multiple templates can share identical surrounding slots and differ only at one particle position (such as `は` vs. `が`). `populate_excluded_distractors()` records those valid alternative surfaces in `excluded_distractors` so quiz generation never offers a valid sibling particle as a wrong answer.
+
+The `spec/` output schema guarantees that the Go backend receives self-consistent pools, forms, and feature bundles. `validate_filled_output()` verifies the assembled output:
+- Checks that the output matches `filled-grammar.schema.json` and the loaded `spec_version`.
+- Checks that form and slot IDs are unique and all referenced templates, pools, candidates, and head slots exist.
+- Ensures that every pool member and `lexeme_id` exists in the normalized vocabulary when vocabulary is supplied.
+- Ensures that inline lexeme conjugation classes, slot and result features, and `bundle_id` values match `spec/`.
+
+The standalone `pipeline validate` command runs template, vocabulary (when present), and filled output validation checks on saved files.
+
+### Postgres Loader
+**Purpose:** Loads staged datasets into Postgres `content.*`, diffs staging against `live`, promotes versions atomically, and prunes old retired versions.
+
+**Key files:** [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py)
+
+```mermaid
+sequenceDiagram
+    box transparent data-pipeline/
+        participant CLI as cli.py
+        participant Loader as load/postgres.py
+    end
+    participant DB as supabase/<br/>content.*
+
+    CLI->>+Loader: load_to_staging()
+    Loader->>+DB: Stage & verify rows
+    DB-->>-Loader: Row counts OK
+    Loader-->>-CLI: version_id
+
+    CLI->>+Loader: compute_diff_<br/>markdown()
+    Loader->>+DB: Compare staging/live
+    DB-->>-Loader: Snapshot diffs
+    Loader-->>-CLI: Markdown diff
+
+    CLI->>+Loader: promote_version()
+    Loader->>+DB: Swap staging to live
+    DB-->>-Loader: Promoted
+    deactivate Loader
+
+    CLI->>+Loader: prune_retired_<br/>versions()
+    Loader->>+DB: Delete old retired
+    DB-->>-Loader: Deleted count
+    deactivate Loader
+```
+*Staging load with row-count verification, diff inspection, atomic promotion, and retired version pruning.*
+
+- **Stage a new dataset safely (`load_to_staging()`):** Writes new rows into an isolated `staging` version so in-flight loads never disrupt `live` quiz traffic or overwrite `retired` snapshots. Pipelined `INSERT` statements satisfy Postgres Row-Level Security rules (which block `COPY`), and transactional row-count checks catch partial loads before committing.
+- **Preview changes before publishing (`compute_diff_markdown()`):** Compares the staged dataset against the current `live` version in a readable Markdown diff so operators can catch unexpected additions or missing records before going live.
+- **Promote staging to live atomically (`promote_version()`):** Swaps `staging` to `live` inside a single Postgres transaction (`content.promote_dataset_version()`) so the backend never sees a half-published or empty dataset.
+- **Bound storage growth (`prune_retired_versions()`):** Deletes older `retired` snapshots via `content.prune_retired_versions()` while keeping the three newest by default, preventing unbounded table growth while preserving recent rollback history.
+
+## Testing & Verification
+
+See [Testing & Verification in README.md](../../data-pipeline/README.md#testing--verification) for exact commands. Unit and golden tests (`tests/unit/`, `tests/golden/`) use frozen fixtures in `tests/fixtures/` with zero network calls. Integration tests (`tests/integration/test_postgres_load.py`) verify staging loads, diffs, and atomic promotion against local Supabase.
+
+## Implemented Features
+
+| ID | Feature | Key files / entry points | Added in |
+|---|---|---|---|
+| `DP-01` | Fetch OpenJLPT vocabulary with commit SHA pinning | [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py) | WP3 |
+| `DP-02` | Normalize vocabulary into typed POS records | [`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py) | WP3 |
+| `DP-03` | Expand `form`/`forms`/`vary` templates into standard bundles ([diagram](#4-template-expansion)) | [`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py) | WP3 |
+| `DP-04` | Build shared candidate pools and nested candidates | [`process/pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/pools.py), [`process/candidates.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/candidates.py) | WP3 |
+| `DP-05` | Detect sibling particle `excluded_distractors` | [`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py) | WP3 |
+| `DP-06` | Validate templates, bundles, and filled output against `spec/` | [`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py) | WP3 |
+| `DP-07` | Load staging rows via pipelined `INSERT`, diff, and promote atomically ([diagram](#postgres-loader)) | [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py) | WP3, #6 |
+| `DP-08` | Prune old retired dataset versions after promotion | [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py), [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) | #16 |
