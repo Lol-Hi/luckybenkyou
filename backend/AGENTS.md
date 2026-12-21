@@ -45,6 +45,6 @@ Before completing any backend feature or refactor:
 
 ## Documentation
 
-- Read [`README.md`](README.md#roadmap) and [`dev-guide.md`](dev-guide.md) before starting work.
+- Read [`README.md`](README.md#roadmap) and [`docs/dev-guides/backend.md`](../docs/dev-guides/backend.md) before starting work.
 - Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `README.md#roadmap` or a stale reference in docs.
