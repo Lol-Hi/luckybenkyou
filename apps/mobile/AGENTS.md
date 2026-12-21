@@ -45,7 +45,7 @@ Before completing any mobile feature or refactor:
 
 ## Documentation
 
-- Read [`README.md`](README.md), [`apps/dev-guide.md`](../dev-guide.md), and [`apps/README.md#roadmap`](../README.md#roadmap) before starting work.
+- Read [`README.md`](README.md), [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md), and [`apps/README.md#roadmap`](../README.md#roadmap) before starting work.
 - Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a finished item in the frontend roadmap or a stale screen/command reference in docs.
 

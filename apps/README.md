@@ -36,7 +36,7 @@ The web app deploys to Vercel via [`.github/workflows/deploy-web.yml`](../.githu
 - [`mobile/`](mobile/README.md): Expo Router React Native app with native furigana and offline demo mode.
 - [`packages/api-client/`](../packages/api-client/README.md) & [`packages/quiz-core/`](../packages/quiz-core/README.md): Shared OpenAPI types, fetch wrapper, grading, and session state.
 - [`backend/`](../backend/README.md): Go REST API serving `/v1/*` endpoints.
-- [`dev-guide.md`](dev-guide.md): Shared frontend architecture diagrams, sub-component details, and implemented feature log.
+- [`docs/dev-guides/apps.md`](../docs/dev-guides/apps.md): Shared frontend architecture diagrams, sub-component details, and implemented feature log.
 
 ## Main Features
 

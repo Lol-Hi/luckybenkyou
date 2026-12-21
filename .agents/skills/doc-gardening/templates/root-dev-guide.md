@@ -1,12 +1,17 @@
 # LuckyBenkyou Developer Guide
 
-<!-- Short 1–2 sentence orientation pointing readers to component dev-guides for deep implementation details. -->
+<!--
+  Short 1-2 sentence orientation pointing readers to component dev-guides for deep implementation details.
+  Trace all cross-component boundaries and flows directly against code (see .agents/skills/doc-fidelity/SKILL.md).
+  Keep overviews high-level: explain why boundaries exist in plain English, cut implementation trivia, and avoid noisy import spiderwebs.
+-->
 
 ## System Overview
 
 ```mermaid
 flowchart TD
-    %% Use component subgraphs and Markdown strings with literal newlines (<=24 chars/line)
+    %% Use component subgraphs and Markdown strings with literal newlines (<=15 chars/line)
+    %% Every arrow must reflect a real build-time or runtime dependency; split into overview + detail if needed.
     A["data-pipeline/"] --> DB[("supabase/")]
     DB --> B["backend/"]
     subgraph clients["Clients"]
@@ -16,7 +21,8 @@ flowchart TD
 ```
 *One-sentence caption (≤20 words) describing the system overview.*
 
-- <!-- Bullet per component role or interaction (≤20 words per sentence). -->
+- <!-- Bullet or numbered step per component role or interaction (≤35 words per sentence). -->
+<!-- Optional: add a companion dependency classDiagram or contract boundary table if it clarifies cross-component coupling. -->
 
 ## Key Architectural Properties
 
@@ -37,18 +43,18 @@ sequenceDiagram
 ```
 *One-sentence caption (≤20 words) describing the cross-component quiz flow.*
 
-- <!-- Bullet per cross-component interaction; link to ../backend/dev-guide.md#quiz-request-lifecycle for internals. -->
+- <!-- Bullet per cross-component interaction; link to dev-guides/backend.md#quiz-request-lifecycle for internals. -->
 
 ## Components
 
 ### Data Pipeline & Database
 <!-- Deeper summary of pipeline stages and schema boundaries. -->
-See [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) and [`docs/data-model.md`](data-model.md).
+See [`docs/dev-guides/data-pipeline.md`](dev-guides/data-pipeline.md) and [`docs/data-model.md`](data-model.md).
 
 ### Backend & Conjugation Engine
 <!-- Deeper summary of request handling, generator, conjugator, and blanker. -->
-See [`backend/dev-guide.md`](../backend/dev-guide.md).
+See [`docs/dev-guides/backend.md`](dev-guides/backend.md).
 
 ### Frontend & Shared Packages
 <!-- Deeper summary of web app, shared packages, and mobile plans. -->
-See [`apps/dev-guide.md`](../apps/dev-guide.md).
+See [`docs/dev-guides/apps.md`](dev-guides/apps.md).

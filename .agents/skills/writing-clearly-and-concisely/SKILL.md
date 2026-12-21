@@ -28,10 +28,40 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 ## LuckyBenkyou Addendum
 
 ### Length Limits
-- **Sentence cap:** 20 words maximum per sentence.
-- **Paragraph cap:** 3 sentences maximum per paragraph.
+- **Scannable docs** (`README.md`, diagram captions, skills, PR summaries): 20 words max per sentence, 3 sentences max per paragraph.
+- **Technical dev-guides** (`docs/dev-guide.md`, `docs/dev-guides/*.md`, `docs/data-model.md`): 35 words max per sentence, 4 sentences max per paragraph.
 - **Scope:** Applies to prose paragraphs, bullet items (each bullet counts as one paragraph), and diagram captions.
 - **Exemptions:** Markdown tables, code blocks, headings, and quoted CLI commands are exempt.
+
+### Purpose-First ("Why over What")
+- **Lead with why:** Explain what a section or model is for before naming functions or fields.
+- **Action-first bullets:** State the plain-English action before naming the function called in prose.
+- **Avoid overlap:** Show structure in diagrams or tables, and use prose for purpose and reasoning.
+- **Cut implementation trivia:** Omit internal helpers, constants, minor fallbacks, and routine error checks unless a failure rule is a contract.
+- **Phrase checks as guarantees:** Explain what the contract does, link to it, and write *"checks that"* or *"ensures that."*
+
+### Plain Vocabulary
+- **Use everyday English:** Replace dense words with simple terms, and describe files by what they provide instead of dumping paths.
+- **Explain domain terms:** Define unavoidable codebase terms (such as `lexeme`, `snapshot`, `MSW`, or `PCG`) in plain English on first use.
+
+| Avoid | Prefer |
+|---|---|
+| `multi-POS` | multiple parts of speech |
+| `deduplicate` | remove duplicates / avoid duplicates |
+| `canonical` | standard |
+| `provenance` | version tracking |
+| `coalesce` | merge |
+| `conformance` | matches |
+
+### Dev-Guide Tone & Examples
+Write in plain developer-to-developer English.
+Explain what the code does and why using simple words first, and define domain terms inline only when needed.
+Never trade accuracy or causal clarity for telegraphic compression, and never add chatty padding.
+
+| Avoid (code-dump / opaque) | Prefer (purpose-first / plain English) |
+|---|---|
+| `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`. | `FollowResult` copies grammatical properties from a head slot, while `ExplicitResult` sets fixed properties directly. |
+| `_resolve_commit_ref()` queries GitHub; on failure `fetch_openjlpt()` falls back to `"{ref}:{etag}"` and returns `FetchResult`. | `fetch_openjlpt()` downloads level files and saves the upstream commit hash (or CDN ETag) so datasets stay traceable. |
 
 ### Anti-AI-Filler Rules (adapted from `humanizer`)
 - **Ban puffery:** Avoid *robust, seamless, pivotal, crucial, comprehensive, groundbreaking, tapestry, delve, leverage, foster, empower,* and *streamline*.

@@ -32,9 +32,9 @@ flowchart LR
 
 | Component | Path | Main Features | Dev Guide | Roadmap |
 |---|---|---|---|---|
-| Data Pipeline | `data-pipeline/` | <!-- 1-line highlight --> | [dev-guide](data-pipeline/dev-guide.md) | [Roadmap](data-pipeline/README.md#roadmap) |
-| Backend | `backend/` | <!-- 1-line highlight --> | [dev-guide](backend/dev-guide.md) | [Roadmap](backend/README.md#roadmap) |
-| Frontend & Apps | `apps/` | <!-- 1-line highlight --> | [dev-guide](apps/dev-guide.md) | [Roadmap](apps/README.md#roadmap) |
+| Data Pipeline | `data-pipeline/` | <!-- 1-line highlight --> | [dev-guide](docs/dev-guides/data-pipeline.md) | [Roadmap](data-pipeline/README.md#roadmap) |
+| Backend | `backend/` | <!-- 1-line highlight --> | [dev-guide](docs/dev-guides/backend.md) | [Roadmap](backend/README.md#roadmap) |
+| Frontend & Apps | `apps/` | <!-- 1-line highlight --> | [dev-guide](docs/dev-guides/apps.md) | [Roadmap](apps/README.md#roadmap) |
 
 ## Roadmap
 

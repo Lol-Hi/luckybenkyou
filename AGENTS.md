@@ -61,6 +61,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
 | [`verification-before-completion`](.agents/skills/verification-before-completion/SKILL.md) | Always before claiming any task, build, lint, or test suite passes |
 | [`writing-clearly-and-concisely`](.agents/skills/writing-clearly-and-concisely/SKILL.md) | Writing or editing documentation, READMEs, guides, or PR descriptions |
 | [`mermaid-diagrams`](.agents/skills/mermaid-diagrams/SKILL.md) | Creating or updating architecture, sequence, class, ER, or state diagrams |
+| [`doc-fidelity`](.agents/skills/doc-fidelity/SKILL.md) | Verifying dev-guides and diagrams match actual source code 100% without falsified flows |
 | [`doc-gardening`](.agents/skills/doc-gardening/SKILL.md) | Updating docs, roadmaps, and feature logs on every increment or repo audit |
 | [`coding-standards`](.agents/skills/coding-standards/SKILL.md) | Enforcing KISS, YAGNI, SLAP, happy-path control flow, and language idioms |
 | [`code-documentation`](.agents/skills/code-documentation/SKILL.md) | Writing human-readable docstrings and doc comments for Python, Go, and TypeScript |

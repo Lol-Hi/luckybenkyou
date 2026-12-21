@@ -1,6 +1,6 @@
 # Database (`supabase/`)
 
-Supabase Postgres configuration, `content` schema migrations, least-privilege roles (`backend_reader`, `pipeline_writer`), atomic promotion functions, and local seed data (`seed-v1`). See [`docs/data-model.md`](../docs/data-model.md) for the ER diagram and schema reference, and [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) for loader internals.
+Supabase Postgres configuration, `content` schema migrations, least-privilege roles (`backend_reader`, `pipeline_writer`), atomic promotion functions, and local seed data (`seed-v1`). See [`docs/data-model.md`](../docs/data-model.md) for the ER diagram and schema reference, and [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md) for loader internals.
 
 ## Layout
 

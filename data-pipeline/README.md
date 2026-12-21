@@ -66,13 +66,13 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
-- [`dev-guide.md`](dev-guide.md): Sub-component internals, data-flow diagrams, and implemented feature log.
+- [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md): Sub-component internals, data-flow diagrams, and implemented feature log.
 
 ## Main Features
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
-- Builds deduplicated candidate pools and feature-aware nested grammar candidates (`slot_grammar_candidates`).
+- Builds shared candidate pools and feature-aware nested grammar candidates (`slot_grammar_candidates`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
 - Loads versioned staging datasets into Postgres and promotes them atomically after invariant checks.
 
@@ -83,4 +83,5 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 ### Later
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
+- Standardize part-of-speech slot matching across vocabulary records and grammar forms
 - Support additional syllabi such as Minna no Nihongo and Genki.

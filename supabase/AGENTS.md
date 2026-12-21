@@ -26,6 +26,6 @@ Before finishing any schema or migration change:
 
 ## Documentation
 
-- Read [`README.md`](README.md), [`docs/data-model.md`](../docs/data-model.md), and [`data-pipeline/dev-guide.md`](../data-pipeline/dev-guide.md) before starting work.
+- Read [`README.md`](README.md), [`docs/data-model.md`](../docs/data-model.md), and [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md) before starting work.
 - Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a stale schema, role, or command reference in docs.
