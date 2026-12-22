@@ -7,11 +7,11 @@ The Go backend loads the active Japanese grammar dataset from Postgres into memo
 ```mermaid
 flowchart RL
     DB[("`supabase/
-    content.*`")] --> Sync["`1. Startup &
+    content.*`")] --> Sync["`1. Startup &<br>
     Snapshot Reload`"]
-    Sync -->|"updates cache"| Mem["`In-Memory Cache
+    Sync -->|"updates cache"| Mem["`In-Memory Cache<br>
     content.Manager`"]
-    Mem -->|"reads (no DB)"| Serve["`2. Quiz Serving
+    Mem -->|"reads (no DB)"| Serve["`2. Quiz Serving<br>
     (api.Server)`"]
     Serve --> Client["Web / Mobile"]
 ```
