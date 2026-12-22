@@ -7,12 +7,9 @@ The Go backend loads the active Japanese grammar dataset from Postgres into memo
 ```mermaid
 flowchart RL
     DB[("`supabase/
-    content.*`")] --> Sync["`1. Startup &
-    Snapshot Reload`"]
-    Sync -->|"updates cache"| Mem["`In-Memory Cache
-    content.Manager`"]
-    Mem -->|"reads (no DB)"| Serve["`2. Quiz Serving
-    (api.Server)`"]
+    content.*`")] --> Sync["`1. Startup &<br>Snapshot Reload`"]
+    Sync -->|"updates cache"| Mem["`In-Memory Cache<br>content.Manager`"]
+    Mem -->|"reads (no DB)"| Serve["`2. Quiz Serving<br>(api.Server)`"]
     Serve --> Client["Web / Mobile"]
 ```
 *How `content.Manager` buffers Postgres snapshots in memory between reload triggers and HTTP quiz serving.*
