@@ -64,6 +64,7 @@ GOVERNED_PROSE_DOCS = [
     "spec/README.md",
     "packages/api-client/README.md",
     "packages/quiz-core/README.md",
+    "packages/sketch-kit/README.md",
     "apps/mobile/README.md",
     ".agents/skills/writing-clearly-and-concisely/SKILL.md",
     ".agents/skills/mermaid-diagrams/SKILL.md",

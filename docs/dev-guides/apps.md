@@ -1,6 +1,6 @@
 # Frontend Developer Guide
 
-This guide explains how the shared TypeScript packages (`packages/api-client/`, `packages/quiz-core/`) and the web (`apps/web/`) and mobile (`apps/mobile/`) clients work together. For the full system overview, see [System Developer Guide](../dev-guide.md).
+This guide explains how the shared TypeScript packages (`packages/api-client/`, `packages/quiz-core/`, `packages/sketch-kit/`) and the web (`apps/web/`) and mobile (`apps/mobile/`) clients work together. For the full system overview, see [System Developer Guide](../dev-guide.md).
 
 ## Overview
 
@@ -14,6 +14,7 @@ classDiagram
     namespace pkgs {
         class ApiClient["api-client/"]
         class QuizCore["quiz-core/"]
+        class SketchKit["sketch-kit/"]
     }
     namespace clients {
         class Web["web/"]
@@ -32,6 +33,7 @@ This guide follows bottom-up dependency layers, starting with shared TypeScript 
 
 - **API Client (`packages/api-client/`):** Wraps `/v1/*` HTTP calls using types generated from `spec/openapi/quiz-api.v1.yaml`.
 - **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
+- **Sketch Kit (`packages/sketch-kit/`):** Exports hand-drawn ruled-notebook tokens, presets, deterministic `roughjs` path generators, static SVGs, and Excalifont assets.
 - **Web App (`apps/web/`):** Renders the browser quiz in React with HTML `<ruby>` furigana and optional network mocks.
 - **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with persisted device settings and native furigana layout.
 
@@ -161,6 +163,14 @@ stateDiagram-v2
 - **Question Loop (`Answer a question` → `Review answer result`):** Submitting an answer calls `submitAnswer()` (moving `"answering"` to `"reviewed"`), and advancing calls `nextQuestion()` to loop back while questions remain or finish.
 - **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New quiz"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
 
+### Sketch Kit (`packages/sketch-kit/`)
+
+**Purpose:** Provides a single platform-agnostic hand-drawn design foundation consumed by both `apps/web/` and `apps/mobile/`.
+
+**Key files:** [`packages/sketch-kit/src/tokens.ts`](../../packages/sketch-kit/src/tokens.ts), [`packages/sketch-kit/src/presets.ts`](../../packages/sketch-kit/src/presets.ts), [`packages/sketch-kit/src/geometry.ts`](../../packages/sketch-kit/src/geometry.ts), [`packages/sketch-kit/src/assets.ts`](../../packages/sketch-kit/src/assets.ts)
+
+`packages/sketch-kit/` has zero DOM or React Native runtime dependencies and outputs deterministic `roughjs` `SketchPath[]` arrays from fixed seeds (`SKETCH_SEEDS` or `hashSeed()`). It also ships extracted static SVGs (`app-logo-stacked.svg`, `app-logo-horizontal.svg`, `clover-sprite.svg`, and answer stamps) alongside bundled Excalifont (`.woff2` and `.ttf`) font assets.
+
 ### Web App (`apps/web/`)
 
 **Purpose:** Renders the browser quiz experience using React, TanStack Query, and HTML `<ruby>` furigana.
@@ -259,3 +269,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-05` | Build Expo Router mobile app with native furigana and offline demo ([Mobile App](#mobile-app-appsmobile)) | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx) | WP8 |
 | `FE-06` | Isolate mobile workspace knip checks in JS CI | [`mobile/knip.json`](../../apps/mobile/knip.json) | #2 |
 | `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |
+| `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |

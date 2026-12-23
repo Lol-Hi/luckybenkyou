@@ -41,3 +41,6 @@ The following skills are checked into this repository under permissive open-sour
 ## 3. Core Frameworks & Tooling
 
 LuckyBenkyou also builds on open-source ecosystems including PostgreSQL, Supabase CLI, Python (`uv`, `ruff`, `pyright`, Pydantic, pytest, psycopg), Go (`sqlc`, `oapi-codegen`, `pgx`), React, Vite, Expo, and Playwright. Full license notices for runtime and dev dependencies are tracked in each component's package manifest and lockfile.
+
+- **Excalifont** ([github.com/excalidraw/excalidraw](https://github.com/excalidraw/excalidraw)) — Hand-drawn UI typeface bundled in `packages/sketch-kit/assets/fonts/` under the **SIL Open Font License 1.1** ([`OFL.txt`](../packages/sketch-kit/assets/fonts/OFL.txt)).
+- **roughjs** ([roughjs.com](https://roughjs.com/)) — Sketchy vector path generator used in `packages/sketch-kit/`, licensed under **MIT**.

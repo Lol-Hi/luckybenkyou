@@ -184,8 +184,8 @@ describe("quiz session helpers", () => {
 
 describe("domain constants and labels", () => {
   it("exports quiz count bounds, labels, and OpenJLPT attribution", () => {
-    expect(MIN_QUIZ_COUNT).toBe(1);
-    expect(MAX_QUIZ_COUNT).toBe(20);
+    expect(MIN_QUIZ_COUNT).toBe(2);
+    expect(MAX_QUIZ_COUNT).toBe(15);
     expect(TOPIC_LABELS).toEqual({
       copula: "Copula (だ / です)",
       particles: "Particles (助詞)",
@@ -291,11 +291,11 @@ describe("validateQuizCount", () => {
   it("prioritizes empty, decimal, non-digit, and out-of-range errors", () => {
     expect(validateQuizCount("")).toEqual({
       ok: false,
-      error: "Enter how many questions you want (1 to 20).",
+      error: "Enter how many questions you want (2 to 15).",
     });
     expect(validateQuizCount("   ")).toEqual({
       ok: false,
-      error: "Enter how many questions you want (1 to 20).",
+      error: "Enter how many questions you want (2 to 15).",
     });
     expect(validateQuizCount("1.5")).toEqual({
       ok: false,
@@ -321,19 +321,19 @@ describe("validateQuizCount", () => {
       ok: false,
       error: "Enter a whole number using digits only, like 5.",
     });
-    expect(validateQuizCount("0")).toEqual({
+    expect(validateQuizCount("1")).toEqual({
       ok: false,
-      error: "Choose between 1 and 20 questions.",
+      error: "Choose between 2 and 15 questions.",
     });
-    expect(validateQuizCount("21")).toEqual({
+    expect(validateQuizCount("16")).toEqual({
       ok: false,
-      error: "Choose between 1 and 20 questions.",
+      error: "Choose between 2 and 15 questions.",
     });
   });
 
   it("accepts valid whole-number counts within bounds", () => {
-    expect(validateQuizCount("1")).toEqual({ ok: true, count: 1 });
-    expect(validateQuizCount(" 20 ")).toEqual({ ok: true, count: 20 });
+    expect(validateQuizCount("2")).toEqual({ ok: true, count: 2 });
+    expect(validateQuizCount(" 15 ")).toEqual({ ok: true, count: 15 });
   });
 });
 

@@ -23,6 +23,7 @@ flowchart TD
     subgraph Pkgs["packages/"]
         APIClient["api-client/"]
         QuizCore["quiz-core/"]
+        SketchKit["sketch-kit/"]
     end
     subgraph Clients["apps/"]
         Web["web/ (React)"]
@@ -38,7 +39,7 @@ flowchart TD
 - **Pipeline (`data-pipeline/`):** Cleans vocabulary, expands grammar templates, and promotes `content.*` datasets.
 - **Database (`supabase/`):** Hosts versioned `content.*` tables, least-privilege roles, and atomic promotion functions.
 - **Backend (`backend/`):** Serves REST endpoints, samples seeded quizzes, conjugates words, and blanks slots.
-- **Shared Packages (`packages/`):** Provides generated OpenAPI types (`api-client/`) and pure quiz helpers (`quiz-core/`).
+- **Shared Packages (`packages/`):** Provides generated OpenAPI types (`api-client/`), pure quiz helpers (`quiz-core/`), and hand-drawn design primitives (`sketch-kit/`).
 - **Clients (`apps/`):** Renders quizzes in React (`web/`) and Expo (`mobile/`).
 
 ## How Grammar Patterns & Quizzes Work

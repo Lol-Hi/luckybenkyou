@@ -70,7 +70,7 @@ describe("settings", () => {
     expect(saved).toEqual({
       apiBaseUrl: "http://10.0.2.2:8080",
       defaultMode: "typed",
-      defaultCount: 20,
+      defaultCount: 15,
       showFurigana: false,
       offlineDemoMode: true,
     });
@@ -92,7 +92,7 @@ describe("settings", () => {
     await expect(loadSettings(storage)).resolves.toEqual({
       apiBaseUrl: DEFAULT_API_BASE_URL,
       defaultMode: "multiple_choice",
-      defaultCount: 1,
+      defaultCount: 2,
       showFurigana: true,
       offlineDemoMode: true,
     });
