@@ -6,14 +6,12 @@
     "orientation": "portrait",
     "scheme": "luckybenkyou",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.luckybenkyou.app"
     },
     "android": {
-      "package": "com.luckybenkyou.app",
-      "edgeToEdgeEnabled": true
+      "package": "com.luckybenkyou.app"
     },
     "plugins": [
       "expo-router"

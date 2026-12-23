@@ -60,6 +60,8 @@ const DARK_COLORS: ThemeColors = {
  * @param scheme - Current React Native color scheme (`"light"`, `"dark"`, or nullish).
  * @returns Dark palette when `scheme` is `"dark"`; otherwise the light palette.
  */
-export function getThemeColors(scheme: ColorSchemeName): ThemeColors {
+export function getThemeColors(
+  scheme: ColorSchemeName | null | undefined,
+): ThemeColors {
   return scheme === "dark" ? DARK_COLORS : LIGHT_COLORS;
 }
