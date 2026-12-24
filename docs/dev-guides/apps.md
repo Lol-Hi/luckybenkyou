@@ -24,6 +24,7 @@ classDiagram
     QuizCore ..> ApiClient : types only
     Web --> ApiClient
     Web --> QuizCore
+    Web --> SketchKit
     Mobile --> ApiClient
     Mobile --> QuizCore
 ```
@@ -193,8 +194,9 @@ flowchart TD
 *Web component tree and conditional stage rendering inside `apps/web/src/`.*
 
 - **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the web app run and test without the Go server using two N5 sample items filtered by quiz type.
-- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, keeping a persistent `"New quiz"` header button so learners can reset mid-quiz.
-- **Display vs. Input Separation:** `FuriganaSentence.tsx` is display-only, rendering HTML `<ruby>` reading guides and non-interactive blank slots, while `QuizRunner.tsx` owns option buttons and typed input (ignoring `Enter` while confirming Japanese input-method text).
+- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, with a clickable `APP_LOGO_HORIZONTAL_ASSET` header reset, a `Show Furigana` switch, and disabled `Language` / `Log In` placeholders.
+- **Ruled-Notebook Sketch UI:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into thin `<svg>` overlays (`SketchButton`, `SketchDropdown`, `SketchSlider`, `SketchCheckbox`, `SketchSwitch`, `SketchProgressBar`, `SketchStamp`, `SketchVector`) over `32px` `#fff9db`/`#3bc9db` ruled paper with Excalifont.
+- **Multiple-Choice & Stamp Review:** `FuriganaSentence.tsx` renders toggleable `<ruby>` guides and inline sketchy-underlined blanks, `QuizRunner.tsx` previews selections and shows `正解!` / `ミス` stamps on `Check`, and `QuizSummary.tsx` pins review cards on stamp click.
 
 ### Mobile App (`apps/mobile/`)
 
@@ -231,13 +233,12 @@ flowchart TD
 
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
-| **Navigation & reset** | Conditional screen render in `App.tsx` with a persistent `"New quiz"` button | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo & back button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
-| **Persisted settings** | None; setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
-| **Furigana rendering** | HTML `<ruby>` tags, always shown | Character-tokenized Flexbox layout, toggled by user setting |
-| **Setup controls** | Radio/checkbox inputs and text count input | Touch chip groups and +/- stepper |
-| **Japanese IME handling** | Blocks `Enter` submission while composing Japanese text | Standard native keyboard submit |
-| **Attribution & summary** | Attribution in page footer; summary omits dictionary reading | Attribution on settings screen; summary shows dictionary reading |
+| **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
+| **Furigana rendering** | HTML `<ruby>` tags, toggled by `Show Furigana` header switch | Character-tokenized Flexbox layout, toggled by user setting |
+| **Setup controls** | Sketchy `Syllabus`/`Level` dropdowns, `Quiz Type` checkboxes, `2`–`15` slider | Touch chip groups and +/- stepper |
+| **Quiz & summary** | Multiple-choice Select → `Check` → `正解!`/`ミス` stamp; stamp grid with hover/click review card | Multiple-choice & typed modes; full review list with dictionary reading |
 
 ## Testing & Verification
 
@@ -270,3 +271,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-06` | Isolate mobile workspace knip checks in JS CI | [`mobile/knip.json`](../../apps/mobile/knip.json) | #2 |
 | `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |
 | `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |
+| `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |

@@ -40,17 +40,17 @@ The web app deploys to Vercel via [`.github/workflows/deploy-web.yml`](../.githu
 
 ## Main Features
 
-- Configures quiz level, topics, question types (`particle`, `form`), answer mode, and item count from `/v1/meta`.
-- Renders Japanese sentences with furigana (`<ruby>` on web, native layout on mobile) and interactive blanks.
-- Supports both multiple-choice options and typed answers with NFKC/kana normalization via `checkAnswer`.
+- Configures quiz level, topics/types, and item count (`2`–`15`) from `/v1/meta`.
+- Renders Japanese sentences with toggleable furigana and inline blanks on a ruled-notebook web UI.
+- Supports multiple-choice stamps and summary pinning on web, plus typed NFKC/kana answers on mobile.
 - Displays form hints (`dictionary_form`, `dictionary_reading`, `target_label`) and immediate feedback before the summary screen.
 - Runs offline using MSW OpenAPI mocks on web or built-in sample N5 items on mobile.
 
 ## Roadmap
 
 ### Next
-- Overhaul the quiz UI to display richer grammar details, explanations, and feedback.
-- Support upcoming backend user login, progress tracking, and new quiz types.
+- Adopt `@luckybenkyou/sketch-kit` in `apps/mobile/` for cross-platform hand-drawn UI parity.
+- Support upcoming backend user login, progress tracking, and new quiz types (`Vocabulary`, `Kanji`).
 
 ### Later
 - Expand the Expo mobile app (`apps/mobile/`) for feature parity and store release.

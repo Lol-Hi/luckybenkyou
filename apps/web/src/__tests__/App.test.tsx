@@ -23,96 +23,124 @@ function renderApp() {
 }
 
 describe("LuckyBenkyou Web App", () => {
-  it("runs a full multiple-choice quiz from setup to summary", async () => {
+  it("runs a full multiple-choice quiz with furigana toggle and summary pinning", async () => {
     const user = userEvent.setup();
     renderApp();
 
-    // Footer attribution is always present
+    // Footer attribution & creator link
     expect(
       screen.getByText(
         /Contains data from OpenJLPT \(CC BY-SA 4\.0\), which uses JMdict and KANJIDIC2 \(EDRDG\), Jonathan Waller's JLPT lists, and Tatoeba\./,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lol-Hi" })).toHaveAttribute(
+      "href",
+      "https://github.com/Lol-Hi/luckybenkyou",
+    );
+
+    // Header controls: Show Furigana ON by default, Language & Log In disabled
+    const furiganaSwitch = screen.getByRole("switch", {
+      name: "Show Furigana",
+    });
+    expect(furiganaSwitch).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("switch", { name: "Language" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Log In" })).toBeDisabled();
 
     // Setup loads meta
-    const startButton = await screen.findByRole("button", {
-      name: "Start quiz",
-    });
-    expect(screen.queryByText(/Dataset /)).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "N5" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: /Copula/ })).toBeChecked();
+    const startButton = await screen.findByRole("button", { name: "Start" });
+    expect(screen.getByRole("checkbox", { name: "Grammar" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Vocabulary" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Kanji" })).toBeDisabled();
+
+    // Open Level dropdown and confirm N5 option
+    const levelDropdown = screen.getByRole("button", { name: "Level" });
+    await user.click(levelDropdown);
+    const listbox = screen.getByRole("listbox", { name: "Level" });
+    await user.click(within(listbox).getByRole("option", { name: "N5" }));
 
     await user.click(startButton);
 
-    // Question 1: particle MC with furigana
+    // Question 1: select then check
     expect(await screen.findByText("Question 1 of 2")).toBeInTheDocument();
-    const rubyElements = document.querySelectorAll("ruby rt");
-    expect(Array.from(rubyElements).map((el) => el.textContent)).toEqual([
-      "みず",
-      "の",
-    ]);
+    expect(
+      Array.from(document.querySelectorAll("ruby rt")).map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(["みず", "の"]);
+
+    // Toggle Show Furigana OFF -> no <rt> elements
+    await user.click(furiganaSwitch);
+    expect(document.querySelectorAll("ruby rt")).toHaveLength(0);
+    // Toggle back ON
+    await user.click(furiganaSwitch);
+    expect(document.querySelectorAll("ruby rt").length).toBeGreaterThan(0);
+
+    const checkBtn = screen.getByRole("button", { name: "Check" });
+    expect(checkBtn).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "を" }));
-    expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
+    expect(checkBtn).toBeEnabled();
+    await user.click(checkBtn);
 
-    await user.click(screen.getByRole("button", { name: "Next question" }));
+    expect(screen.getByRole("status")).toHaveTextContent("正解!");
+    await user.click(screen.getByRole("button", { name: "Next Question" }));
 
-    // Question 2: form MC with BlankHint
+    // Question 2: wrong answer shows ミス stamp
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
     expect(screen.getByText("た-form")).toBeInTheDocument();
     expect(screen.getByText("ねる")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /寝る/ }));
-    expect(screen.getByRole("status")).toHaveTextContent("✕ Incorrect.");
-    expect(screen.getByRole("status")).toHaveTextContent("寝た");
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.getByRole("status")).toHaveTextContent("ミス");
 
-    await user.click(screen.getByRole("button", { name: "View summary" }));
+    await user.click(screen.getByRole("button", { name: "View Summary" }));
 
-    // Summary
+    // Summary: score & placeholder
+    expect(screen.getByText("Your Score:")).toBeInTheDocument();
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Quiz complete" }),
+      screen.getByText("Hover or click a stamp to review the question!"),
     ).toBeInTheDocument();
-    const stats = screen.getByLabelText("Quiz score summary");
-    expect(within(stats).getByText("1 / 2")).toBeInTheDocument();
-    expect(within(stats).getByText("50%")).toBeInTheDocument();
 
-    // Return to Setup
-    const header = screen.getByRole("banner");
-    await user.click(within(header).getByRole("button", { name: "New quiz" }));
+    // Hover previews question 1
+    const q1Stamp = screen.getByRole("button", { name: "Question 1: Correct" });
+    const q2Stamp = screen.getByRole("button", {
+      name: "Question 2: Incorrect",
+    });
+    await user.hover(q1Stamp);
+    expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
+    await user.unhover(q1Stamp);
     expect(
-      await screen.findByRole("heading", { name: "Set up your quiz" }),
+      screen.getByText("Hover or click a stamp to review the question!"),
+    ).toBeInTheDocument();
+
+    // Click pins question 2 open
+    await user.click(q2Stamp);
+    expect(q2Stamp).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
+    expect(screen.getByText(/Correct answer: 寝た/)).toBeInTheDocument();
+
+    // Hovering q1 does not unpin q2
+    await user.hover(q1Stamp);
+    expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
+
+    // Clicking q1 switches pin to q1
+    await user.click(q1Stamp);
+    expect(q1Stamp).toHaveAttribute("aria-pressed", "true");
+    expect(q2Stamp).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Question 1 of 2")).toBeInTheDocument();
+
+    // Return to setup via New Quiz!
+    await user.click(screen.getByRole("button", { name: "New Quiz!" }));
+    expect(
+      await screen.findByRole("button", { name: "Start" }),
     ).toBeInTheDocument();
   });
 
-  it("supports typed mode with whitespace normalization and kana acceptance", async () => {
-    const user = userEvent.setup();
-    renderApp();
-
-    await screen.findByRole("button", { name: "Start quiz" });
-    await user.click(screen.getByRole("radio", { name: "Type your answer" }));
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
-
-    // Question 1: full-width/trailing space normalized
-    const input1 = await screen.findByLabelText("Your answer");
-    await user.type(input1, "\u3000を ");
-    await user.click(screen.getByRole("button", { name: "Check answer" }));
-    expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
-
-    await user.click(screen.getByRole("button", { name: "Next question" }));
-
-    // Question 2: kana answer accepted for kanji form blank
-    const input2 = await screen.findByLabelText("Your answer");
-    await user.type(input2, "ねた");
-    await user.click(screen.getByRole("button", { name: "Check answer" }));
-    expect(screen.getByRole("status")).toHaveTextContent("✓ Correct!");
-
-    await user.click(screen.getByRole("button", { name: "View summary" }));
-    const stats = screen.getByLabelText("Quiz score summary");
-    expect(within(stats).getByText("2 / 2")).toBeInTheDocument();
-    expect(within(stats).getByText("100%")).toBeInTheDocument();
-  });
-
-  it("validates quiz type selection and recovers from metadata errors", async () => {
+  it("validates Grammar checkbox, slider bounds, and recovers from metadata errors", async () => {
     const user = userEvent.setup();
 
     server.use(
@@ -139,59 +167,36 @@ describe("LuckyBenkyou Web App", () => {
     server.resetHandlers();
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    await screen.findByRole("button", { name: "Start quiz" });
+    const startButton = await screen.findByRole("button", { name: "Start" });
 
-    // Clear all topics and verify unified topic validation
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    // Unchecking Grammar disables Start and shows alert
+    const grammarCheckbox = screen.getByRole("checkbox", { name: "Grammar" });
+    await user.click(grammarCheckbox);
+    expect(startButton).toBeDisabled();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Select at least one topic to start.",
+      "Select at least one quiz type to start.",
     );
-    await user.click(screen.getByRole("button", { name: "Select all" }));
+    await user.click(grammarCheckbox);
+    expect(startButton).toBeEnabled();
 
-    // Uncheck both quiz types
-    await user.click(screen.getByRole("checkbox", { name: "Particle" }));
-    await user.click(screen.getByRole("checkbox", { name: "Conjugated form" }));
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
+    // Slider extremes: min=2 disables minus, max=15 disables plus
+    const minusBtn = screen.getByRole("button", {
+      name: "Decrease quiz length",
+    });
+    const plusBtn = screen.getByRole("button", {
+      name: "Increase quiz length",
+    });
+    const slider = screen.getByRole("slider", { name: "Quiz Length" });
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Select at least one question type to start.",
-    );
-  });
+    expect(slider).toHaveAttribute("aria-valuenow", "2");
+    expect(minusBtn).toBeDisabled();
+    expect(plusBtn).toBeEnabled();
 
-  it("preserves raw count text and shows root-cause inline validation errors", async () => {
-    const user = userEvent.setup();
-    renderApp();
-
-    await screen.findByRole("button", { name: "Start quiz" });
-    const countField = screen.getByLabelText("Number of questions");
-
-    await user.clear(countField);
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
-    expect(countField).toHaveAttribute("aria-invalid", "true");
-    expect(countField).toHaveAccessibleDescription(
-      /Enter how many questions you want \(2 to 15\)\./,
-    );
-
-    await user.type(countField, "1.5");
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
-    expect(countField).toHaveValue("1.5");
-    expect(countField).toHaveAccessibleDescription(
-      /Enter a whole number of questions, like 5\./,
-    );
-
-    await user.clear(countField);
-    await user.type(countField, "abc");
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
-    expect(countField).toHaveAccessibleDescription(
-      /Enter a whole number using digits only, like 5\./,
-    );
-
-    await user.clear(countField);
-    await user.type(countField, "25");
-    await user.click(screen.getByRole("button", { name: "Start quiz" }));
-    expect(countField).toHaveAccessibleDescription(
-      /Choose between 2 and 15 questions\./,
-    );
+    for (let i = 2; i < 15; i += 1) {
+      await user.click(plusBtn);
+    }
+    expect(slider).toHaveAttribute("aria-valuenow", "15");
+    expect(plusBtn).toBeDisabled();
+    expect(minusBtn).toBeEnabled();
   });
 });

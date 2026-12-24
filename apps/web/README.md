@@ -1,11 +1,12 @@
 # Web App (`apps/web/`)
 
-Vite + React 19 + TypeScript + TanStack Query web application for LuckyBenkyou (`@luckybenkyou/web`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
+Vite + React 19 + TypeScript + TanStack Query web application for LuckyBenkyou (`@luckybenkyou/web`). Reuses `@luckybenkyou/api-client`, `@luckybenkyou/quiz-core`, and `@luckybenkyou/sketch-kit`. See [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
 
 ## Key Files (`src/`)
 
-- [`src/App.tsx`](src/App.tsx): Manages TanStack Query calls and switches between setup, runner, and summary views.
+- [`src/App.tsx`](src/App.tsx): Ruled-notebook shell with header controls (`Show Furigana`, disabled `Language`/`Log In`) and setup/runner/summary switching.
 - [`src/components/`](src/components/QuizRunner.tsx): `QuizSetup`, `QuizRunner`, `FuriganaSentence`, and `QuizSummary` UI components.
+- [`src/components/sketch/`](src/components/sketch/SketchButton.tsx): Thin `<svg>` roughjs primitives (`SketchButton`, `SketchDropdown`, `SketchSlider`, `SketchCheckbox`, `SketchSwitch`, `SketchProgressBar`, `SketchStamp`, `SketchVector`).
 - [`src/lib/api.ts`](src/lib/api.ts): `quizApi` client instance backed by `@luckybenkyou/api-client`.
 - [`src/mocks/`](src/mocks/handlers.ts): MSW OpenAPI mock handlers for offline development and tests.
 

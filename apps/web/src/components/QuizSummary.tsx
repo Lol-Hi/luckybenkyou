@@ -1,118 +1,210 @@
 import {
   getResultBlankHint,
+  type QuizItemResult,
   type QuizSummary as QuizSummaryData,
 } from "@luckybenkyou/quiz-core";
-import { useEffect, useRef } from "react";
+import {
+  SKETCH_COLORS,
+  SKETCH_SEEDS,
+  generateSketchRect,
+} from "@luckybenkyou/sketch-kit";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FuriganaSentence } from "./FuriganaSentence.js";
+import { SketchButton } from "./sketch/SketchButton.js";
+import { SketchStamp } from "./sketch/SketchStamp.js";
+import { SketchSvgBox } from "./sketch/SketchSvgBox.js";
+import { useElementSize } from "./sketch/useElementSize.js";
 
 /** Props for {@link QuizSummary}. */
 interface QuizSummaryProps {
   /** Aggregated score, accuracy, and item-by-item results for the completed quiz. */
   readonly summary: QuizSummaryData;
+  /** Whether furigana `<ruby>` readings are shown in the review card. */
+  readonly showFurigana: boolean;
   /** Callback invoked when the learner chooses to start a new quiz. */
   readonly onNewQuiz: () => void;
 }
 
+interface SummaryReviewCardProps {
+  readonly result: QuizItemResult;
+  readonly questionNumber: number;
+  readonly total: number;
+  readonly showFurigana: boolean;
+}
+
+function SummaryReviewCard({
+  result,
+  questionNumber,
+  total,
+  showFurigana,
+}: SummaryReviewCardProps) {
+  const { ref: cardRef, size: cardSize } = useElementSize<HTMLDivElement>();
+
+  const cardPaths = useMemo(() => {
+    if (cardSize.width <= 0 || cardSize.height <= 0) {
+      return [];
+    }
+
+    return generateSketchRect({
+      width: cardSize.width,
+      height: cardSize.height,
+      stroke: result.isCorrect
+        ? SKETCH_COLORS.greenStroke
+        : SKETCH_COLORS.redStroke,
+      fill: result.isCorrect
+        ? SKETCH_COLORS.greenSurface
+        : SKETCH_COLORS.redSurface,
+      fillStyle: "solid",
+      rounded: true,
+      seed: SKETCH_SEEDS.card,
+    });
+  }, [result.isCorrect, cardSize.width, cardSize.height]);
+
+  const activeHint = getResultBlankHint(result);
+
+  return (
+    <div
+      ref={cardRef}
+      className={`summary-review-card ${
+        result.isCorrect
+          ? "summary-review-card--correct"
+          : "summary-review-card--wrong"
+      }`}
+    >
+      <SketchSvgBox
+        width={cardSize.width}
+        height={cardSize.height}
+        paths={cardPaths}
+      />
+      <div className="summary-review-card__content">
+        <p className="summary-review-card__title">
+          Question {questionNumber} of {total}
+        </p>
+
+        <FuriganaSentence
+          segments={result.item.segments}
+          showFurigana={showFurigana}
+          filledBlanks={{
+            [result.blankId]: result.isCorrect
+              ? {
+                  text: result.expectedAnswer,
+                  reading: result.expectedKana,
+                  state: "correct",
+                }
+              : {
+                  text: result.userAnswer,
+                  state: "wrong",
+                },
+          }}
+        />
+
+        {!result.isCorrect && (
+          <p className="summary-review-card__correction" lang="ja">
+            Correct answer: {result.expectedAnswer}
+            {result.expectedKana !== result.expectedAnswer
+              ? ` (${result.expectedKana})`
+              : ""}
+          </p>
+        )}
+
+        {activeHint && (
+          <p className="summary-review-card__hint">
+            Target:{" "}
+            <span lang="ja">
+              {showFurigana ? (
+                <ruby>
+                  {activeHint.dictionary_form}
+                  <rp>(</rp>
+                  <rt>{activeHint.dictionary_reading}</rt>
+                  <rp>)</rp>
+                </ruby>
+              ) : (
+                activeHint.dictionary_form
+              )}
+            </span>{" "}
+            → {activeHint.target_label}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
- * End-of-quiz summary view showing overall score, accuracy percentage,
- * and a per-item review list with expected answers and grammar targets.
+ * Hand-drawn end-of-quiz summary view displaying `Your Score: X / N`, a 5-per-row
+ * `SketchStamp` grid with hover preview and click-to-pin review cards, and a
+ * `New Quiz!` CTA.
  *
  * @param props - Component props.
  */
-export function QuizSummary({ summary, onNewQuiz }: QuizSummaryProps) {
+export function QuizSummary({
+  summary,
+  showFurigana,
+  onNewQuiz,
+}: QuizSummaryProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [pinnedIndex, setPinnedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     headingRef.current?.focus();
   }, []);
 
-  return (
-    <section className="card">
-      <h1 ref={headingRef} tabIndex={-1}>
-        Quiz complete
-      </h1>
+  const activeIndex = pinnedIndex ?? hoveredIndex;
+  const activeResult =
+    activeIndex !== null ? summary.results[activeIndex] : undefined;
 
-      <div className="summary-stats" aria-label="Quiz score summary">
-        <div className="stat-tile">
-          <span className="stat-tile__label">Score</span>
-          <strong className="stat-tile__value">
-            {summary.correct} / {summary.total}
-          </strong>
-        </div>
-        <div className="stat-tile">
-          <span className="stat-tile__label">Accuracy</span>
-          <strong className="stat-tile__value">{summary.accuracyPercent}%</strong>
-        </div>
+  return (
+    <section className="summary-screen">
+      <div className="summary-score">
+        <h1 ref={headingRef} tabIndex={-1} className="summary-score__label">
+          Your Score:
+        </h1>
+        <p className="summary-score__value">
+          {summary.correct} / {summary.total}
+        </p>
       </div>
 
-      <h2>Answer review</h2>
-      <ol className="review-list">
+      <div className="summary-stamps" role="group" aria-label="Question results">
         {summary.results.map((result, index) => {
-          const blankHint = getResultBlankHint(result);
-
+          const isPinned = pinnedIndex === index;
           return (
-            <li
+            <SketchStamp
               key={`${result.formId}-${index}`}
-              className={`review-item ${
-                result.isCorrect ? "review-item--correct" : "review-item--incorrect"
-              }`}
-            >
-              <div className="review-item__header">
-                <span className="review-item__index">Question {index + 1}</span>
-                <span
-                  className={`status-pill ${
-                    result.isCorrect
-                      ? "status-pill--correct"
-                      : "status-pill--incorrect"
-                  }`}
-                >
-                  {result.isCorrect ? "✓ Correct" : "✕ Incorrect"}
-                </span>
-              </div>
-
-              <FuriganaSentence
-                segments={result.item.segments}
-                filledBlanks={{
-                  [result.blankId]: {
-                    text: result.expectedAnswer,
-                    state: result.isCorrect ? "correct" : "neutral",
-                  },
-                }}
-              />
-
-              <dl className="review-meta">
-                <div>
-                  <dt>Your answer</dt>
-                  <dd lang="ja">{result.userAnswer}</dd>
-                </div>
-                <div>
-                  <dt>Correct answer</dt>
-                  <dd lang="ja">
-                    {result.expectedAnswer}
-                    {result.expectedKana !== result.expectedAnswer
-                      ? ` (${result.expectedKana})`
-                      : ""}
-                  </dd>
-                </div>
-                {blankHint && (
-                  <div>
-                    <dt>Target</dt>
-                    <dd>
-                      <span lang="ja">{blankHint.dictionary_form}</span> →{" "}
-                      {blankHint.target_label}
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            </li>
+              correct={result.isCorrect}
+              selected={isPinned}
+              size={72}
+              ariaPressed={isPinned}
+              ariaLabel={`Question ${index + 1}: ${result.isCorrect ? "Correct" : "Incorrect"}`}
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() =>
+                setHoveredIndex((prev) => (prev === index ? null : prev))
+              }
+              onClick={() =>
+                setPinnedIndex((prev) => (prev === index ? null : index))
+              }
+            />
           );
         })}
-      </ol>
+      </div>
 
-      <div className="form-actions">
-        <button type="button" className="btn btn--primary" onClick={onNewQuiz}>
-          New quiz
-        </button>
+      {!activeResult ? (
+        <p className="summary-review-placeholder">
+          Hover or click a stamp to review the question!
+        </p>
+      ) : (
+        <SummaryReviewCard
+          result={activeResult}
+          questionNumber={(activeIndex ?? 0) + 1}
+          total={summary.total}
+          showFurigana={showFurigana}
+        />
+      )}
+
+      <div className="summary-actions">
+        <SketchButton variant="accent" onClick={onNewQuiz}>
+          New Quiz!
+        </SketchButton>
       </div>
     </section>
   );
