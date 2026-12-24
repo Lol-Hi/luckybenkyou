@@ -359,13 +359,25 @@ describe("static SVG and font assets", () => {
     ];
 
     for (const asset of assets) {
-      expect(asset.viewBox).toMatch(/^0 0 \d+ \d+$/);
+      expect(asset.viewBox).toMatch(/^0 0 \d+(\.\d+)? \d+(\.\d+)?$/);
       expect(asset.width).toBeGreaterThan(0);
       expect(asset.height).toBeGreaterThan(0);
       expect(asset.paths.length).toBeGreaterThan(0);
       for (const p of asset.paths) {
         expect(p.d.length).toBeGreaterThan(0);
       }
+    }
+
+    const stampAssets = [
+      CORRECT_STAMP_IDLE_ASSET,
+      CORRECT_STAMP_SELECTED_ASSET,
+      WRONG_STAMP_IDLE_ASSET,
+      WRONG_STAMP_SELECTED_ASSET,
+    ];
+    for (const stamp of stampAssets) {
+      expect(stamp.viewBox).toBe(CORRECT_STAMP_IDLE_ASSET.viewBox);
+      expect(stamp.width).toBe(CORRECT_STAMP_IDLE_ASSET.width);
+      expect(stamp.height).toBe(CORRECT_STAMP_IDLE_ASSET.height);
     }
 
     const expectedSvgs = [
@@ -377,10 +389,20 @@ describe("static SVG and font assets", () => {
       "wrong-stamp-idle.svg",
       "wrong-stamp-selected.svg",
     ];
+    const svgDir = path.join(PACKAGE_ROOT, "assets/svg");
+    expect(fs.readdirSync(svgDir).filter((f) => f.endsWith(".svg")).sort()).toEqual(
+      [...expectedSvgs].sort(),
+    );
     for (const svgName of expectedSvgs) {
-      const svgPath = path.join(PACKAGE_ROOT, "assets/svg", svgName);
+      const svgPath = path.join(svgDir, svgName);
       expect(fs.existsSync(svgPath)).toBe(true);
-      expect(fs.readFileSync(svgPath, "utf8")).toContain("<svg");
+      const content = fs.readFileSync(svgPath, "utf8");
+      expect(content).toContain("<svg");
+      if (svgName.includes("stamp")) {
+        expect(content).toContain(`viewBox="${CORRECT_STAMP_IDLE_ASSET.viewBox}"`);
+        expect(content).toContain(`width="${CORRECT_STAMP_IDLE_ASSET.width}"`);
+        expect(content).toContain(`height="${CORRECT_STAMP_IDLE_ASSET.height}"`);
+      }
     }
 
     for (const fontFile of [
