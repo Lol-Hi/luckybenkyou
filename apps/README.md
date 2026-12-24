@@ -33,7 +33,7 @@ The web app deploys to Vercel via [`.github/workflows/deploy-web.yml`](../.githu
 ## High-Level Architecture
 
 - [`web/`](web/README.md): Vite + React 19 + TanStack Query web app with `<ruby>` furigana and MSW mocks.
-- [`mobile/`](mobile/README.md): Expo Router React Native app with native furigana and offline demo mode.
+- [`mobile/`](mobile/README.md): Expo Router React Native app with `@luckybenkyou/sketch-kit` ruled-notebook UI, native furigana, and offline demo mode.
 - [`packages/api-client/`](../packages/api-client/README.md) & [`packages/quiz-core/`](../packages/quiz-core/README.md): Shared OpenAPI types, fetch wrapper, grading, and session state.
 - [`backend/`](../backend/README.md): Go REST API serving `/v1/*` endpoints.
 - [`docs/dev-guides/apps.md`](../docs/dev-guides/apps.md): Shared frontend architecture diagrams, sub-component details, and implemented feature log.

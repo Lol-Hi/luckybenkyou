@@ -1,17 +1,24 @@
 import type { Segment } from "@luckybenkyou/api-client";
 import type { BlankFill } from "@luckybenkyou/quiz-core";
-import { Text, View, useColorScheme } from "react-native";
+import {
+  SKETCH_COLORS,
+  SKETCH_TYPOGRAPHY,
+  generateSketchUnderline,
+  hashSeed,
+  resolveQuestionBlankPreset,
+  type SketchQuestionBlankState,
+} from "@luckybenkyou/sketch-kit";
+import { useState } from "react";
+import { Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import {
   buildFuriganaTokens,
   formatFuriganaAccessibilityLabel,
   type BlankDisplayState,
   type FuriganaToken,
 } from "../lib/furigana";
-import { getThemeColors, type ThemeColors } from "../theme/colors";
 
-/**
- * Props for `FuriganaSentence`.
- */
+/** Props for `FuriganaSentence`. */
 interface FuriganaSentenceProps {
   /** Ordered sentence segments from the quiz item. */
   readonly segments: readonly Segment[];
@@ -23,55 +30,108 @@ interface FuriganaSentenceProps {
   readonly fontSize?: number;
 }
 
-interface BlankPalette {
-  readonly bg: string;
-  readonly border: string;
-  readonly fg: string;
-}
-
 const RUBY_ROW_HEIGHT = 15;
 
-/**
- * Maps a blank's display state to its background, border, and foreground theme colors.
- *
- * @param state - Visual state of the blank (`"empty"`, `"correct"`, `"incorrect"`, or `"neutral"`).
- * @param colors - Active theme color palette.
- * @returns Resolved color tuple for the blank pill.
- */
-function getBlankPalette(
-  state: BlankDisplayState,
-  colors: ThemeColors,
-): BlankPalette {
+function toSketchBlankState(state: BlankDisplayState): SketchQuestionBlankState {
   switch (state) {
-    case "correct":
-      return {
-        bg: colors.successSubtle,
-        border: colors.success,
-        fg: colors.success,
-      };
-    case "incorrect":
-      return {
-        bg: colors.errorSubtle,
-        border: colors.error,
-        fg: colors.error,
-      };
-    case "neutral":
-      return {
-        bg: colors.primarySubtle,
-        border: colors.primary,
-        fg: colors.primary,
-      };
     case "empty":
-      return {
-        bg: colors.secondarySurface,
-        border: colors.border,
-        fg: colors.secondaryText,
-      };
-    default: {
-      const exhaustive: never = state;
-      return exhaustive;
-    }
+      return "empty";
+    case "neutral":
+      return "filled";
+    case "correct":
+      return "correct";
+    case "incorrect":
+      return "wrong";
   }
+}
+
+interface InlineBlankTokenProps {
+  readonly token: Extract<FuriganaToken, { kind: "blank" }>;
+  readonly showFurigana: boolean;
+  readonly fontSize: number;
+  readonly lineHeight: number;
+}
+
+function InlineBlankToken({
+  token,
+  showFurigana,
+  fontSize,
+  lineHeight,
+}: InlineBlankTokenProps) {
+  const [blankWidth, setBlankWidth] = useState(0);
+  const blankState = toSketchBlankState(token.state);
+  const preset = resolveQuestionBlankPreset(blankState);
+  const isEmpty = blankState === "empty";
+
+  const underlinePaths =
+    blankWidth > 0
+      ? generateSketchUnderline({
+          width: blankWidth,
+          y: 2,
+          count: 1,
+          stroke: preset.underlineColor,
+          strokeWidth: 2,
+          seed: hashSeed(token.key),
+        })
+      : [];
+
+  return (
+    <View
+      style={{
+        alignItems: "center",
+        justifyContent: "flex-end",
+        marginHorizontal: 4,
+      }}
+    >
+      {showFurigana && <View style={{ height: RUBY_ROW_HEIGHT }} />}
+      <View
+        onLayout={(event) => {
+          const nextWidth = Math.round(event.nativeEvent.layout.width);
+          setBlankWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+        }}
+        style={{
+          minWidth: 54,
+          minHeight: lineHeight,
+          paddingHorizontal: 8,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize,
+            lineHeight,
+            color: isEmpty ? SKETCH_COLORS.transparent : preset.textColor,
+          }}
+        >
+          {isEmpty ? "　　" : token.text}
+        </Text>
+
+        {blankWidth > 0 && (
+          <Svg
+            pointerEvents="none"
+            width={blankWidth + 6}
+            height={8}
+            viewBox={`-3 -1 ${blankWidth + 6} 8`}
+            style={{ position: "absolute", bottom: -2, left: -3 }}
+          >
+            {underlinePaths.map((path, index) => (
+              <Path
+                key={index}
+                d={path.d}
+                stroke={path.stroke}
+                strokeWidth={path.strokeWidth}
+                fill={path.fill}
+                strokeLinecap={path.strokeLinecap ?? "round"}
+                strokeLinejoin={path.strokeLinejoin ?? "round"}
+              />
+            ))}
+          </Svg>
+        )}
+      </View>
+    </View>
+  );
 }
 
 interface TokenViewProps {
@@ -79,63 +139,24 @@ interface TokenViewProps {
   readonly showFurigana: boolean;
   readonly fontSize: number;
   readonly lineHeight: number;
-  readonly colors: ThemeColors;
 }
 
-/**
- * Renders a single `FuriganaToken` (ruby-annotated kanji, plain character, or blank pill)
- * with consistent vertical baseline alignment.
- *
- * @param props - Token payload, layout sizing, furigana visibility, and theme colors.
- * @returns Aligned token view element.
- */
 function FuriganaTokenView({
   token,
   showFurigana,
   fontSize,
   lineHeight,
-  colors,
 }: TokenViewProps) {
   switch (token.kind) {
-    case "blank": {
-      const blankPalette = getBlankPalette(token.state, colors);
+    case "blank":
       return (
-        <View
-          style={{
-            alignItems: "center",
-            justifyContent: "flex-end",
-            marginHorizontal: 3,
-          }}
-        >
-          {showFurigana && <View style={{ height: RUBY_ROW_HEIGHT }} />}
-          <View
-            style={{
-              minHeight: lineHeight,
-              paddingHorizontal: 10,
-              justifyContent: "center",
-              alignItems: "center",
-              borderRadius: 8,
-              borderCurve: "continuous",
-              borderWidth: 1.5,
-              borderStyle: token.state === "empty" ? "dashed" : "solid",
-              borderColor: blankPalette.border,
-              backgroundColor: blankPalette.bg,
-            }}
-          >
-            <Text
-              style={{
-                fontSize: Math.max(16, fontSize - 2),
-                lineHeight: Math.max(22, lineHeight - 4),
-                fontWeight: "600",
-                color: blankPalette.fg,
-              }}
-            >
-              {token.text}
-            </Text>
-          </View>
-        </View>
+        <InlineBlankToken
+          token={token}
+          showFurigana={showFurigana}
+          fontSize={fontSize}
+          lineHeight={lineHeight}
+        />
       );
-    }
 
     case "ruby":
       return (
@@ -155,9 +176,10 @@ function FuriganaTokenView({
           >
             <Text
               style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
                 fontSize: 11,
                 lineHeight: 14,
-                color: colors.rubyText,
+                color: SKETCH_COLORS.furiganaBlue,
                 textAlign: "center",
               }}
             >
@@ -166,10 +188,10 @@ function FuriganaTokenView({
           </View>
           <Text
             style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
               fontSize,
               lineHeight,
-              color: colors.text,
-              fontWeight: "500",
+              color: SKETCH_COLORS.ink,
             }}
           >
             {token.text}
@@ -188,27 +210,23 @@ function FuriganaTokenView({
           {showFurigana && <View style={{ height: RUBY_ROW_HEIGHT }} />}
           <Text
             style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
               fontSize,
               lineHeight,
-              color: colors.text,
-              fontWeight: "500",
+              color: SKETCH_COLORS.ink,
             }}
           >
             {token.text}
           </Text>
         </View>
       );
-
-    default: {
-      const exhaustive: never = token;
-      return exhaustive;
-    }
   }
 }
 
 /**
- * Renders a Japanese quiz sentence with optional ruby-over-kanji furigana,
- * character-level line wrapping, inline blank pills, and screen-reader labels.
+ * Renders a Japanese quiz sentence with optional `#4dabf7` ruby-over-kanji
+ * furigana, character-level line wrapping, inline sketchy-underlined blanks,
+ * `Excalifont` typography, and screen-reader labels.
  *
  * @param props - Sentence segments, optional blank fills, furigana toggle, and font size.
  * @returns Accessible wrapping sentence container.
@@ -219,9 +237,6 @@ export function FuriganaSentence({
   showFurigana = true,
   fontSize = 22,
 }: FuriganaSentenceProps) {
-  const colorScheme = useColorScheme();
-  const colors = getThemeColors(colorScheme);
-
   const tokens = buildFuriganaTokens(segments, {
     showFurigana,
     filledBlanks,
@@ -232,7 +247,7 @@ export function FuriganaSentence({
     filledBlanks,
   );
 
-  const lineHeight = Math.round(fontSize * 1.28);
+  const lineHeight = Math.round(fontSize * 1.27);
 
   return (
     <View
@@ -253,7 +268,6 @@ export function FuriganaSentence({
           showFurigana={showFurigana}
           fontSize={fontSize}
           lineHeight={lineHeight}
-          colors={colors}
         />
       ))}
     </View>
