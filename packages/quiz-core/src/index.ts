@@ -10,9 +10,9 @@ import type {
 } from "@luckybenkyou/api-client";
 
 /** Minimum number of questions allowed in a quiz request. */
-export const MIN_QUIZ_COUNT = 1;
+export const MIN_QUIZ_COUNT = 2;
 /** Maximum number of questions allowed in a quiz request. */
-export const MAX_QUIZ_COUNT = 20;
+export const MAX_QUIZ_COUNT = 15;
 
 /** Display labels keyed by canonical grammar topic slug. */
 export const TOPIC_LABELS = {

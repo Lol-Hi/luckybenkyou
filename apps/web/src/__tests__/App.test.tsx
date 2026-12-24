@@ -170,7 +170,7 @@ describe("LuckyBenkyou Web App", () => {
     await user.click(screen.getByRole("button", { name: "Start quiz" }));
     expect(countField).toHaveAttribute("aria-invalid", "true");
     expect(countField).toHaveAccessibleDescription(
-      /Enter how many questions you want \(1 to 20\)\./,
+      /Enter how many questions you want \(2 to 15\)\./,
     );
 
     await user.type(countField, "1.5");
@@ -191,7 +191,7 @@ describe("LuckyBenkyou Web App", () => {
     await user.type(countField, "25");
     await user.click(screen.getByRole("button", { name: "Start quiz" }));
     expect(countField).toHaveAccessibleDescription(
-      /Choose between 1 and 20 questions\./,
+      /Choose between 2 and 15 questions\./,
     );
   });
 });

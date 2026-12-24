@@ -59,10 +59,10 @@ describe("mockApi and quiz-core integration", () => {
 
   it("throws QuizApiError for invalid count or unmatched filters", () => {
     expect(() =>
-      createMockQuiz({ level: "N5", mode: "multiple_choice", count: 0 }),
+      createMockQuiz({ level: "N5", mode: "multiple_choice", count: 1 }),
     ).toThrowError(QuizApiError);
     expect(() =>
-      createMockQuiz({ level: "N5", mode: "multiple_choice", count: 21 }),
+      createMockQuiz({ level: "N5", mode: "multiple_choice", count: 16 }),
     ).toThrowError(QuizApiError);
     expect(() =>
       createMockQuiz({ level: "N1", mode: "multiple_choice", count: 2 }),

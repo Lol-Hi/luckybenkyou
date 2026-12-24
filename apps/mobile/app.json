@@ -4,14 +4,22 @@
     "slug": "luckybenkyou",
     "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "luckybenkyou",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#fff9db"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.luckybenkyou.app"
     },
     "android": {
-      "package": "com.luckybenkyou.app"
+      "package": "com.luckybenkyou.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#fff9db"
+      }
     },
     "plugins": [
       "expo-router"

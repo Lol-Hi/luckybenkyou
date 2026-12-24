@@ -60,6 +60,7 @@ Supporting components:
 | Database | [`supabase/`](supabase/README.md) | Postgres `content` schema, roles, atomic promotion, local seed | [AGENTS.md](supabase/AGENTS.md) |
 | API Client | [`packages/api-client/`](packages/api-client/README.md) | Generated TypeScript OpenAPI types and fetch client | [AGENTS.md](packages/api-client/AGENTS.md) |
 | Quiz Core | [`packages/quiz-core/`](packages/quiz-core/README.md) | Answer normalization, furigana helpers, quiz session state | [AGENTS.md](packages/quiz-core/AGENTS.md) |
+| Sketch Kit | [`packages/sketch-kit/`](packages/sketch-kit/README.md) | Hand-drawn tokens, `roughjs` path helpers, brand SVGs, Excalifont | [AGENTS.md](packages/sketch-kit/AGENTS.md) |
 | Web App | [`apps/web/`](apps/web/README.md) | Vite + React 19 web quiz application | [AGENTS.md](apps/web/AGENTS.md) |
 | Mobile App | [`apps/mobile/`](apps/mobile/README.md) | Expo Router React Native app sharing TS packages | [AGENTS.md](apps/mobile/AGENTS.md) |
 
