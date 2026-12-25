@@ -30,6 +30,8 @@ export const QUIZ_TYPE_LABELS = {
 } as const satisfies Record<QuizType, string>;
 
 /** Display labels keyed by {@link QuizMode}. */
+// Typed-input helpers (`normalizeAnswer`, `checkAnswer`, `QUIZ_MODE_LABELS`, `validateQuizCount`)
+// are intentionally retained for a future increment when typed mode returns.
 export const QUIZ_MODE_LABELS = {
   multiple_choice: "Multiple choice",
   typed: "Type your answer",

@@ -24,6 +24,7 @@ classDiagram
     QuizCore ..> ApiClient : types only
     Web --> ApiClient
     Web --> QuizCore
+    Web --> SketchKit
     Mobile --> ApiClient
     Mobile --> QuizCore
     Mobile --> SketchKit
@@ -35,7 +36,7 @@ This guide follows bottom-up dependency layers, starting with shared TypeScript 
 - **API Client (`packages/api-client/`):** Wraps `/v1/*` HTTP calls using types generated from `spec/openapi/quiz-api.v1.yaml`.
 - **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
 - **Sketch Kit (`packages/sketch-kit/`):** Exports hand-drawn ruled-notebook tokens, presets, deterministic `roughjs` path generators, static SVGs, and Excalifont assets.
-- **Web App (`apps/web/`):** Renders the browser quiz in React with HTML `<ruby>` furigana and optional network mocks.
+- **Web App (`apps/web/`):** Renders the browser quiz in React with `@luckybenkyou/sketch-kit` ruled-notebook UI, HTML `<ruby>` furigana, and optional network mocks.
 - **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with `@luckybenkyou/sketch-kit` ruled-notebook UI, persisted device settings, and native furigana layout.
 
 ```mermaid
@@ -193,9 +194,10 @@ flowchart TD
 ```
 *Web component tree and conditional stage rendering inside `apps/web/src/`.*
 
-- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the web app run and test without the Go server using two N5 sample items filtered by quiz type.
-- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, keeping a persistent `"New quiz"` header button so learners can reset mid-quiz.
-- **Display vs. Input Separation:** `FuriganaSentence.tsx` is display-only, rendering HTML `<ruby>` reading guides and non-interactive blank slots, while `QuizRunner.tsx` owns option buttons and typed input (ignoring `Enter` while confirming Japanese input-method text).
+- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the app run and test offline against sample N5 items.
+- **Single-State Screen Switching:** `App.tsx` renders `QuizSetup`, `QuizRunner`, or `QuizSummary` from one `session` state, keeping header controls and a home reset available across screens.
+- **Sketch UI Layer:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable SVG controls so visual styling stays separate from quiz logic.
+- **Display vs. Quiz Flow:** `FuriganaSentence.tsx` renders toggleable `<ruby>` reading guides and inline blanks, while `QuizRunner.tsx` and `QuizSummary.tsx` handle option selection, answer feedback, and question review.
 
 ### Mobile App (`apps/mobile/`)
 
@@ -269,4 +271,5 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-06` | Isolate mobile workspace knip checks in JS CI | [`mobile/knip.json`](../../apps/mobile/knip.json) | #2 |
 | `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |
 | `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |
+| `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |
 | `FE-10` | Adopt `@luckybenkyou/sketch-kit` ruled-notebook UI, `Excalifont`, `react-native-svg` primitives, and stamp-grid summary on mobile | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/src/components/sketch/RuledPaperBackground.tsx`](../../apps/mobile/src/components/sketch/RuledPaperBackground.tsx) | #47 |
