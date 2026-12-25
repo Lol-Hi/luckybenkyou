@@ -1,21 +1,27 @@
+import { SKETCH_COLORS } from "@luckybenkyou/sketch-kit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
-import { useColorScheme } from "react-native";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QuizProvider } from "../src/lib/quizStore";
 import { SettingsProvider } from "../src/lib/settingsContext";
-import { getThemeColors } from "../src/theme/colors";
 
 /**
- * Root Expo Router layout configuring safe-area, React Query, settings, quiz
- * session providers, and the themed stack navigator (`index`, `quiz`, `summary`,
- * and `settings`).
+ * Root Expo Router layout loading `Excalifont`, configuring safe-area,
+ * React Query, settings, and quiz session providers, and rendering the
+ * ruled-notebook stack navigator (`index`, `quiz`, `summary`, and `settings`).
  *
- * @returns Root provider tree and stack navigator.
+ * @returns Root provider tree and stack navigator, or a paper-colored placeholder while fonts load.
  */
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    Excalifont: require("@luckybenkyou/sketch-kit/assets/fonts/Excalifont-Regular.ttf"),
+  });
+
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -26,27 +32,33 @@ export default function RootLayout() {
         },
       }),
   );
-  const colorScheme = useColorScheme();
-  const colors = getThemeColors(colorScheme);
+
+  if (!fontsLoaded && !fontError) {
+    return <View style={{ flex: 1, backgroundColor: SKETCH_COLORS.paperBg }} />;
+  }
 
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SettingsProvider>
           <QuizProvider>
-            <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
+            <StatusBar style="dark" />
             <Stack
               screenOptions={{
-                headerStyle: { backgroundColor: colors.card },
-                headerTintColor: colors.text,
-                contentStyle: { backgroundColor: colors.background },
-                headerShadowVisible: false,
+                headerShown: false,
+                contentStyle: { backgroundColor: SKETCH_COLORS.paperBg },
               }}
             >
-              <Stack.Screen name="index" options={{ title: "Setup" }} />
-              <Stack.Screen name="quiz" options={{ title: "Quiz" }} />
-              <Stack.Screen name="summary" options={{ title: "Summary" }} />
-              <Stack.Screen name="settings" options={{ title: "Settings" }} />
+              <Stack.Screen name="index" />
+              <Stack.Screen name="quiz" />
+              <Stack.Screen name="summary" />
+              <Stack.Screen
+                name="settings"
+                options={{
+                  presentation: "transparentModal",
+                  animation: "fade",
+                }}
+              />
             </Stack>
           </QuizProvider>
         </SettingsProvider>

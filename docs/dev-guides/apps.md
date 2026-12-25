@@ -27,6 +27,7 @@ classDiagram
     Web --> SketchKit
     Mobile --> ApiClient
     Mobile --> QuizCore
+    Mobile --> SketchKit
 ```
 *Workspace dependencies connecting OpenAPI contracts, shared packages, and frontend apps.*
 
@@ -36,7 +37,7 @@ This guide follows bottom-up dependency layers, starting with shared TypeScript 
 - **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
 - **Sketch Kit (`packages/sketch-kit/`):** Exports hand-drawn ruled-notebook tokens, presets, deterministic `roughjs` path generators, static SVGs, and Excalifont assets.
 - **Web App (`apps/web/`):** Renders the browser quiz in React with `@luckybenkyou/sketch-kit` ruled-notebook UI, HTML `<ruby>` furigana, and optional network mocks.
-- **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with persisted device settings and native furigana layout.
+- **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with `@luckybenkyou/sketch-kit` ruled-notebook UI, persisted device settings, and native furigana layout.
 
 ```mermaid
 flowchart LR
@@ -224,10 +225,11 @@ flowchart TD
 ```
 *Mobile screen stack and shared furigana component tree inside `apps/mobile/`.*
 
-- **Native Screen Stack:** Expo Router manages four stack screens (`/`, `/quiz`, `/summary`, `/settings`) that share active session state through `QuizProvider` in React context.
-- **Device-Persisted Settings:** `SettingsProvider` saves five learner preferences (API URL, default mode, default count, furigana visibility, and offline demo toggle) to `AsyncStorage` in order so rapid updates never overwrite each other.
-- **Built-In Offline Demo Mode:** Because phones do not run browser service workers, `mockApi.ts` serves five N5 sample items directly when offline demo mode is enabled, skipping HTTP calls.
-- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into character tokens and `FuriganaSentence.tsx` aligns kanji, readings, and blank pills in a wrapping Flexbox row.
+- **Native Screen Stack:** Expo Router manages four screens (`/`, `/quiz`, `/summary`, and modal `/settings`) that share active session state through `QuizProvider` in React context.
+- **Sketch UI Layer:** `src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable `react-native-svg` controls so visual styling stays separate from quiz logic.
+- **Device-Persisted Settings:** `SettingsProvider` saves learner preferences to `AsyncStorage` in order so rapid updates never overwrite each other.
+- **Built-In Offline Demo Mode:** Because phones lack browser service workers, `mockApi.ts` serves local N5 sample items directly when offline demo mode is enabled.
+- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into tokens so `FuriganaSentence.tsx` aligns kanji, readings, and inline blanks in a wrapping Flexbox row.
 
 ### Web vs. Mobile Differences
 
@@ -270,3 +272,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |
 | `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |
 | `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |
+| `FE-10` | Adopt `@luckybenkyou/sketch-kit` ruled-notebook UI, `Excalifont`, `react-native-svg` primitives, and stamp-grid summary on mobile | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/src/components/sketch/RuledPaperBackground.tsx`](../../apps/mobile/src/components/sketch/RuledPaperBackground.tsx) | #47 |

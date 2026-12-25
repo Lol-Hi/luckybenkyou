@@ -3,170 +3,245 @@ import {
   getResultBlankHint,
   type QuizItemResult,
 } from "@luckybenkyou/quiz-core";
+import {
+  SKETCH_COLORS,
+  SKETCH_SEEDS,
+  SKETCH_STROKE,
+  SKETCH_TYPOGRAPHY,
+  generateSketchRect,
+} from "@luckybenkyou/sketch-kit";
 import { useRouter } from "expo-router";
-import { Pressable, ScrollView, Text, View, useColorScheme } from "react-native";
+import { useCallback, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import { FuriganaSentence } from "../src/components/FuriganaSentence";
+import { RuledPaperBackground } from "../src/components/sketch/RuledPaperBackground";
+import { SketchButton } from "../src/components/sketch/SketchButton";
+import { SketchStamp } from "../src/components/sketch/SketchStamp";
+import {
+  SketchSvgBox,
+  type SketchBoxSize,
+} from "../src/components/sketch/SketchSvgBox";
 import { useQuizStore } from "../src/lib/quizStore";
 import { useSettings } from "../src/lib/settingsContext";
-import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
-/**
- * Displays a single reviewed quiz item with its filled sentence, user answer,
- * expected answer, and optional dictionary-form grammar hint.
- *
- * @param props - Graded item result, zero-based index, furigana toggle, and theme colors.
- * @returns Item review card.
- */
-function ReviewItemCard({
+function PinnedReviewCard({
   result,
   index,
   showFurigana,
-  colors,
 }: {
   readonly result: QuizItemResult;
   readonly index: number;
   readonly showFurigana: boolean;
-  readonly colors: ThemeColors;
 }) {
   const blankHint = getResultBlankHint(result);
+  const userAnswerReading = result.item.blanks
+    .find((b) => b.id === result.blankId)
+    ?.choices?.find((c) => c.surface === result.userAnswer)?.reading;
+  const stroke = result.isCorrect
+    ? SKETCH_COLORS.greenStroke
+    : SKETCH_COLORS.redStroke;
+  const fill = result.isCorrect
+    ? SKETCH_COLORS.greenSurface
+    : SKETCH_COLORS.redSurface;
+
+  const buildCardPaths = useCallback(
+    (size: SketchBoxSize) =>
+      generateSketchRect({
+        width: size.width,
+        height: size.height,
+        stroke,
+        fill,
+        fillStyle: "solid",
+        strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
+        rounded: true,
+        seed: SKETCH_SEEDS.card + index,
+      }),
+    [stroke, fill, index],
+  );
 
   return (
-    <View
-      style={{
-        padding: 14,
-        borderRadius: 12,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: result.isCorrect ? colors.success : colors.error,
-        backgroundColor: colors.secondarySurface,
-        gap: 10,
-      }}
+    <SketchSvgBox
+      buildPaths={buildCardPaths}
+      style={{ padding: 16, gap: 10 }}
     >
-      <View
+      <Text
         style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 16,
+          color: stroke,
         }}
       >
-        <Text
-          style={{
-            fontSize: 13,
-            fontWeight: "600",
-            color: colors.secondaryText,
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          Question {index + 1}
-        </Text>
-        <View
-          style={{
-            paddingHorizontal: 10,
-            paddingVertical: 3,
-            borderRadius: 999,
-            backgroundColor: result.isCorrect
-              ? colors.successSubtle
-              : colors.errorSubtle,
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              fontWeight: "700",
-              color: result.isCorrect ? colors.success : colors.error,
-            }}
-          >
-            {result.isCorrect ? "✓ Correct" : "✕ Incorrect"}
-          </Text>
-        </View>
-      </View>
+        Question {index + 1} — {result.isCorrect ? "正解!" : "ミス"}
+      </Text>
 
       <FuriganaSentence
         segments={result.item.segments}
         showFurigana={showFurigana}
-        fontSize={19}
+        fontSize={20}
         filledBlanks={{
           [result.blankId]: {
-            text: result.expectedAnswer,
-            state: result.isCorrect ? "correct" : "neutral",
+            text: result.isCorrect ? result.expectedAnswer : result.userAnswer,
+            reading: result.isCorrect
+              ? result.expectedKana
+              : userAnswerReading,
+            state: result.isCorrect ? "correct" : "incorrect",
           },
         }}
       />
 
-      <View style={{ gap: 4 }}>
-        <Text selectable style={{ fontSize: 14, color: colors.text }}>
-          Your answer:{" "}
-          <Text style={{ fontWeight: "600" }}>{result.userAnswer}</Text>
-        </Text>
-        <Text selectable style={{ fontSize: 14, color: colors.text }}>
-          Correct answer:{" "}
-          <Text style={{ fontWeight: "600" }}>
-            {result.expectedAnswer}
-            {result.expectedKana !== result.expectedAnswer
-              ? ` (${result.expectedKana})`
-              : ""}
+      {!result.isCorrect && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            gap: 6,
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 16,
+              color: SKETCH_COLORS.greenStroke,
+            }}
+          >
+            Correct answer:
           </Text>
-        </Text>
-        {blankHint && (
-          <Text selectable style={{ fontSize: 13, color: colors.secondaryText }}>
-            Target: {blankHint.dictionary_form} ({blankHint.dictionary_reading}) →{" "}
-            {blankHint.target_label}
+          <View style={{ alignItems: "center" }}>
+            {showFurigana &&
+              result.expectedKana !== result.expectedAnswer && (
+                <Text
+                  style={{
+                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                    fontSize: 10,
+                    lineHeight: 12,
+                    color: SKETCH_COLORS.greenFillLight,
+                  }}
+                >
+                  {result.expectedKana}
+                </Text>
+              )}
+            <Text
+              selectable
+              style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                fontSize: 16,
+                color: SKETCH_COLORS.greenStroke,
+              }}
+            >
+              {result.expectedAnswer}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {blankHint && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            gap: 6,
+          }}
+        >
+          <View style={{ alignItems: "center" }}>
+            {showFurigana &&
+              blankHint.dictionary_reading !== blankHint.dictionary_form && (
+                <Text
+                  style={{
+                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                    fontSize: 10,
+                    lineHeight: 12,
+                    color: SKETCH_COLORS.furiganaBlue,
+                  }}
+                >
+                  {blankHint.dictionary_reading}
+                </Text>
+              )}
+            <Text
+              selectable
+              style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                fontSize: 14,
+                color: SKETCH_COLORS.ink,
+              }}
+            >
+              {blankHint.dictionary_form}
+            </Text>
+          </View>
+          <Text
+            selectable
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 14,
+              color: SKETCH_COLORS.ink,
+            }}
+          >
+            → {blankHint.target_label}
           </Text>
-        )}
-      </View>
-    </View>
+        </View>
+      )}
+    </SketchSvgBox>
   );
 }
 
 /**
- * Quiz summary screen (`/summary`). Shows total score, accuracy percentage,
- * per-item review cards, and a button to reset state and start a new quiz.
+ * Quiz summary screen (`/summary`) on ruled notebook paper. Displays `Your Score:`,
+ * a 5-per-row interactive `SketchStamp` grid, an inline review card pinned on stamp
+ * tap, and the purple `New Quiz!` CTA.
  *
  * @returns Summary screen element, or an empty-state prompt when no session exists.
  */
 export default function SummaryScreen() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
-  const colors = getThemeColors(colorScheme);
   const { settings } = useSettings();
   const { session, resetQuiz } = useQuizStore();
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   if (!session) {
     return (
-      <View
-        style={{
-          flex: 1,
-          padding: 20,
-          justifyContent: "center",
-          alignItems: "center",
-          gap: 14,
-        }}
-      >
-        <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>
-          No quiz results yet
-        </Text>
-        <Text style={{ fontSize: 14, color: colors.secondaryText, textAlign: "center" }}>
-          Finish a quiz to review your score and answers here.
-        </Text>
-        <Pressable
-          onPress={() => router.replace("/")}
+      <RuledPaperBackground>
+        <View
           style={{
-            paddingHorizontal: 18,
-            paddingVertical: 12,
-            borderRadius: 10,
-            borderCurve: "continuous",
-            backgroundColor: colors.primary,
+            flex: 1,
+            padding: 24,
+            justifyContent: "center",
+            alignItems: "center",
+            gap: 16,
           }}
         >
-          <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-            Start a quiz
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 20,
+              color: SKETCH_COLORS.ink,
+            }}
+          >
+            No quiz results yet
           </Text>
-        </Pressable>
-      </View>
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 15,
+              color: SKETCH_COLORS.disabledText,
+              textAlign: "center",
+            }}
+          >
+            Finish a quiz to review your score and stamps here.
+          </Text>
+          <SketchButton
+            label="New Quiz!"
+            variant="accent"
+            onPress={() => router.replace("/")}
+          />
+        </View>
+      </RuledPaperBackground>
     );
   }
 
   const summary = getQuizSummary(session);
+  const selectedResult =
+    selectedIndex !== null ? summary.results[selectedIndex] : undefined;
 
   function handleNewQuiz() {
     resetQuiz();
@@ -174,112 +249,95 @@ export default function SummaryScreen() {
   }
 
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        padding: 16,
-        gap: 16,
-        paddingBottom: 32,
-      }}
-    >
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderRadius: 14,
-          borderCurve: "continuous",
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: 16,
-          gap: 16,
+    <RuledPaperBackground>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: 32,
+          gap: 18,
         }}
       >
-        <Text style={{ fontSize: 22, fontWeight: "700", color: colors.text }}>
-          Quiz complete
-        </Text>
-
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <View
+        <View style={{ alignItems: "center", gap: 4 }}>
+          <Text
             style={{
-              flex: 1,
-              padding: 14,
-              borderRadius: 12,
-              borderCurve: "continuous",
-              backgroundColor: colors.secondarySurface,
-              gap: 4,
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 22,
+              color: SKETCH_COLORS.ink,
             }}
           >
-            <Text style={{ fontSize: 13, color: colors.secondaryText }}>Score</Text>
-            <Text
-              selectable
-              style={{
-                fontSize: 24,
-                fontWeight: "700",
-                color: colors.text,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {summary.correct} / {summary.total}
-            </Text>
-          </View>
-
-          <View
+            Your Score:
+          </Text>
+          <Text
+            selectable
             style={{
-              flex: 1,
-              padding: 14,
-              borderRadius: 12,
-              borderCurve: "continuous",
-              backgroundColor: colors.secondarySurface,
-              gap: 4,
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 44,
+              color: SKETCH_COLORS.ink,
             }}
           >
-            <Text style={{ fontSize: 13, color: colors.secondaryText }}>Accuracy</Text>
-            <Text
-              selectable
-              style={{
-                fontSize: 24,
-                fontWeight: "700",
-                color: colors.primary,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              {summary.accuracyPercent}%
-            </Text>
-          </View>
+            {summary.correct} / {summary.total}
+          </Text>
         </View>
 
-        <Text style={{ fontSize: 17, fontWeight: "700", color: colors.text }}>
-          Answer review
-        </Text>
-
-        <View style={{ gap: 12 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            rowGap: 12,
+          }}
+        >
           {summary.results.map((result, index) => (
-            <ReviewItemCard
-              key={`${result.formId}-${index}`}
-              result={result}
-              index={index}
-              showFurigana={settings.showFurigana}
-              colors={colors}
-            />
+            <View
+              key={`${result.blankId}-${index}`}
+              style={{
+                width: "20%",
+                alignItems: "center",
+              }}
+            >
+              <SketchStamp
+                correct={result.isCorrect}
+                selected={selectedIndex === index}
+                size={52}
+                accessibilityLabel={`Question ${index + 1}: ${
+                  result.isCorrect ? "Correct" : "Missed"
+                }`}
+                onPress={() => setSelectedIndex(index)}
+              />
+            </View>
           ))}
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          onPress={handleNewQuiz}
-          style={({ pressed }) => ({
-            paddingVertical: 14,
-            borderRadius: 12,
-            borderCurve: "continuous",
-            backgroundColor: colors.primary,
-            alignItems: "center",
-            opacity: pressed ? 0.85 : 1,
-          })}
-        >
-          <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-            New quiz
+        {!selectedResult ? (
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 16,
+              color: SKETCH_COLORS.ink,
+              textAlign: "center",
+            }}
+          >
+            Tap the stamp to review the question!
           </Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+        ) : (
+          selectedIndex !== null && (
+            <PinnedReviewCard
+              result={selectedResult}
+              index={selectedIndex}
+              showFurigana={settings.showFurigana}
+            />
+          )
+        )}
+
+        <View style={{ marginTop: 4 }}>
+          <SketchButton
+            label="New Quiz!"
+            variant="accent"
+            onPress={handleNewQuiz}
+          />
+        </View>
+      </ScrollView>
+    </RuledPaperBackground>
   );
 }

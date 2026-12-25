@@ -4,53 +4,47 @@ import {
   type JLPTLevel,
   type MetaResponse,
   type Quiz,
-  type QuizMode,
-  type QuizType,
 } from "@luckybenkyou/api-client";
 import {
   MAX_QUIZ_COUNT,
   MIN_QUIZ_COUNT,
-  QUIZ_MODE_LABELS,
-  QUIZ_TYPE_LABELS,
   formatQuizApiError,
-  formatTopicLabel,
-  validateQuizCount,
 } from "@luckybenkyou/quiz-core";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useRouter } from "expo-router";
-import { useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useColorScheme,
-} from "react-native";
-import { CountStepper } from "../src/components/CountStepper";
-import { OptionChipGroup } from "../src/components/OptionChipGroup";
+  APP_LOGO_STACKED_ASSET,
+  SKETCH_COLORS,
+  SKETCH_SEEDS,
+  SKETCH_STROKE,
+  SKETCH_TYPOGRAPHY,
+  generateSketchRect,
+} from "@luckybenkyou/sketch-kit";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { useCallback, useState, type ReactNode } from "react";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { RuledPaperBackground } from "../src/components/sketch/RuledPaperBackground";
+import { SketchButton } from "../src/components/sketch/SketchButton";
+import { SketchCheckbox } from "../src/components/sketch/SketchCheckbox";
+import { SketchDropdown } from "../src/components/sketch/SketchDropdown";
+import { SketchIconButton } from "../src/components/sketch/SketchIconButton";
+import { SketchSlider } from "../src/components/sketch/SketchSlider";
+import {
+  SketchSvgBox,
+  type SketchBoxSize,
+} from "../src/components/sketch/SketchSvgBox";
+import { SketchVector } from "../src/components/sketch/SketchVector";
 import { createMockQuiz, getMockMeta } from "../src/lib/mockApi";
 import { useQuizStore } from "../src/lib/quizStore";
 import { clampQuizCount, type AppSettings } from "../src/lib/settings";
 import { useSettings } from "../src/lib/settingsContext";
-import { getThemeColors, type ThemeColors } from "../src/theme/colors";
 
-/**
- * Minimal API client contract satisfied by both the live HTTP client and the
- * offline mock adapter.
- */
+type SyllabusId = "jlpt";
+
 interface QuizClient {
   getMeta: () => Promise<MetaResponse>;
   createQuiz: (request: CreateQuizRequest) => Promise<Quiz>;
 }
 
-/**
- * Selects either the offline N5 mock adapter or the live HTTP API client
- * based on `settings.offlineDemoMode`.
- *
- * @param settings - Current persisted app settings.
- * @returns Client implementing `getMeta` and `createQuiz`.
- */
 function resolveQuizClient(settings: AppSettings): QuizClient {
   if (settings.offlineDemoMode) {
     return {
@@ -61,226 +55,178 @@ function resolveQuizClient(settings: AppSettings): QuizClient {
   return createQuizApiClient(settings.apiBaseUrl);
 }
 
-/**
- * Top header showing the app title, Japanese subtitle, and a navigation button to `/settings`.
- *
- * @param props - Active theme colors.
- * @returns Header row element.
- */
-function SetupHeader({
-  colors,
-}: {
-  readonly colors: ThemeColors;
-}) {
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-      }}
-    >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text
-          style={{
-            fontSize: 24,
-            fontWeight: "700",
-            color: colors.text,
-          }}
-        >
-          LuckyBenkyou
-        </Text>
-        <Text style={{ fontSize: 14, color: colors.secondaryText }}>
-          日本語文法クイズ
-        </Text>
-      </View>
-
-      <Link href="/settings" asChild>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open Settings"
-          style={({ pressed }) => ({
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-            borderRadius: 10,
-            borderCurve: "continuous",
-            backgroundColor: colors.card,
-            borderWidth: 1,
-            borderColor: colors.border,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <Text style={{ fontSize: 14, fontWeight: "600", color: colors.primary }}>
-            Settings
-          </Text>
-        </Pressable>
-      </Link>
-    </View>
-  );
-}
-
-/**
- * Shared scroll wrapper for the setup screen that renders `SetupHeader` above
- * loading, error, or configuration content.
- *
- * @param props - Active settings, theme colors, and body content.
- * @returns Scrollable setup container.
- */
-function SetupScrollContainer({
-  colors,
+function SetupShell({
+  onOpenSettings,
   children,
 }: {
-  readonly colors: ThemeColors;
+  readonly onOpenSettings: () => void;
   readonly children: ReactNode;
 }) {
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: 16,
-        gap: 16,
-        paddingBottom: 32,
-      }}
-    >
-      <SetupHeader colors={colors} />
-      {children}
-    </ScrollView>
+    <RuledPaperBackground>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 32,
+          gap: 18,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "flex-end",
+            alignItems: "center",
+          }}
+        >
+          <SketchIconButton
+            kind="settings"
+            accessibilityLabel="Open Settings"
+            onPress={onOpenSettings}
+          />
+        </View>
+
+        <View style={{ alignItems: "center", marginTop: -8 }}>
+          <SketchVector asset={APP_LOGO_STACKED_ASSET} width={220} />
+        </View>
+
+        {children}
+      </ScrollView>
+    </RuledPaperBackground>
   );
 }
 
-/**
- * Placeholder card displayed while persisted settings or quiz metadata are loading.
- *
- * @param props - Active theme colors.
- * @returns Loading indicator card.
- */
-function MetadataLoadingCard({ colors }: { readonly colors: ThemeColors }) {
+function MetadataLoadingCard() {
+  const buildCardPaths = useCallback(
+    (size: SketchBoxSize) =>
+      generateSketchRect({
+        width: size.width,
+        height: size.height,
+        stroke: SKETCH_COLORS.purpleStroke,
+        fill: SKETCH_COLORS.paperBg,
+        fillStyle: "solid",
+        strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
+        rounded: true,
+        seed: SKETCH_SEEDS.card,
+      }),
+    [],
+  );
+
   return (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderRadius: 14,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.border,
-        padding: 20,
-        alignItems: "center",
-        gap: 12,
-      }}
+    <SketchSvgBox
+      buildPaths={buildCardPaths}
+      style={{ padding: 24, alignItems: "center", gap: 12 }}
     >
-      <ActivityIndicator size="small" color={colors.primary} />
-      <Text style={{ fontSize: 15, color: colors.secondaryText }}>
+      <ActivityIndicator size="small" color={SKETCH_COLORS.purpleStroke} />
+      <Text
+        style={{
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 17,
+          color: SKETCH_COLORS.ink,
+        }}
+      >
         Loading quiz options…
       </Text>
-    </View>
+    </SketchSvgBox>
   );
 }
 
-/**
- * Error card displayed when `/v1/meta` fails to load, offering retry and
- * Settings navigation actions.
- *
- * @param props - Theme colors, thrown error, and retry callback.
- * @returns Metadata error card.
- */
 function MetadataErrorCard({
-  colors,
   error,
   onRetry,
+  onOpenSettings,
 }: {
-  readonly colors: ThemeColors;
   readonly error: unknown;
   readonly onRetry: () => void;
+  readonly onOpenSettings: () => void;
 }) {
+  const buildCardPaths = useCallback(
+    (size: SketchBoxSize) =>
+      generateSketchRect({
+        width: size.width,
+        height: size.height,
+        stroke: SKETCH_COLORS.redStroke,
+        fill: SKETCH_COLORS.redSurface,
+        fillStyle: "solid",
+        strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
+        rounded: true,
+        seed: SKETCH_SEEDS.card + 1,
+      }),
+    [],
+  );
+
   return (
-    <View
-      style={{
-        backgroundColor: colors.card,
-        borderRadius: 14,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.error,
-        padding: 16,
-        gap: 12,
-      }}
+    <SketchSvgBox
+      buildPaths={buildCardPaths}
+      style={{ padding: 18, gap: 12 }}
     >
-      <Text selectable style={{ fontSize: 15, fontWeight: "600", color: colors.error }}>
+      <Text
+        selectable
+        style={{
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 18,
+          color: SKETCH_COLORS.redStroke,
+        }}
+      >
         Couldn&apos;t load quiz options
       </Text>
-      <Text selectable style={{ fontSize: 14, color: colors.text }}>
+      <Text
+        selectable
+        style={{
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 15,
+          color: SKETCH_COLORS.ink,
+        }}
+      >
         {formatQuizApiError(error, "meta")}
       </Text>
-      <Text style={{ fontSize: 13, color: colors.secondaryText }}>
-        You can update your server URL or switch to Offline Demo Mode in Settings.
+      <Text
+        style={{
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 14,
+          color: SKETCH_COLORS.disabledText,
+        }}
+      >
+        Update your server URL or switch to Offline Demo Mode in Settings.
       </Text>
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <Pressable
+      <View style={{ flexDirection: "row", gap: 12, marginTop: 4 }}>
+        <SketchButton
+          label="Try again"
+          variant="primary"
           onPress={onRetry}
-          style={({ pressed }) => ({
-            flex: 1,
-            paddingVertical: 12,
-            borderRadius: 10,
-            borderCurve: "continuous",
-            backgroundColor: colors.primary,
-            alignItems: "center",
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <Text style={{ color: colors.primaryText, fontWeight: "600", fontSize: 15 }}>
-            Try again
-          </Text>
-        </Pressable>
-
-        <Link href="/settings" asChild>
-          <Pressable
-            style={({ pressed }) => ({
-              flex: 1,
-              paddingVertical: 12,
-              borderRadius: 10,
-              borderCurve: "continuous",
-              backgroundColor: colors.secondarySurface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: "center",
-              opacity: pressed ? 0.8 : 1,
-            })}
-          >
-            <Text style={{ color: colors.text, fontWeight: "600", fontSize: 15 }}>
-              Open settings
-            </Text>
-          </Pressable>
-        </Link>
+          style={{ flex: 1 }}
+        />
+        <SketchButton
+          label="Settings"
+          variant="secondary"
+          onPress={onOpenSettings}
+          style={{ flex: 1 }}
+        />
       </View>
-    </View>
+    </SketchSvgBox>
   );
 }
 
 /**
- * Quiz setup screen (`/`). Loads available JLPT levels, topics, question types,
- * and answer modes, validates user selections, starts a quiz session, and
- * navigates to `/quiz`.
+ * Quiz setup screen (`/`) rendered on ruled notebook paper with the stacked
+ * clover logo, `Syllabus` & `Level` dropdowns, `Quiz Type` checkboxes,
+ * `Quiz Length` slider, and `Start` CTA.
  *
  * @returns Setup screen element.
  */
 export default function SetupScreen() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
-  const colors = getThemeColors(colorScheme);
   const { settings, isLoaded } = useSettings();
   const { startQuiz } = useQuizStore();
 
+  const [syllabus, setSyllabus] = useState<SyllabusId>("jlpt");
   const [selectedLevel, setSelectedLevel] = useState<JLPTLevel | null>(null);
-  const [selectedTopics, setSelectedTopics] = useState<string[] | null>(null);
-  const [selectedTypes, setSelectedTypes] = useState<QuizType[] | null>(null);
-  const [selectedMode, setSelectedMode] = useState<QuizMode | null>(null);
-  const [editedCountInput, setEditedCountInput] = useState<string | null>(null);
-  const [topicsError, setTopicsError] = useState<string | null>(null);
-  const [typesError, setTypesError] = useState<string | null>(null);
-  const [countError, setCountError] = useState<string | null>(null);
+  const [grammarChecked, setGrammarChecked] = useState(true);
+  const [editedCount, setEditedCount] = useState<number | null>(null);
 
-  const countInput = editedCountInput ?? String(settings.defaultCount);
+  const count = clampQuizCount(editedCount ?? settings.defaultCount);
 
   const metaQuery = useQuery({
     queryKey: ["meta", settings.offlineDemoMode, settings.apiBaseUrl],
@@ -297,223 +243,171 @@ export default function SetupScreen() {
     },
   });
 
+  const buildErrorPaths = useCallback(
+    (size: SketchBoxSize) =>
+      generateSketchRect({
+        width: size.width,
+        height: size.height,
+        stroke: SKETCH_COLORS.redStroke,
+        fill: SKETCH_COLORS.redSurface,
+        fillStyle: "solid",
+        strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
+        rounded: true,
+        seed: SKETCH_SEEDS.card + 2,
+      }),
+    [],
+  );
+
   if (!isLoaded || metaQuery.isPending) {
     return (
-      <SetupScrollContainer colors={colors}>
-        <MetadataLoadingCard colors={colors} />
-      </SetupScrollContainer>
+      <SetupShell onOpenSettings={() => router.push("/settings")}>
+        <MetadataLoadingCard />
+      </SetupShell>
     );
   }
 
   if (metaQuery.isError || !metaQuery.data) {
     return (
-      <SetupScrollContainer colors={colors}>
+      <SetupShell onOpenSettings={() => router.push("/settings")}>
         <MetadataErrorCard
-          colors={colors}
           error={metaQuery.error}
           onRetry={() => {
             void metaQuery.refetch();
           }}
+          onOpenSettings={() => router.push("/settings")}
         />
-      </SetupScrollContainer>
+      </SetupShell>
     );
   }
 
   const meta = metaQuery.data;
   const activeLevel = selectedLevel ?? meta.levels[0] ?? "N5";
-  const activeTopics = selectedTopics ?? [...meta.topics];
-  const activeTypes = selectedTypes ?? [...meta.quiz_types];
-  const activeMode =
-    selectedMode ?? settings.defaultMode ?? meta.quiz_modes[0] ?? "multiple_choice";
-  const allTopicsSelected = activeTopics.length === meta.topics.length;
-
-  function toggleTopic(topic: string) {
-    setTopicsError(null);
-    setSelectedTopics((prev) => {
-      const current = prev ?? [...meta.topics];
-      return current.includes(topic)
-        ? current.filter((item) => item !== topic)
-        : [...current, topic];
-    });
-  }
-
-  function handleToggleAllTopics() {
-    setTopicsError(null);
-    setSelectedTopics(allTopicsSelected ? [] : [...meta.topics]);
-  }
-
-  function toggleQuizType(quizType: QuizType) {
-    setTypesError(null);
-    setSelectedTypes((prev) => {
-      const current = prev ?? [...meta.quiz_types];
-      return current.includes(quizType)
-        ? current.filter((item) => item !== quizType)
-        : [...current, quizType];
-    });
-  }
-
-  function adjustCount(delta: number) {
-    setCountError(null);
-    const parsed = Number.parseInt(countInput, 10);
-    const base = Number.isNaN(parsed) ? settings.defaultCount : parsed;
-    setEditedCountInput(String(clampQuizCount(base + delta)));
-  }
-
-  function handleStart() {
-    const nextTopicsError =
-      activeTopics.length === 0 ? "Select at least one topic to start." : null;
-    const nextTypesError =
-      activeTypes.length === 0
-        ? "Select at least one question type to start."
-        : null;
-    const countResult = validateQuizCount(countInput);
-    const nextCountError = countResult.ok ? null : countResult.error;
-
-    setTopicsError(nextTopicsError);
-    setTypesError(nextTypesError);
-    setCountError(nextCountError);
-
-    if (nextTopicsError || nextTypesError || !countResult.ok) {
-      return;
-    }
-
-    createQuizMutation.mutate({
-      level: activeLevel,
-      topics: allTopicsSelected ? undefined : activeTopics,
-      quiz_types: activeTypes,
-      mode: activeMode,
-      count: countResult.count,
-    });
-  }
-
   const levelOptions = meta.levels.map((level) => ({
     value: level,
     label: level,
   }));
-  const topicOptions = meta.topics.map((topic) => ({
-    value: topic,
-    label: formatTopicLabel(topic),
-  }));
-  const quizTypeOptions = meta.quiz_types.map((quizType) => ({
-    value: quizType,
-    label: QUIZ_TYPE_LABELS[quizType],
-  }));
-  const quizModeOptions = meta.quiz_modes.map((mode) => ({
-    value: mode,
-    label: QUIZ_MODE_LABELS[mode],
-  }));
+
+  function handleStart() {
+    if (!grammarChecked) {
+      return;
+    }
+    createQuizMutation.mutate({
+      level: activeLevel,
+      topics: undefined,
+      quiz_types: [...meta.quiz_types],
+      mode: "multiple_choice",
+      count,
+    });
+  }
 
   return (
-    <SetupScrollContainer colors={colors}>
-      <View
-        style={{
-          backgroundColor: colors.card,
-          borderRadius: 14,
-          borderCurve: "continuous",
-          borderWidth: 1,
-          borderColor: colors.border,
-          padding: 16,
-          gap: 18,
-        }}
-      >
-        <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>
-          Set up your quiz
+    <SetupShell onOpenSettings={() => router.push("/settings")}>
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <SketchDropdown
+            label="Syllabus"
+            value={syllabus}
+            options={[{ value: "jlpt", label: "JLPT" }]}
+            onSelect={setSyllabus}
+            seedKey="setup-syllabus"
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <SketchDropdown
+            label="Level"
+            value={activeLevel}
+            options={levelOptions}
+            onSelect={setSelectedLevel}
+            seedKey="setup-level"
+          />
+        </View>
+      </View>
+
+      <View style={{ gap: 6 }}>
+        <Text
+          style={{
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize: 16,
+            color: SKETCH_COLORS.ink,
+          }}
+        >
+          Quiz Type
         </Text>
-
-        <OptionChipGroup
-          title="JLPT level"
-          options={levelOptions}
-          isSelected={(level) => activeLevel === level}
-          onSelect={setSelectedLevel}
-          role="radio"
-          colors={colors}
+        <SketchCheckbox
+          label="Grammar"
+          checked={grammarChecked}
+          onChange={setGrammarChecked}
+          seedKey="quiz-type-grammar"
         />
-
-        <OptionChipGroup
-          title="Topics"
-          options={topicOptions}
-          isSelected={(topic) => activeTopics.includes(topic)}
-          onSelect={toggleTopic}
-          role="checkbox"
-          colors={colors}
-          compact
-          headerAction={{
-            label: allTopicsSelected ? "Clear all" : "Select all",
-            onPress: handleToggleAllTopics,
-          }}
-          error={topicsError}
+        <SketchCheckbox
+          label="Vocabulary"
+          checked={false}
+          onChange={() => {}}
+          disabled
+          seedKey="quiz-type-vocabulary"
         />
-
-        <OptionChipGroup
-          title="Question types"
-          options={quizTypeOptions}
-          isSelected={(quizType) => activeTypes.includes(quizType)}
-          onSelect={toggleQuizType}
-          role="checkbox"
-          colors={colors}
-          error={typesError}
+        <SketchCheckbox
+          label="Kanji"
+          checked={false}
+          onChange={() => {}}
+          disabled
+          seedKey="quiz-type-kanji"
         />
-
-        <OptionChipGroup
-          title="Answer mode"
-          options={quizModeOptions}
-          isSelected={(mode) => activeMode === mode}
-          onSelect={setSelectedMode}
-          role="radio"
-          colors={colors}
-        />
-
-        <CountStepper
-          label={`Number of questions (${MIN_QUIZ_COUNT}–${MAX_QUIZ_COUNT})`}
-          value={countInput}
-          error={countError}
-          onChangeText={(value) => {
-            setCountError(null);
-            setEditedCountInput(value);
-          }}
-          onBlur={() => {
-            const result = validateQuizCount(countInput);
-            setCountError(result.ok ? null : result.error);
-          }}
-          onStep={adjustCount}
-          colors={colors}
-        />
-
-        {createQuizMutation.error && (
-          <View
+        {!grammarChecked && (
+          <Text
             style={{
-              padding: 12,
-              borderRadius: 10,
-              borderCurve: "continuous",
-              backgroundColor: colors.errorSubtle,
-              borderWidth: 1,
-              borderColor: colors.error,
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 14,
+              color: SKETCH_COLORS.redStroke,
             }}
           >
-            <Text selectable style={{ fontSize: 14, color: colors.error, fontWeight: "500" }}>
-              {formatQuizApiError(createQuizMutation.error, "startQuiz")}
-            </Text>
-          </View>
-        )}
-
-        <Pressable
-          accessibilityRole="button"
-          disabled={createQuizMutation.isPending}
-          onPress={handleStart}
-          style={({ pressed }) => ({
-            paddingVertical: 14,
-            borderRadius: 12,
-            borderCurve: "continuous",
-            backgroundColor: colors.primary,
-            alignItems: "center",
-            opacity: createQuizMutation.isPending ? 0.6 : pressed ? 0.85 : 1,
-          })}
-        >
-          <Text style={{ color: colors.primaryText, fontSize: 16, fontWeight: "700" }}>
-            {createQuizMutation.isPending ? "Starting quiz…" : "Start quiz"}
+            Select at least one quiz type to start.
           </Text>
-        </Pressable>
+        )}
       </View>
-    </SetupScrollContainer>
+
+      <View style={{ gap: 8 }}>
+        <Text
+          style={{
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize: 16,
+            color: SKETCH_COLORS.ink,
+          }}
+        >
+          Quiz Length
+        </Text>
+        <SketchSlider
+          min={MIN_QUIZ_COUNT}
+          max={MAX_QUIZ_COUNT}
+          value={count}
+          onChange={setEditedCount}
+          accessibilityLabel="Quiz Length"
+        />
+      </View>
+
+      {createQuizMutation.error && (
+        <SketchSvgBox buildPaths={buildErrorPaths} style={{ padding: 12 }}>
+          <Text
+            selectable
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 14,
+              color: SKETCH_COLORS.redStroke,
+            }}
+          >
+            {formatQuizApiError(createQuizMutation.error, "startQuiz")}
+          </Text>
+        </SketchSvgBox>
+      )}
+
+      <View style={{ marginTop: 4 }}>
+        <SketchButton
+          label={createQuizMutation.isPending ? "Starting…" : "Start"}
+          variant="start"
+          disabled={!grammarChecked || createQuizMutation.isPending}
+          onPress={handleStart}
+        />
+      </View>
+    </SetupShell>
   );
 }

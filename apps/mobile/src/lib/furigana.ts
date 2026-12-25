@@ -7,6 +7,14 @@ import { segmentsToPlainText, type BlankFill } from "@luckybenkyou/quiz-core";
 export type BlankDisplayState = "empty" | "correct" | "incorrect" | "neutral";
 
 /**
+ * Extended blank fill payload carrying an optional kana reading for ruby
+ * annotations above filled blanks.
+ */
+export interface FuriganaBlankFill extends BlankFill {
+  readonly reading?: string;
+}
+
+/**
  * Renderable token produced from a sentence segment for native ruby layout.
  */
 export type FuriganaToken =
@@ -26,6 +34,7 @@ export type FuriganaToken =
       readonly key: string;
       readonly blankId: string;
       readonly text: string;
+      readonly reading?: string;
       readonly state: BlankDisplayState;
     };
 
@@ -36,7 +45,7 @@ interface BuildFuriganaTokensOptions {
   /** Whether ruby readings are shown above kanji segments (defaults to `true`). */
   readonly showFurigana?: boolean;
   /** Map of blank IDs to user or expected fills to display inline. */
-  readonly filledBlanks?: Readonly<Record<string, BlankFill>>;
+  readonly filledBlanks?: Readonly<Record<string, FuriganaBlankFill>>;
 }
 
 /**
@@ -44,19 +53,20 @@ interface BuildFuriganaTokensOptions {
  *
  * @param segment - Sentence segment containing an optional `blank_id` and fallback text.
  * @param filledBlanks - Map of blank IDs to submitted or reviewed fills.
- * @returns Display text and state (`"empty"` with `"____"` fallback when unfilled).
+ * @returns Display text, optional reading, and state (`"empty"` with `"____"` fallback when unfilled).
  */
 export function resolveBlankDisplay(
   segment: Segment,
-  filledBlanks?: Readonly<Record<string, BlankFill>>,
+  filledBlanks?: Readonly<Record<string, FuriganaBlankFill>>,
 ): {
   readonly text: string;
+  readonly reading?: string;
   readonly state: BlankDisplayState;
 } {
   if (segment.blank_id && filledBlanks && segment.blank_id in filledBlanks) {
     const fill = filledBlanks[segment.blank_id];
     if (fill) {
-      return { text: fill.text, state: fill.state };
+      return { text: fill.text, reading: fill.reading, state: fill.state };
     }
   }
   return {
@@ -91,6 +101,7 @@ export function buildFuriganaTokens(
         key: `blank-${segment.blank_id}-${segmentIndex}`,
         blankId: segment.blank_id,
         text: resolved.text,
+        reading: resolved.reading,
         state: resolved.state,
       });
       return;

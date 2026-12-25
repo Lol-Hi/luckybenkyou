@@ -1,14 +1,14 @@
 # Mobile App (`apps/mobile/`)
 
-Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`. See [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
+Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybenkyou/mobile`). Reuses `@luckybenkyou/api-client`, `@luckybenkyou/quiz-core`, and `@luckybenkyou/sketch-kit` for a hand-drawn ruled-notebook UI. See [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) for shared frontend architecture and [`apps/README.md#roadmap`](../README.md#roadmap) for the frontend roadmap.
 
 ## Screens (`app/`)
 
-- `_layout.tsx`: Root `QueryClientProvider`, `SettingsProvider`, `QuizProvider`, and Expo Router `Stack` (`Setup`, `Quiz`, `Summary`, `Settings`).
-- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta`, configures quiz options, and starts a session via `POST /v1/quizzes`.
-- `quiz.tsx`: **Quiz Runner** — renders native `FuriganaSentence`, shows `BlankHint` on form blanks, grades answers with `submitAnswer`, and shows feedback.
-- `summary.tsx`: **Results Summary** — shows score, accuracy percentage, and item-by-item review with readings.
-- `settings.tsx`: **Settings & About** — persists API URL, defaults, furigana toggle, and offline demo mode, plus OpenJLPT attribution.
+- `_layout.tsx`: Root layout loading fonts, React Query, settings and quiz providers, and the Expo Router stack.
+- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta`, configures quiz options, and starts a quiz session.
+- `quiz.tsx`: **Quiz Runner** — displays progress, sentences with furigana and blanks, grammar hints, choices, and answer feedback.
+- `summary.tsx`: **Results Summary** — shows the final score, interactive question review, and a new-quiz action.
+- `settings.tsx`: **Settings & About** — modal for display preferences, offline demo mode, API URL, and data attribution.
 
 ## Commands
 

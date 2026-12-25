@@ -13,6 +13,7 @@
   "ignoreDependencies": [
     "@luckybenkyou/api-client",
     "@luckybenkyou/quiz-core",
+    "@luckybenkyou/sketch-kit",
     "expo-updates",
     "expo-system-ui"
   ]
