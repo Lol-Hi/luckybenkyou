@@ -36,7 +36,9 @@ jobs:
           fi
 
           if [ -n "$DIFF_BASE" ]; then
+            python3 -m unittest scripts/test_check_docs.py
             python3 scripts/check_docs.py --base-ref "$DIFF_BASE"
           else
+            python3 -m unittest scripts/test_check_docs.py
             python3 scripts/check_docs.py
           fi

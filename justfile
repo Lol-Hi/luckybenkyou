@@ -17,6 +17,7 @@ spec-check:
 
 # Validate documentation links, Mermaid diagrams, structure, and prose limits
 docs-check:
+	python3 -m unittest scripts/test_check_docs.py
 	python3 scripts/check_docs.py
 
 # Reset local Supabase database and apply migrations + seed

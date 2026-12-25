@@ -9,8 +9,8 @@
 ### Screenshots (UI changes)
 <!-- For user-visible frontend PRs, capture 1–4 focused PNGs from deterministic mock/demo runs into `/tmp/luckybenkyou-pr-shots/` (never commit PNGs to Git) and attach inline via `gh pr create --attach` / `gh pr edit --attach`. Otherwise replace with: N/A — no visual UI change. -->
 
-### Workflow Diagram (if adding or changing a workflow)
-<!-- If adding or changing a workflow, lifecycle, CI/CD pipeline, or cross-component interaction, include a GitHub-compatible Mermaid diagram per .agents/skills/mermaid-diagrams/SKILL.md with an italicized caption and concise bullet walkthrough. Otherwise replace with: N/A — no new or changed workflow. -->
+### Architecture / Flow Diagram (Mermaid)
+<!-- Required by default for PRs touching `supabase/migrations/`, `spec/schemas/`, `spec/openapi/`, `data-pipeline/src/`, `backend/{cmd,internal,db}/`, or `.github/workflows/`. Use `erDiagram` (schema), `flowchart LR`/`TD` (pipeline/CI/cross-component flow), `sequenceDiagram` (request/snapshot lifecycle), `classDiagram` (domain models), or `stateDiagram-v2` (state machines) per `.agents/skills/mermaid-diagrams/SKILL.md` with an italicized caption and concise bullet walkthrough. For genuinely trivial changes (typos, lint fixes, or unit-test-only edits), replace with: Diagram: N/A — <reason> -->
 
 ## Verification
 - <!-- Exact commands run locally and observed results (pass counts, exit codes). Note anything deferred to Linux CI. -->
@@ -26,5 +26,5 @@
 - [ ] If modifying `data-pipeline/templates/`, the Grammar Template checklist in `docs/contributing.md` is satisfied
 - [ ] Docs updated via `doc-gardening` and verified against source code per `doc-fidelity` (or `Docs: N/A — <reason>`)
 - [ ] New or changed public functions follow [`code-documentation`](.agents/skills/code-documentation/SKILL.md)
-- [ ] Review Guide explains each key file's purpose and logic to inspect (plus a Mermaid diagram if a workflow was added or changed)
+- [ ] Review Guide explains each key file's purpose and logic to inspect, and includes an Architecture / Flow Mermaid diagram for schema, pipeline, backend, contract, or CI changes (or `Diagram: N/A — <reason>`)
 - [ ] Relevant UI screenshots attached via `gh --attach` for visual changes (or `N/A — no visual UI change`)
