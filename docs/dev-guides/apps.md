@@ -223,18 +223,18 @@ flowchart TD
 ```
 *Mobile screen stack and shared furigana component tree inside `apps/mobile/`.*
 
-- **Native Screen Stack:** Expo Router manages four stack screens (`/`, `/quiz`, `/summary`, and transparent-modal `/settings`) that share active session state through `QuizProvider` in React context.
-- **Ruled-Notebook Sketch UI:** `RuledPaperBackground` renders `#fff9db` paper with `28dp` `#3bc9db` lines, while `src/components/sketch/` wraps `@luckybenkyou/sketch-kit` presets and `roughjs` paths in `react-native-svg` primitives using `Excalifont`.
-- **Device-Persisted Settings:** `SettingsProvider` saves five learner preferences (API URL, default mode, default count, furigana visibility, and offline demo toggle) to `AsyncStorage` in order so rapid updates never overwrite each other.
-- **Built-In Offline Demo Mode:** Because phones do not run browser service workers, `mockApi.ts` serves five N5 sample items directly when offline demo mode is enabled, skipping HTTP calls.
-- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into character tokens and `FuriganaSentence.tsx` aligns kanji, `#4dabf7` readings, and sketchy-underlined blanks in a wrapping Flexbox row.
+- **Native Screen Stack:** Expo Router manages four screens (`/`, `/quiz`, `/summary`, and modal `/settings`) that share active session state through `QuizProvider` in React context.
+- **Sketch UI Layer:** `src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable `react-native-svg` controls so visual styling stays separate from quiz logic.
+- **Device-Persisted Settings:** `SettingsProvider` saves learner preferences to `AsyncStorage` in order so rapid updates never overwrite each other.
+- **Built-In Offline Demo Mode:** Because phones lack browser service workers, `mockApi.ts` serves local N5 sample items directly when offline demo mode is enabled.
+- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into tokens so `FuriganaSentence.tsx` aligns kanji, readings, and inline blanks in a wrapping Flexbox row.
 
 ### Web vs. Mobile Differences
 
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
 | **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
-| **Settings placement** | Inline controls in the top-right header (`Show Furigana`, disabled `Language`/`Log In`) and page footer attribution | Separate `/settings` screen opened from the top-right settings button (furigana, language, connection, attribution) |
+| **Settings placement** | Inline controls in the top-right header and attribution in the page footer | Separate `/settings` modal opened from the top-right button (preferences, connection, attribution) |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
 | **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
 
