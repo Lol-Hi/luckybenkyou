@@ -125,7 +125,12 @@ describe("LuckyBenkyou Web App", () => {
     await user.click(q2Stamp);
     expect(q2Stamp).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
-    expect(screen.getByText(/Correct answer: 寝た/)).toBeInTheDocument();
+    const correction = document.querySelector(".summary-review-card__correction");
+    expect(correction).toHaveTextContent(/Correct answer: 寝た/);
+    expect(correction?.querySelector("ruby rt")).toHaveTextContent("ねた");
+    expect(
+      document.querySelector(".summary-review-card .sketch-blank--wrong ruby rt"),
+    ).toHaveTextContent("ねる");
 
     // Hovering q1 does not unpin q2
     await user.hover(q1Stamp);

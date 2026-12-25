@@ -61,6 +61,9 @@ function SummaryReviewCard({
   }, [result.isCorrect, cardSize.width, cardSize.height]);
 
   const activeHint = getResultBlankHint(result);
+  const userAnswerReading = result.item.blanks
+    .find((b) => b.id === result.blankId)
+    ?.choices?.find((c) => c.surface === result.userAnswer)?.reading;
 
   return (
     <div
@@ -93,6 +96,7 @@ function SummaryReviewCard({
                 }
               : {
                   text: result.userAnswer,
+                  reading: userAnswerReading,
                   state: "wrong",
                 },
           }}
@@ -100,10 +104,19 @@ function SummaryReviewCard({
 
         {!result.isCorrect && (
           <p className="summary-review-card__correction" lang="ja">
-            Correct answer: {result.expectedAnswer}
-            {result.expectedKana !== result.expectedAnswer
-              ? ` (${result.expectedKana})`
-              : ""}
+            Correct answer:{" "}
+            {showFurigana && result.expectedKana !== result.expectedAnswer ? (
+              <ruby>
+                {result.expectedAnswer}
+                <rp>(</rp>
+                <rt style={{ color: SKETCH_COLORS.greenFillLight }}>
+                  {result.expectedKana}
+                </rt>
+                <rp>)</rp>
+              </ruby>
+            ) : (
+              result.expectedAnswer
+            )}
           </p>
         )}
 

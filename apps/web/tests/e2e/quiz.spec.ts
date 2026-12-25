@@ -111,7 +111,12 @@ test.describe("LuckyBenkyou Quiz E2E", () => {
     await q2Stamp.click();
     await expect(q2Stamp).toHaveAttribute("aria-pressed", "true");
     await expect(q2Stamp).toHaveClass(/sketch-stamp-btn--selected/);
-    await expect(page.getByText("Correct answer: 寝た (ねた)")).toBeVisible();
+    await expect(
+      page.locator(".summary-review-card .sketch-blank--wrong ruby rt"),
+    ).toHaveText("ねる");
+    await expect(
+      page.locator(".summary-review-card__correction ruby rt"),
+    ).toHaveText("ねた");
 
     await page.getByRole("button", { name: "New Quiz!" }).click();
     await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
