@@ -4,6 +4,7 @@ import {
   SKETCH_STROKE,
   SKETCH_TYPOGRAPHY,
   generateSketchEllipse,
+  generateSketchLine,
   generateSketchRect,
   generateSketchStepGlyph,
 } from "@luckybenkyou/sketch-kit";
@@ -27,7 +28,7 @@ interface SketchSliderProps {
 }
 
 const THUMB_SIZE = 24;
-const TRACK_HEIGHT = 12;
+const TRACK_ROW_HEIGHT = 36;
 const STEP_BTN_SIZE = 34;
 
 function clampInt(raw: number, min: number, max: number): number {
@@ -87,38 +88,36 @@ export function SketchSlider({
   const clampedRatio = Math.max(0, Math.min(1, ratio));
   const thumbLeft =
     trackWidth > 0 ? clampedRatio * Math.max(0, trackWidth - THUMB_SIZE) : 0;
+  const activeEndX = Math.round(thumbLeft + THUMB_SIZE / 2);
 
-  const buildTrackPaths = useCallback(
-    (size: SketchBoxSize) =>
-      generateSketchRect({
-        width: size.width,
-        height: size.height,
-        stroke: SKETCH_COLORS.purpleStroke,
-        fill: SKETCH_COLORS.purpleSurface,
-        fillStyle: "solid",
-        strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
-        rounded: true,
-        cornerRadius: 6,
-        seed: SKETCH_SEEDS.sliderTrack,
-      }),
-    [],
-  );
-
-  const buildFillPaths = useCallback(
-    (size: SketchBoxSize) =>
-      generateSketchRect({
-        width: size.width,
-        height: size.height,
-        stroke: SKETCH_COLORS.purpleStroke,
-        fill: SKETCH_COLORS.purpleTrack,
-        fillStyle: "solid",
-        strokeWidth: 1,
-        rounded: true,
-        cornerRadius: 6,
-        seed: SKETCH_SEEDS.sliderTrack + 5,
-      }),
-    [],
-  );
+  const trackPaths = useMemo(() => {
+    if (trackWidth <= 0) {
+      return [];
+    }
+    const midY = TRACK_ROW_HEIGHT / 2;
+    const baseLine = generateSketchLine({
+      x1: 0,
+      y1: midY,
+      x2: trackWidth,
+      y2: midY,
+      stroke: SKETCH_COLORS.purpleFillLight,
+      strokeWidth: 4,
+      seed: SKETCH_SEEDS.sliderTrack,
+    });
+    const activeLine =
+      activeEndX > 2
+        ? generateSketchLine({
+            x1: 0,
+            y1: midY,
+            x2: activeEndX,
+            y2: midY,
+            stroke: SKETCH_COLORS.purpleStroke,
+            strokeWidth: 4,
+            seed: SKETCH_SEEDS.sliderTrack + 1,
+          })
+        : [];
+    return [...baseLine, ...activeLine];
+  }, [trackWidth, activeEndX]);
 
   const thumbPaths = useMemo(
     () =>
@@ -128,7 +127,7 @@ export function SketchSlider({
         width: THUMB_SIZE - 2,
         height: THUMB_SIZE - 2,
         stroke: SKETCH_COLORS.purpleStroke,
-        fill: SKETCH_COLORS.purpleFillLight,
+        fill: SKETCH_COLORS.purpleTrack,
         fillStyle: "solid",
         strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
         seed: SKETCH_SEEDS.sliderThumb,
@@ -187,31 +186,31 @@ export function SketchSlider({
           {...panResponder.panHandlers}
           style={{
             flex: 1,
-            height: 36,
+            height: TRACK_ROW_HEIGHT,
             justifyContent: "center",
           }}
         >
-          <SketchSvgBox
-            buildPaths={buildTrackPaths}
-            style={{
-              height: TRACK_HEIGHT,
-              width: "100%",
-              overflow: "visible",
-            }}
-          >
-            {trackWidth > 0 && clampedRatio > 0 && (
-              <SketchSvgBox
-                buildPaths={buildFillPaths}
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  top: 0,
-                  height: TRACK_HEIGHT,
-                  width: Math.max(TRACK_HEIGHT, clampedRatio * trackWidth),
-                }}
-              />
-            )}
-          </SketchSvgBox>
+          {trackWidth > 0 && (
+            <Svg
+              pointerEvents="none"
+              width={trackWidth + 8}
+              height={TRACK_ROW_HEIGHT}
+              viewBox={`-4 0 ${trackWidth + 8} ${TRACK_ROW_HEIGHT}`}
+              style={{ position: "absolute", left: -4, top: 0 }}
+            >
+              {trackPaths.map((path, index) => (
+                <Path
+                  key={index}
+                  d={path.d}
+                  stroke={path.stroke}
+                  strokeWidth={path.strokeWidth}
+                  fill={path.fill}
+                  strokeLinecap={path.strokeLinecap ?? "round"}
+                  strokeLinejoin={path.strokeLinejoin ?? "round"}
+                />
+              ))}
+            </Svg>
+          )}
 
           {trackWidth > 0 && (
             <View
@@ -219,8 +218,9 @@ export function SketchSlider({
               style={{
                 position: "absolute",
                 left: thumbLeft,
-                top: (36 - THUMB_SIZE) / 2,
+                top: (TRACK_ROW_HEIGHT - (THUMB_SIZE + 8)) / 2,
                 width: THUMB_SIZE,
+                height: THUMB_SIZE + 8,
                 alignItems: "center",
                 overflow: "visible",
               }}
@@ -246,7 +246,7 @@ export function SketchSlider({
               <Text
                 style={{
                   position: "absolute",
-                  top: THUMB_SIZE + 2,
+                  top: THUMB_SIZE + 6,
                   minWidth: 28,
                   textAlign: "center",
                   fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,

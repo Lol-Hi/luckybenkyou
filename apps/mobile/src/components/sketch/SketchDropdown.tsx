@@ -8,11 +8,14 @@ import {
   hashSeed,
   resolveDropdownPreset,
   type SketchDropdownState,
+  type SketchFillStyle,
 } from "@luckybenkyou/sketch-kit";
 import { useCallback, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
 import { SketchSvgBox, type SketchBoxSize } from "./SketchSvgBox";
+
+const TRIGGER_HEIGHT = 42;
+const CHEVRON_BOX_SIZE = 42;
 
 /** Single selectable option inside `SketchDropdown`. */
 interface SketchDropdownOption<T extends string> {
@@ -78,8 +81,8 @@ export function SketchDropdown<T extends string>({
   const displayLabel = selectedOption?.label ?? value;
 
   const buildTriggerPaths = useCallback(
-    (size: SketchBoxSize) =>
-      generateSketchRect({
+    (size: SketchBoxSize) => {
+      const outer = generateSketchRect({
         width: size.width,
         height: size.height,
         stroke: preset.borderStroke,
@@ -88,23 +91,37 @@ export function SketchDropdown<T extends string>({
         strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
         rounded: preset.rounded,
         seed,
-      }),
-    [preset.borderStroke, preset.rounded, seed],
-  );
+      });
 
-  const buildChevronButtonPaths = useCallback(
-    (size: SketchBoxSize) =>
-      generateSketchRect({
-        width: size.width,
+      const chevronBoxSize = Math.min(size.height, CHEVRON_BOX_SIZE);
+      const chevronX = Math.max(0, size.width - chevronBoxSize);
+      const chevronBox = generateSketchRect({
+        width: chevronBoxSize,
         height: size.height,
+        x: chevronX,
+        y: 0,
         stroke: preset.borderStroke,
         fill: preset.chevronButtonFill,
         fillStyle: preset.chevronButtonFillStyle,
         strokeWidth: SKETCH_STROKE.defaultStrokeWidth,
         rounded: false,
         seed: seed + 1,
-      }),
-    [preset, seed],
+      });
+
+      const chevronGlyph = generateSketchChevron({
+        width: 14,
+        height: 8,
+        x: chevronX + (chevronBoxSize - 14) / 2,
+        y: (size.height - 8) / 2,
+        direction: isOpen ? "up" : "down",
+        stroke: preset.chevronColor,
+        strokeWidth: 2.25,
+        seed: seed + 2,
+      });
+
+      return [...outer, ...chevronBox, ...chevronGlyph];
+    },
+    [preset, isOpen, seed],
   );
 
   const buildMenuPaths = useCallback(
@@ -132,17 +149,6 @@ export function SketchDropdown<T extends string>({
     });
   }
 
-  const chevronPaths = generateSketchChevron({
-    width: 14,
-    height: 8,
-    x: 0,
-    y: 0,
-    direction: isOpen ? "up" : "down",
-    stroke: preset.chevronColor,
-    strokeWidth: 2,
-    seed: seed + 2,
-  });
-
   return (
     <View style={{ gap: 6 }}>
       {label && (
@@ -168,13 +174,11 @@ export function SketchDropdown<T extends string>({
           <SketchSvgBox
             buildPaths={buildTriggerPaths}
             style={{
-              minHeight: 42,
+              height: TRIGGER_HEIGHT,
               flexDirection: "row",
               alignItems: "center",
-              justifyContent: "space-between",
               paddingLeft: 12,
-              paddingRight: 4,
-              paddingVertical: 4,
+              paddingRight: CHEVRON_BOX_SIZE + 8,
             }}
           >
             <Text
@@ -188,30 +192,6 @@ export function SketchDropdown<T extends string>({
             >
               {displayLabel}
             </Text>
-
-            <SketchSvgBox
-              buildPaths={buildChevronButtonPaths}
-              style={{
-                width: 32,
-                height: 32,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Svg width={18} height={12} viewBox="-2 -2 18 12" pointerEvents="none">
-                {chevronPaths.map((path, index) => (
-                  <Path
-                    key={index}
-                    d={path.d}
-                    stroke={path.stroke}
-                    strokeWidth={path.strokeWidth}
-                    fill={path.fill}
-                    strokeLinecap={path.strokeLinecap ?? "round"}
-                    strokeLinejoin={path.strokeLinejoin ?? "round"}
-                  />
-                ))}
-              </Svg>
-            </SketchSvgBox>
           </SketchSvgBox>
         </Pressable>
       </View>
@@ -255,24 +235,16 @@ export function SketchDropdown<T extends string>({
                         onSelect(option.value);
                         setIsOpen(false);
                       }}
-                      style={({ pressed }) => ({
-                        paddingHorizontal: 10,
-                        paddingVertical: 8,
-                        backgroundColor:
-                          isSelected || pressed
-                            ? SKETCH_COLORS.purpleFillLight
-                            : SKETCH_COLORS.transparent,
-                      })}
                     >
-                      <Text
-                        style={{
-                          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                          fontSize: 17,
-                          color: SKETCH_COLORS.ink,
-                        }}
-                      >
-                        {option.label}
-                      </Text>
+                      {({ pressed }) => (
+                        <SketchDropdownItem
+                          optionValue={option.value}
+                          label={option.label}
+                          isHighlighted={isSelected || pressed}
+                          highlightFill={preset.optionHoverFill}
+                          highlightFillStyle={preset.optionHoverFillStyle}
+                        />
+                      )}
                     </Pressable>
                   );
                 })}
@@ -282,5 +254,61 @@ export function SketchDropdown<T extends string>({
         </Pressable>
       </Modal>
     </View>
+  );
+}
+
+interface SketchDropdownItemProps {
+  readonly optionValue: string;
+  readonly label: string;
+  readonly isHighlighted: boolean;
+  readonly highlightFill: string;
+  readonly highlightFillStyle: SketchFillStyle;
+}
+
+function SketchDropdownItem({
+  optionValue,
+  label,
+  isHighlighted,
+  highlightFill,
+  highlightFillStyle,
+}: SketchDropdownItemProps) {
+  const buildHighlightPaths = useCallback(
+    (size: SketchBoxSize) => {
+      if (!isHighlighted) {
+        return [];
+      }
+      return generateSketchRect({
+        width: size.width,
+        height: size.height,
+        stroke: "none",
+        fill: highlightFill,
+        fillStyle: highlightFillStyle,
+        strokeWidth: 0,
+        rounded: false,
+        seed: hashSeed(`dropdown-item-${optionValue}`),
+      });
+    },
+    [isHighlighted, highlightFill, highlightFillStyle, optionValue],
+  );
+
+  return (
+    <SketchSvgBox
+      bleedPadding={2}
+      buildPaths={buildHighlightPaths}
+      style={{
+        paddingHorizontal: 10,
+        paddingVertical: 8,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+          fontSize: 17,
+          color: SKETCH_COLORS.ink,
+        }}
+      >
+        {label}
+      </Text>
+    </SketchSvgBox>
   );
 }
