@@ -45,7 +45,7 @@
 
 Every PR must give the reviewer everything needed to review in GitHub:
 - **Summary (What & Why):** concise overview of the change and key design choices.
-- **Review Guide:** per-file breakdown of each changed file's purpose and the specific logic, schema, API, or security invariants to inspect, plus a **Workflow Diagram** (Mermaid, per [`.agents/skills/mermaid-diagrams/SKILL.md`](../.agents/skills/mermaid-diagrams/SKILL.md)) whenever adding or changing a workflow, lifecycle, or cross-component interaction.
+- **Review Guide:** per-file breakdown of each changed file's purpose and the specific logic, schema, API, or security invariants to inspect, plus an **Architecture / Flow Diagram** (Mermaid, per [`.agents/skills/mermaid-diagrams/SKILL.md`](../.agents/skills/mermaid-diagrams/SKILL.md)) whenever touching `supabase/migrations/`, `spec/schemas/`, `spec/openapi/`, `data-pipeline/src/`, `backend/{cmd,internal,db}/`, or `.github/workflows/` (or `Diagram: N/A — <reason>` for trivial edits; enforced and linted by `ci-docs`).
 - **Verification:** exact commands run locally and observed results (plus anything deferred to Linux CI).
 - **Risks, Prerequisites & Follow-ups:** migrations, new env vars/secrets, breaking changes, or deferred items.
 

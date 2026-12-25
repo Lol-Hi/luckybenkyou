@@ -111,7 +111,7 @@ Because `spec/` binds Python, Go, and TypeScript, drift between schemas, generat
 | Boundary / Gate | Authority | What It Verifies |
 |---|---|---|
 | **Contract integrity** | [`spec/scripts/check_spec.py`](../spec/scripts/check_spec.py) | Validates YAML/JSON schemas, example templates and output cross-references, OpenAPI `$ref` integrity, and runs a reference Python interpreter over all 318 golden conjugation rows. |
-| **Path-filtered CI** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Runs affected component workflows (`ci-spec`, `ci-db`, `ci-pipeline`, `ci-backend`, `ci-js`) plus always-on `ci-docs` (`scripts/check_docs.py`), gated by `ci-gate`. |
+| **Path-filtered CI** | [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) | Runs affected component workflows (`ci-spec`, `ci-db`, `ci-pipeline`, `ci-backend`, `ci-js`) plus always-on `ci-docs` (`scripts/check_docs.py`, which also enforces PR Mermaid diagrams), gated by `ci-gate`. |
 | **Component suites** | [Database](data-model.md#local-seed--schema-verification), [Pipeline](dev-guides/data-pipeline.md#testing--verification), [Backend](dev-guides/backend.md#testing--verification), [Apps](dev-guides/apps.md#testing--verification) | Verifies least-privilege Postgres roles, offline pipeline builds, `-race`-checked Go handlers, and mocked browser/mobile quiz flows. |
 
 For local commands (`just spec-check`, `just test`, `just lint`, `just docs-check`), see [Quickstart in README.md](../README.md#quickstart).

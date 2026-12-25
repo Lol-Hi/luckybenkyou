@@ -140,6 +140,15 @@ _SEQ_CONTROL_PREFIXES = (
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 NA_RE = re.compile(r"(?i)Docs:\s*N/A\s*[—:-]\s*(?!<reason>)\S+")
+DIAGRAM_NA_RE = re.compile(r"(?i)Diagram:\s*N/A\s*[—:-]\s*(?!<reason>)\S+")
+
+DIAGRAM_REQUIRED_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("database migrations", ("supabase/migrations/",)),
+    ("shared schemas / OpenAPI", ("spec/schemas/", "spec/openapi/")),
+    ("data-pipeline logic", ("data-pipeline/src/",)),
+    ("backend runtime / queries", ("backend/cmd/", "backend/internal/", "backend/db/")),
+    ("CI/CD workflows", (".github/workflows/",)),
+)
 
 
 @dataclass(frozen=True)
@@ -406,23 +415,31 @@ def _find_mermaid_explanation_errors(
     return []
 
 
+def find_mermaid_errors_in_lines(
+    rel_f: pathlib.Path, lines: list[str], *, is_template: bool = False
+) -> list[str]:
+    errors: list[str] = []
+    for block in _iter_mermaid_blocks(lines):
+        if block.unclosed:
+            errors.append(f"{rel_f}:{block.start_line}: unclosed mermaid fence")
+            continue
+        errors.extend(_find_mermaid_syntax_errors(rel_f, block))
+        errors.extend(_find_mermaid_label_errors(rel_f, block))
+        errors.extend(_find_mermaid_sequence_errors(rel_f, block))
+        cap_errs, cap_idx = _find_mermaid_caption_errors(rel_f, lines, block.end_idx)
+        errors.extend(cap_errs)
+        if cap_idx is not None and not is_template:
+            errors.extend(_find_mermaid_explanation_errors(rel_f, lines, cap_idx))
+    return errors
+
+
 def find_mermaid_errors(files: list[pathlib.Path]) -> list[str]:
     errors: list[str] = []
     for path in files:
         rel_f = path.relative_to(ROOT)
         is_template = "templates" in path.parts and ".agents" in path.parts
         lines = strip_frontmatter(path.read_text(encoding="utf-8")).splitlines()
-        for block in _iter_mermaid_blocks(lines):
-            if block.unclosed:
-                errors.append(f"{rel_f}:{block.start_line}: unclosed mermaid fence")
-                continue
-            errors.extend(_find_mermaid_syntax_errors(rel_f, block))
-            errors.extend(_find_mermaid_label_errors(rel_f, block))
-            errors.extend(_find_mermaid_sequence_errors(rel_f, block))
-            cap_errs, cap_idx = _find_mermaid_caption_errors(rel_f, lines, block.end_idx)
-            errors.extend(cap_errs)
-            if cap_idx is not None and not is_template:
-                errors.extend(_find_mermaid_explanation_errors(rel_f, lines, cap_idx))
+        errors.extend(find_mermaid_errors_in_lines(rel_f, lines, is_template=is_template))
     return errors
 
 
@@ -535,8 +552,7 @@ def find_abstraction_errors() -> list[str]:
         errors.extend(find_abstraction_errors_in_text(rel, text))
     return errors
 
-
-def find_pr_diff_errors(base_ref: str, pr_body: str) -> list[str]:
+def _changed_files_since(base_ref: str) -> list[str]:
     proc = subprocess.run(
         ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
         cwd=ROOT,
@@ -544,7 +560,46 @@ def find_pr_diff_errors(base_ref: str, pr_body: str) -> list[str]:
         capture_output=True,
         text=True,
     )
-    changed = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def _is_non_test_structural_file(path: str) -> bool:
+    if path.endswith(".md") or path.endswith("_test.go"):
+        return False
+    return True
+
+
+def find_pr_diagram_errors(changed: list[str], pr_body: str) -> list[str]:
+    if not changed:
+        return []
+
+    structural = [p for p in changed if _is_non_test_structural_file(p)]
+    triggered = [
+        label
+        for label, prefixes in DIAGRAM_REQUIRED_RULES
+        if any(p.startswith(prefixes) for p in structural)
+    ]
+
+    body_lines = pr_body.splitlines()
+    blocks = list(_iter_mermaid_blocks(body_lines))
+    errors: list[str] = []
+
+    if triggered and not blocks and not DIAGRAM_NA_RE.search(pr_body):
+        errors.append(
+            "Structural changes require a Mermaid diagram in the PR description for: "
+            + ", ".join(triggered)
+            + ". Add an Architecture / Flow Mermaid diagram with caption & walkthrough, "
+            "or include 'Diagram: N/A — <reason>' for genuinely trivial edits."
+        )
+
+    if blocks:
+        errors.extend(find_mermaid_errors_in_lines(pathlib.Path("PR_BODY"), body_lines))
+
+    return errors
+
+
+def find_pr_diff_errors(base_ref: str, pr_body: str) -> list[str]:
+    changed = _changed_files_since(base_ref)
     if not changed:
         return []
 
@@ -612,10 +667,17 @@ def main() -> int:
         )
 
     if args.base_ref:
-        diff_errs = find_pr_diff_errors(args.base_ref, os.environ.get(args.pr_body_env, ""))
+        pr_body = os.environ.get(args.pr_body_env, "")
+        changed = _changed_files_since(args.base_ref)
+        diff_errs = find_pr_diff_errors(args.base_ref, pr_body)
         all_errors.extend(diff_errs)
         if not diff_errs:
             print(f"OK: PR docs-updated check passed against {args.base_ref}")
+
+        diag_errs = find_pr_diagram_errors(changed, pr_body)
+        all_errors.extend(diag_errs)
+        if not diag_errs:
+            print(f"OK: PR diagram check passed against {args.base_ref}")
 
     if all_errors:
         for err in all_errors:
