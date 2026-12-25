@@ -137,7 +137,34 @@ export function SketchSlider({
   );
 
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 2, paddingBottom: 22 }}>
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          paddingHorizontal: STEP_BTN_SIZE + 10,
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize: 14,
+            color: SKETCH_COLORS.ink,
+          }}
+        >
+          {min}
+        </Text>
+        <Text
+          style={{
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize: 14,
+            color: SKETCH_COLORS.ink,
+          }}
+        >
+          {max}
+        </Text>
+      </View>
+
       <View
         style={{
           flexDirection: "row",
@@ -194,7 +221,8 @@ export function SketchSlider({
                 left: thumbLeft,
                 top: (36 - THUMB_SIZE) / 2,
                 width: THUMB_SIZE,
-                height: THUMB_SIZE,
+                alignItems: "center",
+                overflow: "visible",
               }}
             >
               <Svg
@@ -214,6 +242,20 @@ export function SketchSlider({
                   />
                 ))}
               </Svg>
+
+              <Text
+                style={{
+                  position: "absolute",
+                  top: THUMB_SIZE + 2,
+                  minWidth: 28,
+                  textAlign: "center",
+                  fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                  fontSize: 15,
+                  color: SKETCH_COLORS.purpleStroke,
+                }}
+              >
+                {value}
+              </Text>
             </View>
           )}
         </View>
@@ -224,18 +266,6 @@ export function SketchSlider({
           accessibilityLabel={`Increase ${accessibilityLabel}`}
           onPress={() => onChange(clampInt(value + 1, min, max))}
         />
-
-        <Text
-          style={{
-            minWidth: 28,
-            textAlign: "right",
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize: 20,
-            color: SKETCH_COLORS.ink,
-          }}
-        >
-          {value}
-        </Text>
       </View>
     </View>
   );

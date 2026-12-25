@@ -1,6 +1,5 @@
 import type { Blank, Choice } from "@luckybenkyou/api-client";
 import {
-  buildReviewedBlankFill,
   getActiveChoices,
   getCurrentQuizItem,
   getLastReviewedResult,
@@ -83,12 +82,23 @@ function QuestionOption({
           setContentWidth((prev) => (prev === nextWidth ? prev : nextWidth));
         }}
         style={{
-          flexDirection: "row",
-          alignItems: "baseline",
-          gap: 8,
+          alignItems: "center",
           paddingBottom: 6,
         }}
       >
+        {showFurigana && choice.reading !== choice.surface && (
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 12,
+              lineHeight: 15,
+              color: preset.furiganaColor,
+              textAlign: "center",
+            }}
+          >
+            {choice.reading}
+          </Text>
+        )}
         <Text
           style={{
             fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
@@ -98,17 +108,6 @@ function QuestionOption({
         >
           {choice.surface}
         </Text>
-        {showFurigana && choice.reading !== choice.surface && (
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize: 15,
-              color: preset.furiganaColor,
-            }}
-          >
-            ({choice.reading})
-          </Text>
-        )}
 
         {underlinePaths.length > 0 && contentWidth > 0 && (
           <Svg
@@ -236,7 +235,14 @@ export default function QuizScreen() {
   const choices = getActiveChoices(session.quiz.mode, blank) ?? blank.choices ?? [];
 
   const filledBlanks: Readonly<Record<string, BlankFill>> | undefined = lastResult
-    ? buildReviewedBlankFill(blank, lastResult)
+    ? {
+        [blank.id]: {
+          text: lastResult.isCorrect
+            ? lastResult.expectedAnswer
+            : lastResult.userAnswer,
+          state: lastResult.isCorrect ? "correct" : "incorrect",
+        },
+      }
     : pendingChoice
       ? { [blank.id]: { text: pendingChoice, state: "neutral" } }
       : undefined;
@@ -298,42 +304,46 @@ export default function QuizScreen() {
           />
         </View>
 
-        <View
+        <Text
           style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
+            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+            fontSize: 17,
+            color: SKETCH_COLORS.ink,
           }}
         >
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize: 17,
-              color: SKETCH_COLORS.ink,
-            }}
-          >
-            Question {questionNumber} of {total}
-          </Text>
+          Question {questionNumber} of {total}
+        </Text>
 
-          {lastResult && (
-            <SketchStamp
-              correct={lastResult.isCorrect}
-              selected
-              size={54}
-              accessibilityLabel={
-                lastResult.isCorrect ? "Correct" : "Incorrect"
-              }
-            />
-          )}
-        </View>
-
-        <View style={{ minHeight: questionAreaMinHeight, gap: 10 }}>
+        <View
+          style={{
+            position: "relative",
+            minHeight: questionAreaMinHeight,
+            paddingRight: 64,
+            gap: 10,
+          }}
+        >
           <FuriganaSentence
             segments={item.segments}
             filledBlanks={filledBlanks}
             showFurigana={settings.showFurigana}
             fontSize={22}
           />
+
+          {lastResult && (
+            <View
+              pointerEvents="none"
+              style={{ position: "absolute", right: 0, top: 0 }}
+            >
+              <SketchStamp
+                correct={lastResult.isCorrect}
+                selected={false}
+                size={56}
+                accessibilityLabel={
+                  lastResult.isCorrect ? "Correct" : "Incorrect"
+                }
+              />
+            </View>
+          )}
 
           {blank.hint && (
             <View

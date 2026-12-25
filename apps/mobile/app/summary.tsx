@@ -243,23 +243,25 @@ export default function SummaryScreen() {
           ))}
         </View>
 
-        <Text
-          style={{
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize: 16,
-            color: SKETCH_COLORS.ink,
-            textAlign: "center",
-          }}
-        >
-          Tap the stamp to review the question!
-        </Text>
-
-        {selectedResult && selectedIndex !== null && (
-          <PinnedReviewCard
-            result={selectedResult}
-            index={selectedIndex}
-            showFurigana={settings.showFurigana}
-          />
+        {!selectedResult ? (
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 16,
+              color: SKETCH_COLORS.ink,
+              textAlign: "center",
+            }}
+          >
+            Tap the stamp to review the question!
+          </Text>
+        ) : (
+          selectedIndex !== null && (
+            <PinnedReviewCard
+              result={selectedResult}
+              index={selectedIndex}
+              showFurigana={settings.showFurigana}
+            />
+          )
         )}
 
         <View style={{ marginTop: 4 }}>
