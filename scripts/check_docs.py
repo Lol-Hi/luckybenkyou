@@ -82,6 +82,26 @@ GOVERNED_PROSE_DOCS = [
     ".agents/skills/ux-writing-and-heuristics/references/patterns.md",
 ]
 
+ABSTRACTION_GUARD_DOCS = [
+    "README.md",
+    "docs/dev-guide.md",
+    "docs/data-model.md",
+    "data-pipeline/README.md",
+    "docs/dev-guides/data-pipeline.md",
+    "backend/README.md",
+    "docs/dev-guides/backend.md",
+    "apps/README.md",
+    "docs/dev-guides/apps.md",
+    "apps/web/README.md",
+    "apps/mobile/README.md",
+]
+
+HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}\b")
+LAYOUT_UNIT_RE = re.compile(r"\b\d+(?:px|dp|rem)\b")
+PAREN_GROUP_RE = re.compile(r"\(([^()]+)\)")
+PASCAL_CODE_RE = re.compile(r"`[A-Z][A-Za-z0-9]+`")
+MAX_PAREN_PASCAL_TOKENS = 5
+
 COMPONENT_DOC_RULES: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
         "data-pipeline/ or supabase/",
@@ -481,6 +501,41 @@ def find_prose_errors() -> list[str]:
     return errors
 
 
+def find_abstraction_errors_in_text(rel: str, text: str) -> list[str]:
+    """Check architectural prose for raw hex colors, layout units, and dense identifier lists."""
+    errors: list[str] = []
+    for para in _iter_prose_paragraphs(strip_frontmatter(text)):
+        if para.startswith("**Key files:**"):
+            continue
+        hex_hits = HEX_COLOR_RE.findall(para)
+        if hex_hits:
+            errors.append(
+                f"{rel}: avoid raw hex color literal(s) {hex_hits} in architectural prose: {para[:80]}"
+            )
+        unit_hits = LAYOUT_UNIT_RE.findall(para)
+        if unit_hits:
+            errors.append(
+                f"{rel}: avoid raw layout unit(s) {unit_hits} in architectural prose: {para[:80]}"
+            )
+        for m in PAREN_GROUP_RE.finditer(para):
+            tokens = PASCAL_CODE_RE.findall(m.group(1))
+            if len(tokens) > MAX_PAREN_PASCAL_TOKENS:
+                errors.append(
+                    f"{rel}: avoid parenthesized component/type dump ({len(tokens)} symbols) "
+                    f"in prose: ({m.group(1)[:80]})"
+                )
+    return errors
+
+
+def find_abstraction_errors() -> list[str]:
+    """Run abstraction-level checks across governed architectural docs and app READMEs."""
+    errors: list[str] = []
+    for rel in ABSTRACTION_GUARD_DOCS:
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        errors.extend(find_abstraction_errors_in_text(rel, text))
+    return errors
+
+
 def find_pr_diff_errors(base_ref: str, pr_body: str) -> list[str]:
     proc = subprocess.run(
         ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
@@ -546,6 +601,14 @@ def main() -> int:
             f"scannable, <={MAX_DEV_GUIDE_WORDS_PER_SENTENCE}w/"
             f"{MAX_DEV_GUIDE_SENTENCES_PER_PARAGRAPH}s dev-guides) passed on "
             f"{len(GOVERNED_PROSE_DOCS)} docs"
+        )
+
+    abstraction_errs = find_abstraction_errors()
+    all_errors.extend(abstraction_errs)
+    if not abstraction_errs:
+        print(
+            "OK: abstraction guardrails (no hex colors, layout units, or identifier dumps) "
+            f"passed on {len(ABSTRACTION_GUARD_DOCS)} docs"
         )
 
     if args.base_ref:

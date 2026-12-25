@@ -35,6 +35,7 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 
 ### Purpose-First ("Why over What")
 - **Lead with why:** Explain what a section or model is for before naming functions or fields.
+- **Keep UI docs high-level:** Describe roles and interactions instead of hex colors, layout sizes, font files, or widget lists.
 - **Action-first bullets:** State the plain-English action before naming the function called in prose.
 - **Avoid overlap:** Show structure in diagrams or tables, and use prose for purpose and reasoning.
 - **Cut implementation trivia:** Omit internal helpers, constants, minor fallbacks, and routine error checks unless a failure rule is a contract.
@@ -62,6 +63,7 @@ Never trade accuracy or causal clarity for telegraphic compression, and never ad
 |---|---|
 | `resolve_result()` evaluates `follows` links to compute `result_features` and a collision-free `form_id`. | `FollowResult` copies grammatical properties from a head slot, while `ExplicitResult` sets fixed properties directly. |
 | `_resolve_commit_ref()` queries GitHub; on failure `fetch_openjlpt()` falls back to `"{ref}:{etag}"` and returns `FetchResult`. | `fetch_openjlpt()` downloads level files and saves the upstream commit hash (or CDN ETag) so datasets stay traceable. |
+| `components/sketch/` wraps `sketch-kit` into `SketchButton`, `SketchSlider`, and `SketchStamp` over `32px` `#fff9db` paper. | `components/sketch/` wraps `sketch-kit` into reusable SVG controls so styling stays separate from quiz logic. |
 
 ### Anti-AI-Filler Rules (adapted from `humanizer`)
 - **Ban puffery:** Avoid *robust, seamless, pivotal, crucial, comprehensive, groundbreaking, tapestry, delve, leverage, foster, empower,* and *streamline*.
