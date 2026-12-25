@@ -5,8 +5,8 @@ Cross-platform React Native (Expo + Expo Router) app for LuckyBenkyou (`@luckybe
 ## Screens (`app/`)
 
 - `_layout.tsx`: Loads `Excalifont` via `expo-font`, configures `QueryClientProvider`, `SettingsProvider`, `QuizProvider`, and Expo Router `Stack` (`index`, `quiz`, `summary`, and transparent-modal `settings`).
-- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta`, configures syllabus, level, type, and length (`2`–`15`), and starts multiple-choice quizzes.
-- `quiz.tsx`: **Quiz Runner** — renders `SketchProgressBar`, `FuriganaSentence` with sketchy blanks, `BlankHint`, underlined choices, and `SketchStamp` review feedback.
+- `index.tsx`: **Quiz Setup** — fetches `GET /v1/meta`, configures syllabus, level, type, and quiz length, and starts multiple-choice quizzes.
+- `quiz.tsx`: **Quiz Runner** — renders `SketchProgressBar`, `FuriganaSentence` with sketchy blanks, grammar hints, underlined choices, and `SketchStamp` review feedback.
 - `summary.tsx`: **Results Summary** — shows `Your Score:`, a 5-per-row `SketchStamp` grid with inline review cards, and `New Quiz!`.
 - `settings.tsx`: **Settings & About** — green-bordered modal for furigana, disabled language, offline demo mode, API URL, and attribution.
 

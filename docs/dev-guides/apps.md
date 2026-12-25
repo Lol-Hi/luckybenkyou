@@ -162,7 +162,7 @@ stateDiagram-v2
 
 - **Session Start (`Set up new quiz`):** When `session` is `null`, starting a quiz calls `createQuizSession(quiz)`, entering the question loop (`"answering"`) while items remain or going straight to `"completed"` if empty.
 - **Question Loop (`Answer a question` → `Review answer result`):** Submitting an answer calls `submitAnswer()` (moving `"answering"` to `"reviewed"`), and advancing calls `nextQuestion()` to loop back while questions remain or finish.
-- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New quiz"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
+- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New Quiz!"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
 
 ### Sketch Kit (`packages/sketch-kit/`)
 
@@ -233,13 +233,10 @@ flowchart TD
 
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
-| **Navigation & reset** | Conditional screen render in `App.tsx` with a persistent `"New quiz"` button | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Settings placement** | Inline controls in the top-right header (`Show Furigana`, disabled `Language`/`Log In`) and page footer attribution | Separate `/settings` screen opened from the top-right settings button (furigana, language, connection, attribution) |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
-| **Persisted settings** | None; setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
-| **Furigana rendering** | HTML `<ruby>` tags, always shown | Character-tokenized Flexbox layout, toggled by user setting |
-| **Setup controls** | Radio/checkbox inputs and text count input | `SketchDropdown` (`Syllabus`/`Level`), `SketchCheckbox` (`Quiz Type`), and `SketchSlider` (`2`–`15`) |
-| **Japanese IME handling** | Blocks `Enter` submission while composing Japanese text | Standard native keyboard submit |
-| **Attribution & summary** | Attribution in page footer; summary omits dictionary reading | Attribution on settings screen; summary shows dictionary reading |
+| **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
 
 ## Testing & Verification
 
