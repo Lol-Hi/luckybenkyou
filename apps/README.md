@@ -1,10 +1,10 @@
 # Frontend & Apps (`apps/`)
 
-Frontend clients for LuckyBenkyou: the web app (`apps/web/`) and Expo mobile app (`apps/mobile/`). Both clients consume `@luckybenkyou/api-client` and `@luckybenkyou/quiz-core`, supporting live `backend/` calls and local mock or demo modes.
+Frontend clients for LuckyBenkyou: the web app (`apps/web/`) and Expo mobile app (`apps/mobile/`). Both clients consume `@luckybenkyou/api-client`, `@luckybenkyou/quiz-core`, and `@luckybenkyou/sketch-kit`, supporting live `backend/` calls and local mock or demo modes.
 
 ## Design Considerations & Required Endpoints
 
-The current UI is an early baseline that will be overhauled as backend features grow. State transitions, domain labels, and grading live in `packages/quiz-core/` so web and mobile stay aligned.
+Both clients share the hand-drawn ruled-notebook design system from `packages/sketch-kit/`. State transitions, domain labels, and grading live in `packages/quiz-core/` so web and mobile stay aligned.
 
 Required backend endpoints from [`spec/openapi/quiz-api.v1.yaml`](../spec/openapi/quiz-api.v1.yaml):
 - `GET /v1/meta`: Fetches available JLPT levels, topics, quiz types, quiz modes, and `dataset_version` for setup.
@@ -32,25 +32,25 @@ The web app deploys to Vercel via [`.github/workflows/deploy-web.yml`](../.githu
 
 ## High-Level Architecture
 
-- [`web/`](web/README.md): Vite + React 19 + TanStack Query web app with `<ruby>` furigana and MSW mocks.
+- [`web/`](web/README.md): Vite + React 19 + TanStack Query web app with `@luckybenkyou/sketch-kit` ruled-notebook UI, `<ruby>` furigana, and MSW mocks.
 - [`mobile/`](mobile/README.md): Expo Router React Native app with native furigana and offline demo mode.
 - [`packages/api-client/`](../packages/api-client/README.md) & [`packages/quiz-core/`](../packages/quiz-core/README.md): Shared OpenAPI types, fetch wrapper, grading, and session state.
+- [`packages/sketch-kit/`](../packages/sketch-kit/README.md): Shared ruled-notebook tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont assets.
 - [`backend/`](../backend/README.md): Go REST API serving `/v1/*` endpoints.
 - [`docs/dev-guides/apps.md`](../docs/dev-guides/apps.md): Shared frontend architecture diagrams, sub-component details, and implemented feature log.
 
 ## Main Features
 
-- Configures quiz level, topics/types, and item count (`2`–`15`) from `/v1/meta`.
-- Renders Japanese sentences with toggleable furigana and inline blanks on a ruled-notebook web UI.
-- Supports multiple-choice stamps and summary pinning on web, plus typed NFKC/kana answers on mobile.
-- Displays form hints (`dictionary_form`, `dictionary_reading`, `target_label`) and immediate feedback before the summary screen.
-- Runs offline using MSW OpenAPI mocks on web or built-in sample N5 items on mobile.
+- Configures syllabus, JLPT level, quiz type, and quiz length from `/v1/meta`.
+- Renders Japanese sentences with toggleable furigana and inline sketchy blanks on ruled notebook paper.
+- Runs multiple-choice quizzes with immediate `正解!`/`ミス` stamp feedback and an interactive summary stamp grid.
+- Displays grammar hints and runs offline via MSW mocks on web or built-in N5 items on mobile.
 
 ## Roadmap
 
 ### Next
-- Adopt `@luckybenkyou/sketch-kit` in `apps/mobile/` for cross-platform hand-drawn UI parity.
 - Support upcoming backend user login, progress tracking, and new quiz types (`Vocabulary`, `Kanji`).
+- Emit kanji-aligned furigana segments for blanks, choices, and hints (#56).
 
 ### Later
-- Expand the Expo mobile app (`apps/mobile/`) for feature parity and store release.
+- Re-introduce typed answer mode and expand the Expo mobile app (`apps/mobile/`) for store release.

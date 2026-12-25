@@ -35,7 +35,7 @@ This guide follows bottom-up dependency layers, starting with shared TypeScript 
 - **API Client (`packages/api-client/`):** Wraps `/v1/*` HTTP calls using types generated from `spec/openapi/quiz-api.v1.yaml`.
 - **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
 - **Sketch Kit (`packages/sketch-kit/`):** Exports hand-drawn ruled-notebook tokens, presets, deterministic `roughjs` path generators, static SVGs, and Excalifont assets.
-- **Web App (`apps/web/`):** Renders the browser quiz in React with HTML `<ruby>` furigana and optional network mocks.
+- **Web App (`apps/web/`):** Renders the browser quiz in React with `@luckybenkyou/sketch-kit` ruled-notebook UI, HTML `<ruby>` furigana, and optional network mocks.
 - **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with persisted device settings and native furigana layout.
 
 ```mermaid
@@ -162,7 +162,7 @@ stateDiagram-v2
 
 - **Session Start (`Set up new quiz`):** When `session` is `null`, starting a quiz calls `createQuizSession(quiz)`, entering the question loop (`"answering"`) while items remain or going straight to `"completed"` if empty.
 - **Question Loop (`Answer a question` → `Review answer result`):** Submitting an answer calls `submitAnswer()` (moving `"answering"` to `"reviewed"`), and advancing calls `nextQuestion()` to loop back while questions remain or finish.
-- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New quiz"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
+- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New Quiz!"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
 
 ### Sketch Kit (`packages/sketch-kit/`)
 
@@ -233,12 +233,10 @@ flowchart TD
 
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
-| **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo & back button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Settings placement** | Inline controls in the top-right header (`Show Furigana`, disabled `Language`/`Log In`) and page footer attribution | Separate `/settings` screen opened from the top-right settings button (furigana, language, connection, attribution) |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
 | **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
-| **Furigana rendering** | HTML `<ruby>` tags, toggled by `Show Furigana` header switch | Character-tokenized Flexbox layout, toggled by user setting |
-| **Setup controls** | Sketchy `Syllabus`/`Level` dropdowns, `Quiz Type` checkboxes, `2`–`15` slider | Touch chip groups and +/- stepper |
-| **Quiz & summary** | Multiple-choice Select → `Check` → `正解!`/`ミス` stamp; stamp grid with hover/click review card | Multiple-choice & typed modes; full review list with dictionary reading |
 
 ## Testing & Verification
 
