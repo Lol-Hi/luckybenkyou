@@ -7,19 +7,27 @@ import {
   submitAnswer,
   type QuizSessionState,
 } from "@luckybenkyou/quiz-core";
+import {
+  APP_LOGO_HORIZONTAL_ASSET,
+  SKETCH_SEEDS,
+} from "@luckybenkyou/sketch-kit";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { QuizRunner } from "./components/QuizRunner.js";
 import { QuizSetup } from "./components/QuizSetup.js";
 import { QuizSummary } from "./components/QuizSummary.js";
+import { SketchButton } from "./components/sketch/SketchButton.js";
+import { SketchSwitch } from "./components/sketch/SketchSwitch.js";
+import { SketchVector } from "./components/sketch/SketchVector.js";
 import { quizApi } from "./lib/api.js";
 
 /**
- * Top-level LuckyBenkyou application shell coordinating metadata loading,
- * quiz setup, active question progression, and summary review.
+ * Top-level LuckyBenkyou application shell coordinating the ruled-notebook
+ * header controls, quiz setup, active question progression, and summary review.
  */
 export function App() {
   const [session, setSession] = useState<QuizSessionState | null>(null);
+  const [showFurigana, setShowFurigana] = useState(true);
 
   const metaQuery = useQuery({
     queryKey: ["meta"],
@@ -55,23 +63,56 @@ export function App() {
       </a>
 
       <header className="app-header">
-        <div className="app-header__brand">
-          <span className="app-header__title">LuckyBenkyou</span>
-          <span className="app-header__subtitle" lang="ja">
-            日本語文法クイズ
-          </span>
-        </div>
+        <button
+          type="button"
+          className="app-header__logo-btn"
+          aria-label="LuckyBenkyou home"
+          onClick={handleReset}
+        >
+          <SketchVector
+            asset={APP_LOGO_HORIZONTAL_ASSET}
+            width={180}
+            height={42}
+            ariaHidden
+          />
+        </button>
 
         <div className="app-header__actions">
-          {session && (
-            <button
-              type="button"
-              className="btn btn--secondary btn--compact"
-              onClick={handleReset}
-            >
-              New quiz
-            </button>
-          )}
+          <div className="header-toggle">
+            <span className="header-toggle__label">Show Furigana</span>
+            <SketchSwitch
+              label="Show Furigana"
+              checked={showFurigana}
+              onChange={setShowFurigana}
+              offText="OFF"
+              onText="ON"
+              seed={SKETCH_SEEDS.switchTrack}
+            />
+          </div>
+
+          <div className="header-toggle">
+            <span className="header-toggle__label header-toggle__label--disabled">
+              Language
+            </span>
+            <SketchSwitch
+              label="Language"
+              checked={false}
+              onChange={() => {}}
+              disabled
+              offText="EN"
+              onText="日"
+              seed={SKETCH_SEEDS.switchTrack + 2}
+            />
+          </div>
+
+          <SketchButton
+            variant="secondary"
+            disabled
+            className="sketch-btn--compact"
+            seed={SKETCH_SEEDS.secondaryButton + 10}
+          >
+            Log In
+          </SketchButton>
         </div>
       </header>
 
@@ -93,6 +134,8 @@ export function App() {
         {session && session.status !== "completed" && (
           <QuizRunner
             session={session}
+            showFurigana={showFurigana}
+            onBack={handleReset}
             onSubmitAnswer={(answer, blankId) =>
               setSession((prev) =>
                 prev ? submitAnswer(prev, answer, blankId) : prev,
@@ -107,6 +150,7 @@ export function App() {
         {session && session.status === "completed" && (
           <QuizSummary
             summary={getQuizSummary(session)}
+            showFurigana={showFurigana}
             onNewQuiz={handleReset}
           />
         )}
@@ -114,6 +158,16 @@ export function App() {
 
       <footer className="app-footer">
         <p className="attribution">{OPENJLPT_ATTRIBUTION}</p>
+        <p className="footer-credit">
+          Created by{" "}
+          <a
+            href="https://github.com/Lol-Hi/luckybenkyou"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Lol-Hi
+          </a>
+        </p>
       </footer>
     </div>
   );

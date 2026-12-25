@@ -24,6 +24,7 @@ classDiagram
     QuizCore ..> ApiClient : types only
     Web --> ApiClient
     Web --> QuizCore
+    Web --> SketchKit
     Mobile --> ApiClient
     Mobile --> QuizCore
 ```
@@ -34,7 +35,7 @@ This guide follows bottom-up dependency layers, starting with shared TypeScript 
 - **API Client (`packages/api-client/`):** Wraps `/v1/*` HTTP calls using types generated from `spec/openapi/quiz-api.v1.yaml`.
 - **Shared Quiz Core (`packages/quiz-core/`):** Holds domain labels, answer normalization, grading, and immutable session state helpers with zero UI dependencies.
 - **Sketch Kit (`packages/sketch-kit/`):** Exports hand-drawn ruled-notebook tokens, presets, deterministic `roughjs` path generators, static SVGs, and Excalifont assets.
-- **Web App (`apps/web/`):** Renders the browser quiz in React with HTML `<ruby>` furigana and optional network mocks.
+- **Web App (`apps/web/`):** Renders the browser quiz in React with `@luckybenkyou/sketch-kit` ruled-notebook UI, HTML `<ruby>` furigana, and optional network mocks.
 - **Mobile App (`apps/mobile/`):** Runs on iOS and Android via Expo Router with persisted device settings and native furigana layout.
 
 ```mermaid
@@ -161,7 +162,7 @@ stateDiagram-v2
 
 - **Session Start (`Set up new quiz`):** When `session` is `null`, starting a quiz calls `createQuizSession(quiz)`, entering the question loop (`"answering"`) while items remain or going straight to `"completed"` if empty.
 - **Question Loop (`Answer a question` → `Review answer result`):** Submitting an answer calls `submitAnswer()` (moving `"answering"` to `"reviewed"`), and advancing calls `nextQuestion()` to loop back while questions remain or finish.
-- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New quiz"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
+- **Summary & Reset (`View quiz summary`):** At `"completed"`, learners review their score and start a new quiz. On web, clicking `"New Quiz!"` runs `handleReset()` (`session = null`); on mobile, `summary.tsx` calls `resetQuiz()` and returns to `/`.
 
 ### Sketch Kit (`packages/sketch-kit/`)
 
@@ -192,9 +193,10 @@ flowchart TD
 ```
 *Web component tree and conditional stage rendering inside `apps/web/src/`.*
 
-- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the web app run and test without the Go server using two N5 sample items filtered by quiz type.
-- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, keeping a persistent `"New quiz"` header button so learners can reset mid-quiz.
-- **Display vs. Input Separation:** `FuriganaSentence.tsx` is display-only, rendering HTML `<ruby>` reading guides and non-interactive blank slots, while `QuizRunner.tsx` owns option buttons and typed input (ignoring `Enter` while confirming Japanese input-method text).
+- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the app run and test offline against sample N5 items.
+- **Single-State Screen Switching:** `App.tsx` renders `QuizSetup`, `QuizRunner`, or `QuizSummary` from one `session` state, keeping header controls and a home reset available across screens.
+- **Sketch UI Layer:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable SVG controls so visual styling stays separate from quiz logic.
+- **Display vs. Quiz Flow:** `FuriganaSentence.tsx` renders toggleable `<ruby>` reading guides and inline blanks, while `QuizRunner.tsx` and `QuizSummary.tsx` handle option selection, answer feedback, and question review.
 
 ### Mobile App (`apps/mobile/`)
 
@@ -231,13 +233,10 @@ flowchart TD
 
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
-| **Navigation & reset** | Conditional screen render in `App.tsx` with a persistent `"New quiz"` button | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
+| **Settings placement** | Inline controls in the top-right header and attribution in the page footer | Separate `/settings` modal opened from the top-right button (preferences, connection, attribution) |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
-| **Persisted settings** | None; setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
-| **Furigana rendering** | HTML `<ruby>` tags, always shown | Character-tokenized Flexbox layout, toggled by user setting |
-| **Setup controls** | Radio/checkbox inputs and text count input | Touch chip groups and +/- stepper |
-| **Japanese IME handling** | Blocks `Enter` submission while composing Japanese text | Standard native keyboard submit |
-| **Attribution & summary** | Attribution in page footer; summary omits dictionary reading | Attribution on settings screen; summary shows dictionary reading |
+| **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
 
 ## Testing & Verification
 
@@ -270,3 +269,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-06` | Isolate mobile workspace knip checks in JS CI | [`mobile/knip.json`](../../apps/mobile/knip.json) | #2 |
 | `FE-07` | Unify topic/type selection, learner UX copy, and root-cause count/API validation | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx) | #36 |
 | `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |
+| `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |
