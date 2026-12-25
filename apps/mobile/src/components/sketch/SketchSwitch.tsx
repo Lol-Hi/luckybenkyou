@@ -8,7 +8,7 @@ import {
   type SketchSwitchState,
 } from "@luckybenkyou/sketch-kit";
 import { useCallback } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
 import { SketchSvgBox, type SketchBoxSize } from "./SketchSvgBox";
 
 /** Props for `SketchSwitch`. */
@@ -88,6 +88,8 @@ export function SketchSwitch({
 
   const isRight = preset.thumbPosition === "right";
   const statusText = value ? onLabel : offLabel;
+  const textColor =
+    state === "active" ? SKETCH_COLORS.white : preset.thumbTextColor;
 
   return (
     <Pressable
@@ -109,27 +111,6 @@ export function SketchSwitch({
           justifyContent: isRight ? "flex-end" : "flex-start",
         }}
       >
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: isRight ? 8 : undefined,
-            right: isRight ? undefined : 8,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize: 12,
-              color: preset.thumbTextColor,
-            }}
-          >
-            {statusText}
-          </Text>
-        </View>
-
         <SketchSvgBox
           buildPaths={buildThumbPaths}
           style={{
@@ -139,17 +120,15 @@ export function SketchSwitch({
             justifyContent: "center",
           }}
         >
-          {disabled && (
-            <Text
-              style={{
-                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                fontSize: 10,
-                color: SKETCH_COLORS.disabledText,
-              }}
-            >
-              {statusText}
-            </Text>
-          )}
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 11,
+              color: textColor,
+            }}
+          >
+            {statusText}
+          </Text>
         </SketchSvgBox>
       </SketchSvgBox>
     </Pressable>
