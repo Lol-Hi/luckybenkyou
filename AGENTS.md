@@ -19,7 +19,7 @@ These rules apply to every AI agent working in `luckybenkyou`. Read this file al
    - **Review clarity:** Every PR description must be structured so the reviewer can review directly in GitHub without hunting for context:
      - Concise *what & why* (following `writing-clearly-and-concisely`).
      - A descriptive file-by-file **Review Guide** stating the purpose of changes in each mentioned file and the exact logic, schema, API, or security invariants to inspect.
-     - A GitHub-compatible **Mermaid diagram** (following `mermaid-diagrams`, with italicized caption and bullet walkthrough) whenever introducing or modifying a workflow, lifecycle, or cross-component interaction.
+     - A GitHub-compatible **Mermaid diagram** (following `mermaid-diagrams`, with italicized caption and bullet walkthrough) is **required by default** for any PR touching `supabase/migrations/`, `spec/schemas/`, `spec/openapi/`, `data-pipeline/src/`, `backend/{cmd,internal,db}/`, or `.github/workflows/`, unless explicitly justified with `Diagram: N/A — <reason>` (enforced by `scripts/check_docs.py` in `ci-docs`).
      - Focused **UI screenshots** for user-visible frontend PRs, captured from deterministic mock/demo runs and attached via `gh pr create --attach` / `gh pr edit --attach` (never committing PNGs to Git; see [`apps/web/AGENTS.md`](apps/web/AGENTS.md) and [`apps/mobile/AGENTS.md`](apps/mobile/AGENTS.md)).
      - Exact verification evidence and risks, prerequisites, or follow-ups.
 
