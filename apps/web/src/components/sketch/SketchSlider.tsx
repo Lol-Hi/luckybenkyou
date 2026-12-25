@@ -232,9 +232,14 @@ export function SketchSlider({
       <span className="sketch-slider__label">{label}</span>
 
       <div className="sketch-slider__row">
+        <div className="sketch-slider__bounds" aria-hidden="true">
+          <span>{min}</span>
+          <span>{max}</span>
+        </div>
+
         <button
           type="button"
-          className="sketch-slider__step"
+          className="sketch-slider__step sketch-slider__step--minus"
           disabled={minusDisabled}
           aria-label="Decrease quiz length"
           style={{ width: STEP_SIZE, height: STEP_SIZE }}
@@ -243,54 +248,47 @@ export function SketchSlider({
           <SketchSvgBox width={STEP_SIZE} height={STEP_SIZE} paths={minusPaths} />
         </button>
 
-        <div className="sketch-slider__track-wrap">
-          <div className="sketch-slider__bounds" aria-hidden="true">
-            <span>{min}</span>
-            <span>{max}</span>
-          </div>
+        <div
+          ref={(node) => {
+            trackRef.current = node;
+            trackNodeRef.current = node;
+          }}
+          className="sketch-slider__track"
+          onPointerDown={handleTrackPointerDown}
+          onPointerMove={handleTrackPointerMove}
+        >
+          <SketchSvgBox
+            width={trackSize.width}
+            height={trackSize.height}
+            paths={trackPaths}
+          />
 
           <div
-            ref={(node) => {
-              trackRef.current = node;
-              trackNodeRef.current = node;
-            }}
-            className="sketch-slider__track"
-            onPointerDown={handleTrackPointerDown}
-            onPointerMove={handleTrackPointerMove}
+            role="slider"
+            tabIndex={disabled ? -1 : 0}
+            aria-label={label}
+            aria-valuemin={min}
+            aria-valuemax={max}
+            aria-valuenow={clamped}
+            aria-disabled={disabled || undefined}
+            className="sketch-slider__thumb"
+            style={{ left: percent }}
+            onKeyDown={handleThumbKeyDown}
           >
             <SketchSvgBox
-              width={trackSize.width}
-              height={trackSize.height}
-              paths={trackPaths}
+              width={THUMB_SIZE}
+              height={THUMB_SIZE}
+              paths={thumbPaths}
             />
-
-            <div
-              role="slider"
-              tabIndex={disabled ? -1 : 0}
-              aria-label={label}
-              aria-valuemin={min}
-              aria-valuemax={max}
-              aria-valuenow={clamped}
-              aria-disabled={disabled || undefined}
-              className="sketch-slider__thumb"
-              style={{ left: percent }}
-              onKeyDown={handleThumbKeyDown}
-            >
-              <SketchSvgBox
-                width={THUMB_SIZE}
-                height={THUMB_SIZE}
-                paths={thumbPaths}
-              />
-              <span className="sketch-slider__value" aria-hidden="true">
-                {clamped}
-              </span>
-            </div>
+            <span className="sketch-slider__value" aria-hidden="true">
+              {clamped}
+            </span>
           </div>
         </div>
 
         <button
           type="button"
-          className="sketch-slider__step"
+          className="sketch-slider__step sketch-slider__step--plus"
           disabled={plusDisabled}
           aria-label="Increase quiz length"
           style={{ width: STEP_SIZE, height: STEP_SIZE }}

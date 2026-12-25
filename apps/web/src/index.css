@@ -54,7 +54,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.visually-hidden:where(:not(:focus-within, :active)) {
+.visually-hidden,
+.skip-link.visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
   overflow: hidden !important;
@@ -219,6 +220,25 @@ body {
   cursor: not-allowed;
 }
 
+.sketch-checkbox__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.sketch-checkbox:has(.sketch-checkbox__input:focus-visible) .sketch-checkbox__box {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
 .sketch-checkbox__box {
   position: relative;
   inline-size: 26px;
@@ -308,10 +328,23 @@ body {
 }
 
 .sketch-slider__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  grid-template-rows: auto 32px;
+  column-gap: 12px;
+  row-gap: 2px;
   align-items: center;
-  gap: 12px;
-  padding-block-end: 20px;
+  padding-block-end: 22px;
+}
+
+.sketch-slider__step--minus {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.sketch-slider__step--plus {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .sketch-slider__step {
@@ -330,23 +363,19 @@ body {
   cursor: not-allowed;
 }
 
-.sketch-slider__track-wrap {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
 .sketch-slider__bounds {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   justify-content: space-between;
   font-size: 0.875rem;
   line-height: 1.2;
   color: var(--ink);
-  margin-block-end: 2px;
 }
 
 .sketch-slider__track {
+  grid-column: 2;
+  grid-row: 2;
   position: relative;
   block-size: 24px;
   cursor: pointer;
@@ -433,6 +462,11 @@ body {
   background: transparent;
   cursor: pointer;
   border-radius: 50%;
+  transition: transform 0.12s ease;
+}
+
+.sketch-stamp-btn--selected {
+  transform: scale(1.06);
 }
 
 .sketch-stamp {
@@ -535,6 +569,7 @@ body {
 .runner-prompt {
   position: relative;
   min-block-size: calc(var(--line-pitch) * 2);
+  padding-inline-end: 84px;
 }
 
 .sentence {
@@ -590,9 +625,11 @@ rt {
 }
 
 .runner-stamp-slot {
-  display: flex;
-  justify-content: flex-end;
-  min-block-size: 76px;
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .choices-section {
@@ -619,9 +656,8 @@ rt {
   position: relative;
   display: inline-flex;
   align-items: baseline;
-  gap: 8px;
   min-block-size: var(--line-pitch);
-  padding: 2px 4px 6px;
+  padding: 8px 4px 6px;
   border: 0;
   background: transparent;
   font: inherit;

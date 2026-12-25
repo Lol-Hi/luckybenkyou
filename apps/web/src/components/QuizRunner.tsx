@@ -150,14 +150,15 @@ function QuestionOption({
         height={size.height}
         paths={underlinePaths}
       />
-      <span>{choice.surface}</span>
-      {hasDistinctReading && (
-        <span
-          className="choice-option__reading"
-          style={{ color: preset.furiganaColor }}
-        >
-          ({choice.reading})
-        </span>
+      {hasDistinctReading ? (
+        <ruby>
+          {choice.surface}
+          <rp>(</rp>
+          <rt style={{ color: preset.furiganaColor }}>{choice.reading}</rt>
+          <rp>)</rp>
+        </ruby>
+      ) : (
+        <span>{choice.surface}</span>
       )}
       {status === "reviewed" && isCorrectChoice && (
         <span className="visually-hidden"> (Correct answer)</span>
@@ -221,10 +222,17 @@ export function QuizRunner({
 
   let filledBlanks: Readonly<Record<string, SketchBlankFill>> | undefined;
   if (lastResult) {
+    const reviewedText = lastResult.isCorrect
+      ? blank.answer
+      : lastResult.userAnswer;
+    const reviewedReading = lastResult.isCorrect
+      ? blank.answer_kana
+      : choices.find((choice) => choice.surface === lastResult.userAnswer)
+          ?.reading;
     filledBlanks = {
       [blankId]: {
-        text: blank.answer,
-        reading: blank.answer_kana,
+        text: reviewedText,
+        reading: reviewedReading,
         state: lastResult.isCorrect ? "correct" : "wrong",
       },
     };
@@ -278,44 +286,40 @@ export function QuizRunner({
           showFurigana={showFurigana}
           className="sentence--prompt"
         />
+
+        {lastResult && (
+          <div role="status" aria-live="polite" className="runner-stamp-slot">
+            <SketchStamp
+              correct={lastResult.isCorrect}
+              ariaLabel={
+                lastResult.isCorrect
+                  ? `Correct! ${lastResult.expectedAnswer}`
+                  : `Incorrect. Correct answer: ${lastResult.expectedAnswer}`
+              }
+            />
+          </div>
+        )}
       </div>
 
-      {(blank.hint || lastResult) && (
+      {blank.hint && (
         <div className="runner-hint-row">
-          {blank.hint ? (
-            <p className="runner-hint" aria-label="Grammar hint">
-              Hint:{" "}
-              <span lang="ja">
-                {showFurigana ? (
-                  <ruby>
-                    {blank.hint.dictionary_form}
-                    <rp>(</rp>
-                    <rt>{blank.hint.dictionary_reading}</rt>
-                    <rp>)</rp>
-                  </ruby>
-                ) : (
-                  blank.hint.dictionary_form
-                )}
-              </span>{" "}
-              <span aria-hidden="true">→</span>{" "}
-              <span>{blank.hint.target_label}</span>
-            </p>
-          ) : (
-            <span />
-          )}
-
-          {lastResult && (
-            <div role="status" aria-live="polite" className="runner-stamp-slot">
-              <SketchStamp
-                correct={lastResult.isCorrect}
-                ariaLabel={
-                  lastResult.isCorrect
-                    ? `Correct! ${lastResult.expectedAnswer}`
-                    : `Incorrect. Correct answer: ${lastResult.expectedAnswer}`
-                }
-              />
-            </div>
-          )}
+          <p className="runner-hint" aria-label="Grammar hint">
+            Hint:{" "}
+            <span lang="ja">
+              {showFurigana ? (
+                <ruby>
+                  {blank.hint.dictionary_form}
+                  <rp>(</rp>
+                  <rt>{blank.hint.dictionary_reading}</rt>
+                  <rp>)</rp>
+                </ruby>
+              ) : (
+                blank.hint.dictionary_form
+              )}
+            </span>{" "}
+            <span aria-hidden="true">→</span>{" "}
+            <span>{blank.hint.target_label}</span>
+          </p>
         </div>
       )}
 

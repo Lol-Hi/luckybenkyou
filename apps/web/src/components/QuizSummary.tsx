@@ -168,21 +168,21 @@ export function QuizSummary({
       <div className="summary-stamps" role="group" aria-label="Question results">
         {summary.results.map((result, index) => {
           const isPinned = pinnedIndex === index;
+          const isActive = activeIndex === index;
           return (
             <SketchStamp
               key={`${result.formId}-${index}`}
               correct={result.isCorrect}
-              selected={isPinned}
+              selected={isActive}
               size={72}
+              className={isActive ? "sketch-stamp-btn--selected" : undefined}
               ariaPressed={isPinned}
               ariaLabel={`Question ${index + 1}: ${result.isCorrect ? "Correct" : "Incorrect"}`}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() =>
                 setHoveredIndex((prev) => (prev === index ? null : prev))
               }
-              onClick={() =>
-                setPinnedIndex((prev) => (prev === index ? null : index))
-              }
+              onClick={() => setPinnedIndex(index)}
             />
           );
         })}

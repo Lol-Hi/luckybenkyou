@@ -87,14 +87,18 @@ describe("LuckyBenkyou Web App", () => {
     expect(screen.getByRole("status")).toHaveTextContent("正解!");
     await user.click(screen.getByRole("button", { name: "Next Question" }));
 
-    // Question 2: wrong answer shows ミス stamp
+    // Question 2: wrong answer shows ミス stamp and keeps chosen wrong answer in blank
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
     expect(screen.getByText("た-form")).toBeInTheDocument();
-    expect(screen.getByText("ねる")).toBeInTheDocument();
+    const neruOption = screen.getByRole("button", { name: /寝る/ });
+    expect(neruOption.querySelector("ruby rt")).toHaveTextContent("ねる");
 
-    await user.click(screen.getByRole("button", { name: /寝る/ }));
+    await user.click(neruOption);
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByRole("status")).toHaveTextContent("ミス");
+    expect(document.querySelector(".sketch-blank--wrong")).toHaveTextContent(
+      /寝る/,
+    );
 
     await user.click(screen.getByRole("button", { name: "View Summary" }));
 

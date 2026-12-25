@@ -97,7 +97,7 @@ export function SketchCheckbox({
     >
       <input
         type="checkbox"
-        className="visually-hidden"
+        className="sketch-checkbox__input"
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.currentTarget.checked)}

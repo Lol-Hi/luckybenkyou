@@ -24,13 +24,21 @@ test.describe("LuckyBenkyou Quiz E2E", () => {
     await page.getByRole("button", { name: "Level" }).click();
     await page.getByRole("option", { name: "N5" }).click();
 
-    // Grammar checkbox validation
+    // Grammar checkbox validation & native input stays permanently hidden
     const grammarCheckbox = page.getByRole("checkbox", { name: "Grammar" });
     await grammarCheckbox.uncheck({ force: true });
     await expect(
       page.getByText("Select at least one quiz type to start."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
+    const checkboxStyles = await grammarCheckbox.evaluate((el) => {
+      const s = window.getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return { opacity: s.opacity, width: r.width, height: r.height };
+    });
+    expect(checkboxStyles.opacity).toBe("0");
+    expect(checkboxStyles.width).toBeLessThanOrEqual(1);
+    expect(checkboxStyles.height).toBeLessThanOrEqual(1);
     await grammarCheckbox.check({ force: true });
     await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
 
@@ -67,27 +75,42 @@ test.describe("LuckyBenkyou Quiz E2E", () => {
     await expect(page.getByRole("status")).toContainText("正解!");
     await page.getByRole("button", { name: "Next Question" }).click();
 
-    // Question 2: Select wrong -> Check -> Wrong stamp
+    // Question 2: option furigana above word, zero vertical shift on Check, chosen wrong answer in blank
     await expect(page.getByText("Question 2 of 2")).toBeVisible();
     await expect(page.getByText("た-form")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /寝る/ }).locator("ruby rt"),
+    ).toHaveText("ねる");
+
+    const promptHeading = page.getByText("Pick the correct option");
+    const yBefore = (await promptHeading.boundingBox())?.y ?? 0;
 
     await page.getByRole("button", { name: /寝る/ }).click();
     await page.getByRole("button", { name: "Check" }).click();
     await expect(page.getByRole("status")).toContainText("ミス");
+    await expect(page.locator(".sketch-blank--wrong")).toContainText("寝る");
+
+    const yAfter = (await promptHeading.boundingBox())?.y ?? 0;
+    expect(Math.abs(yAfter - yBefore)).toBeLessThanOrEqual(1);
     await page.getByRole("button", { name: "View Summary" }).click();
 
-    // Summary: Score & hover/click pinning
+    // Summary: Score & hover selected state + click pinning
     await expect(page.getByText("Your Score:")).toBeVisible();
     await expect(page.getByText("1 / 2")).toBeVisible();
     await expect(
       page.getByText("Hover or click a stamp to review the question!"),
     ).toBeVisible();
 
+    const q1Stamp = page.getByRole("button", { name: "Question 1: Correct" });
+    await q1Stamp.hover();
+    await expect(q1Stamp).toHaveClass(/sketch-stamp-btn--selected/);
+
     const q2Stamp = page.getByRole("button", {
       name: "Question 2: Incorrect",
     });
     await q2Stamp.click();
     await expect(q2Stamp).toHaveAttribute("aria-pressed", "true");
+    await expect(q2Stamp).toHaveClass(/sketch-stamp-btn--selected/);
     await expect(page.getByText("Correct answer: 寝た (ねた)")).toBeVisible();
 
     await page.getByRole("button", { name: "New Quiz!" }).click();
