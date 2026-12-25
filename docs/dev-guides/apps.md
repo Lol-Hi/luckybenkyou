@@ -193,10 +193,10 @@ flowchart TD
 ```
 *Web component tree and conditional stage rendering inside `apps/web/src/`.*
 
-- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the web app run and test without the Go server using two N5 sample items filtered by quiz type.
-- **Single-State Screen Switching:** `App.tsx` switches between `QuizSetup`, `QuizRunner`, and `QuizSummary` from one `session` state, with a clickable `APP_LOGO_HORIZONTAL_ASSET` header reset, a `Show Furigana` switch, and disabled `Language` / `Log In` placeholders.
-- **Ruled-Notebook Sketch UI:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into thin `<svg>` overlays (`SketchButton`, `SketchDropdown`, `SketchSlider`, `SketchCheckbox`, `SketchSwitch`, `SketchProgressBar`, `SketchStamp`, `SketchVector`) over `32px` `#fff9db`/`#3bc9db` ruled paper with Excalifont.
-- **Multiple-Choice & Stamp Review:** `FuriganaSentence.tsx` renders toggleable `<ruby>` guides and inline sketchy-underlined blanks, `QuizRunner.tsx` previews selections and shows `正解!` / `ミス` stamps on `Check`, and `QuizSummary.tsx` pins review cards on stamp click.
+- **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the app run and test offline against sample N5 items.
+- **Single-State Screen Switching:** `App.tsx` renders `QuizSetup`, `QuizRunner`, or `QuizSummary` from one `session` state, keeping header controls and a home reset available across screens.
+- **Sketch UI Layer:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable SVG controls so visual styling stays separate from quiz logic.
+- **Display vs. Quiz Flow:** `FuriganaSentence.tsx` renders toggleable `<ruby>` reading guides and inline blanks, while `QuizRunner.tsx` and `QuizSummary.tsx` handle option selection, answer feedback, and question review.
 
 ### Mobile App (`apps/mobile/`)
 
@@ -234,7 +234,7 @@ flowchart TD
 | Aspect | Web (`apps/web/`) | Mobile (`apps/mobile/`) |
 |---|---|---|
 | **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
-| **Settings placement** | Inline controls in the top-right header (`Show Furigana`, disabled `Language`/`Log In`) and page footer attribution | Separate `/settings` screen opened from the top-right settings button (furigana, language, connection, attribution) |
+| **Settings placement** | Inline controls in the top-right header and attribution in the page footer | Separate `/settings` modal opened from the top-right button (preferences, connection, attribution) |
 | **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
 | **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
 

@@ -4,9 +4,9 @@ Vite + React 19 + TypeScript + TanStack Query web application for LuckyBenkyou (
 
 ## Key Files (`src/`)
 
-- [`src/App.tsx`](src/App.tsx): Ruled-notebook shell with header controls (`Show Furigana`, disabled `Language`/`Log In`) and setup/runner/summary switching.
+- [`src/App.tsx`](src/App.tsx): Application shell managing header controls and setup, runner, and summary switching.
 - [`src/components/`](src/components/QuizRunner.tsx): `QuizSetup`, `QuizRunner`, `FuriganaSentence`, and `QuizSummary` UI components.
-- [`src/components/sketch/`](src/components/sketch/SketchButton.tsx): Thin `<svg>` roughjs primitives (`SketchButton`, `SketchDropdown`, `SketchSlider`, `SketchCheckbox`, `SketchSwitch`, `SketchProgressBar`, `SketchStamp`, `SketchVector`).
+- [`src/components/sketch/`](src/components/sketch/SketchButton.tsx): Reusable SVG UI primitives built on `@luckybenkyou/sketch-kit`.
 - [`src/lib/api.ts`](src/lib/api.ts): `quizApi` client instance backed by `@luckybenkyou/api-client`.
 - [`src/mocks/`](src/mocks/handlers.ts): MSW OpenAPI mock handlers for offline development and tests.
 
