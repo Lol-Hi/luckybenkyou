@@ -3,7 +3,6 @@ import {
   getActiveChoices,
   getCurrentQuizItem,
   getLastReviewedResult,
-  type BlankFill,
   type QuizItemResult,
 } from "@luckybenkyou/quiz-core";
 import {
@@ -19,6 +18,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { FuriganaSentence } from "../src/components/FuriganaSentence";
+import type { FuriganaBlankFill } from "../src/lib/furigana";
 import { RuledPaperBackground } from "../src/components/sketch/RuledPaperBackground";
 import { SketchButton } from "../src/components/sketch/SketchButton";
 import { SketchIconButton } from "../src/components/sketch/SketchIconButton";
@@ -234,18 +234,36 @@ export default function QuizScreen() {
   const isAnswering = session.status === "answering";
   const choices = getActiveChoices(session.quiz.mode, blank) ?? blank.choices ?? [];
 
-  const filledBlanks: Readonly<Record<string, BlankFill>> | undefined = lastResult
-    ? {
-        [blank.id]: {
-          text: lastResult.isCorrect
-            ? lastResult.expectedAnswer
-            : lastResult.userAnswer,
-          state: lastResult.isCorrect ? "correct" : "incorrect",
-        },
-      }
-    : pendingChoice
-      ? { [blank.id]: { text: pendingChoice, state: "neutral" } }
-      : undefined;
+  const pendingChoiceObj = choices.find(
+    (choice) => choice.surface === pendingChoice,
+  );
+  const reviewedReading = lastResult
+    ? lastResult.isCorrect
+      ? lastResult.expectedKana
+      : choices.find((choice) => choice.surface === lastResult.userAnswer)
+          ?.reading
+    : undefined;
+
+  const filledBlanks: Readonly<Record<string, FuriganaBlankFill>> | undefined =
+    lastResult
+      ? {
+          [blank.id]: {
+            text: lastResult.isCorrect
+              ? lastResult.expectedAnswer
+              : lastResult.userAnswer,
+            reading: reviewedReading,
+            state: lastResult.isCorrect ? "correct" : "incorrect",
+          },
+        }
+      : pendingChoice
+        ? {
+            [blank.id]: {
+              text: pendingChoice,
+              reading: pendingChoiceObj?.reading,
+              state: "neutral",
+            },
+          }
+        : undefined;
 
   const progressRatio =
     total > 0
@@ -350,24 +368,36 @@ export default function QuizScreen() {
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
-                alignItems: "center",
+                alignItems: "flex-end",
                 gap: 6,
                 minHeight: SKETCH_TYPOGRAPHY.ruledLinePitchMobile,
               }}
             >
-              <Text
-                style={{
-                  fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                  fontSize: 15,
-                  color: SKETCH_COLORS.ink,
-                }}
-              >
-                {blank.hint.dictionary_form}
+              <View style={{ alignItems: "center" }}>
                 {settings.showFurigana &&
-                blank.hint.dictionary_reading !== blank.hint.dictionary_form
-                  ? ` (${blank.hint.dictionary_reading})`
-                  : ""}
-              </Text>
+                  blank.hint.dictionary_reading !==
+                    blank.hint.dictionary_form && (
+                    <Text
+                      style={{
+                        fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                        fontSize: 10,
+                        lineHeight: 12,
+                        color: SKETCH_COLORS.furiganaBlue,
+                      }}
+                    >
+                      {blank.hint.dictionary_reading}
+                    </Text>
+                  )}
+                <Text
+                  style={{
+                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                    fontSize: 15,
+                    color: SKETCH_COLORS.ink,
+                  }}
+                >
+                  {blank.hint.dictionary_form}
+                </Text>
+              </View>
               <Text
                 style={{
                   fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,

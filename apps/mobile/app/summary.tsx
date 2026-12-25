@@ -34,6 +34,9 @@ function PinnedReviewCard({
   readonly showFurigana: boolean;
 }) {
   const blankHint = getResultBlankHint(result);
+  const userAnswerReading = result.item.blanks
+    .find((b) => b.id === result.blankId)
+    ?.choices?.find((c) => c.surface === result.userAnswer)?.reading;
   const stroke = result.isCorrect
     ? SKETCH_COLORS.greenStroke
     : SKETCH_COLORS.redStroke;
@@ -77,43 +80,106 @@ function PinnedReviewCard({
         fontSize={20}
         filledBlanks={{
           [result.blankId]: {
-            text: result.userAnswer,
+            text: result.isCorrect ? result.expectedAnswer : result.userAnswer,
+            reading: result.isCorrect
+              ? result.expectedKana
+              : userAnswerReading,
             state: result.isCorrect ? "correct" : "incorrect",
           },
         }}
       />
 
       {!result.isCorrect && (
-        <Text
-          selectable
+        <View
           style={{
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize: 16,
-            color: SKETCH_COLORS.greenStroke,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            gap: 6,
           }}
         >
-          Correct answer: {result.expectedAnswer}
-          {result.expectedKana !== result.expectedAnswer
-            ? ` (${result.expectedKana})`
-            : ""}
-        </Text>
+          <Text
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 16,
+              color: SKETCH_COLORS.greenStroke,
+            }}
+          >
+            Correct answer:
+          </Text>
+          <View style={{ alignItems: "center" }}>
+            {showFurigana &&
+              result.expectedKana !== result.expectedAnswer && (
+                <Text
+                  style={{
+                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                    fontSize: 10,
+                    lineHeight: 12,
+                    color: SKETCH_COLORS.greenFillLight,
+                  }}
+                >
+                  {result.expectedKana}
+                </Text>
+              )}
+            <Text
+              selectable
+              style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                fontSize: 16,
+                color: SKETCH_COLORS.greenStroke,
+              }}
+            >
+              {result.expectedAnswer}
+            </Text>
+          </View>
+        </View>
       )}
 
       {blankHint && (
-        <Text
-          selectable
+        <View
           style={{
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize: 14,
-            color: SKETCH_COLORS.ink,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+            gap: 6,
           }}
         >
-          {blankHint.dictionary_form}
-          {showFurigana && blankHint.dictionary_reading !== blankHint.dictionary_form
-            ? ` (${blankHint.dictionary_reading})`
-            : ""}{" "}
-          → {blankHint.target_label}
-        </Text>
+          <View style={{ alignItems: "center" }}>
+            {showFurigana &&
+              blankHint.dictionary_reading !== blankHint.dictionary_form && (
+                <Text
+                  style={{
+                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                    fontSize: 10,
+                    lineHeight: 12,
+                    color: SKETCH_COLORS.furiganaBlue,
+                  }}
+                >
+                  {blankHint.dictionary_reading}
+                </Text>
+              )}
+            <Text
+              selectable
+              style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                fontSize: 14,
+                color: SKETCH_COLORS.ink,
+              }}
+            >
+              {blankHint.dictionary_form}
+            </Text>
+          </View>
+          <Text
+            selectable
+            style={{
+              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+              fontSize: 14,
+              color: SKETCH_COLORS.ink,
+            }}
+          >
+            → {blankHint.target_label}
+          </Text>
+        </View>
       )}
     </SketchSvgBox>
   );

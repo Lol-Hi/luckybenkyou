@@ -1,5 +1,4 @@
 import type { Segment } from "@luckybenkyou/api-client";
-import type { BlankFill } from "@luckybenkyou/quiz-core";
 import {
   SKETCH_COLORS,
   SKETCH_TYPOGRAPHY,
@@ -15,6 +14,7 @@ import {
   buildFuriganaTokens,
   formatFuriganaAccessibilityLabel,
   type BlankDisplayState,
+  type FuriganaBlankFill,
   type FuriganaToken,
 } from "../lib/furigana";
 
@@ -23,7 +23,7 @@ interface FuriganaSentenceProps {
   /** Ordered sentence segments from the quiz item. */
   readonly segments: readonly Segment[];
   /** Optional map of blank IDs to user or expected fills for inline display. */
-  readonly filledBlanks?: Readonly<Record<string, BlankFill>>;
+  readonly filledBlanks?: Readonly<Record<string, FuriganaBlankFill>>;
   /** Whether ruby readings are rendered above kanji segments (defaults to `true`). */
   readonly showFurigana?: boolean;
   /** Base font size in points for sentence text (defaults to `22`). */
@@ -75,6 +75,12 @@ function InlineBlankToken({
         })
       : [];
 
+  const hasDistinctReading =
+    showFurigana &&
+    !isEmpty &&
+    Boolean(token.reading) &&
+    token.reading !== token.text;
+
   return (
     <View
       style={{
@@ -83,7 +89,29 @@ function InlineBlankToken({
         marginHorizontal: 4,
       }}
     >
-      {showFurigana && <View style={{ height: RUBY_ROW_HEIGHT }} />}
+      {showFurigana && (
+        <View
+          style={{
+            height: RUBY_ROW_HEIGHT,
+            justifyContent: "flex-end",
+            alignItems: "center",
+          }}
+        >
+          {hasDistinctReading && (
+            <Text
+              style={{
+                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
+                fontSize: 11,
+                lineHeight: 14,
+                color: preset.furiganaColor,
+                textAlign: "center",
+              }}
+            >
+              {token.reading}
+            </Text>
+          )}
+        </View>
+      )}
       <View
         onLayout={(event) => {
           const nextWidth = Math.round(event.nativeEvent.layout.width);
