@@ -30,32 +30,36 @@ func testSnapshot(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "seed-v1", ID: "n1-no-n2#n1=bare|n2=bare", TemplateID: "n1-no-n2", Written: "N1(bare)のN2(bare)", ResultRole: "Noun", ResultHeadSlot: pgtype.Text{String: "n2", Valid: true}},
 			{DatasetVersion: "seed-v1", ID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", TemplateID: "v-hou-ga-ii", Written: "V1(ta)ほうがいい(polite)", ResultRole: "Adjective", ResultHeadSlot: pgtype.Text{String: "ii", Valid: true}},
 		},
-		Pools: []store.ContentCandidatePool{
+		VocabPools: []store.ContentVocabCandidatePool{
 			{DatasetVersion: "seed-v1", ID: "noun[n|pn]", Role: "Noun"},
 			{DatasetVersion: "seed-v1", ID: "noun[n]", Role: "Noun"},
 			{DatasetVersion: "seed-v1", ID: "verb[any]", Role: "Verb"},
 		},
-		PoolMembers: []store.ContentPoolMember{
-			{DatasetVersion: "seed-v1", PoolID: "noun[n|pn]", VocabID: "ebec658463:noun"},
-			{DatasetVersion: "seed-v1", PoolID: "noun[n|pn]", VocabID: "2dacb910b2:noun"},
-			{DatasetVersion: "seed-v1", PoolID: "noun[n|pn]", VocabID: "d727a76b22:noun"},
-			{DatasetVersion: "seed-v1", PoolID: "noun[n]", VocabID: "ebec658463:noun"},
-			{DatasetVersion: "seed-v1", PoolID: "noun[n]", VocabID: "2dacb910b2:noun"},
-			{DatasetVersion: "seed-v1", PoolID: "verb[any]", VocabID: "ada066edfd:verb"},
-			{DatasetVersion: "seed-v1", PoolID: "verb[any]", VocabID: "321963ed35:verb"},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n|pn]", VocabID: "ebec658463:noun"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n|pn]", VocabID: "2dacb910b2:noun"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n|pn]", VocabID: "d727a76b22:noun"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n]", VocabID: "ebec658463:noun"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n]", VocabID: "2dacb910b2:noun"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "verb[any]", VocabID: "ada066edfd:verb"},
+			{DatasetVersion: "seed-v1", VocabPoolID: "verb[any]", VocabID: "321963ed35:verb"},
+		},
+		GrammarPools: []store.ContentGrammarCandidatePool{
+			{DatasetVersion: "seed-v1", ID: "noun[n|pn]@bare@N5", Role: "Noun", BundleID: "bare", MaxJlptLevel: "N5"},
+			{DatasetVersion: "seed-v1", ID: "noun[n]@bare@N5", Role: "Noun", BundleID: "bare", MaxJlptLevel: "N5"},
+		},
+		GrammarPoolMembers: []store.ContentGrammarPoolMember{
+			{DatasetVersion: "seed-v1", GrammarPoolID: "noun[n|pn]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
+			{DatasetVersion: "seed-v1", GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 		},
 		Slots: []store.ContentGrammarSlot{
-			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n|pn]", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n|pn]", Valid: true}, GrammarPoolID: pgtype.Text{String: "noun[n|pn]@bare@N5", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
-			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
-			{DatasetVersion: "seed-v1", FormID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", Position: 0, SlotID: "v1", Role: "Verb", PoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "ta", Valid: true}, BundleID: pgtype.Text{String: "attr.past.aff.active", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "noun[n]@bare@N5", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "seed-v1", FormID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", Position: 0, SlotID: "v1", Role: "Verb", VocabPoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "ta", Valid: true}, BundleID: pgtype.Text{String: "attr.past.aff.active", Valid: true}, QuizTypes: []string{"form"}},
 			{DatasetVersion: "seed-v1", FormID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", Position: 1, SlotID: "hou", Role: "Fixed", Surface: pgtype.Text{String: "ほう", Valid: true}, Reading: pgtype.Text{String: "ほう", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "seed-v1", FormID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", Position: 2, SlotID: "ga", Role: "Particle", Surface: pgtype.Text{String: "が", Valid: true}, Reading: pgtype.Text{String: "が", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "seed-v1", FormID: "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite", Position: 3, SlotID: "ii", Role: "Fixed", LexemeID: pgtype.Text{String: "e37a087c0f:adj", Valid: true}, Alias: pgtype.Text{String: "polite", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.aff.polite", Valid: true}, QuizTypes: []string{}},
-		},
-		Candidates: []store.ContentSlotGrammarCandidate{
-			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
-			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 		},
 	}
 	snap, err := content.BuildSnapshot(raw)

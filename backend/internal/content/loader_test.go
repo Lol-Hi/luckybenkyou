@@ -87,13 +87,19 @@ func seedRawData(version string) RawData {
 				ResultHeadSlot: pgtype.Text{String: "n2", Valid: true},
 			},
 		},
-		Pools: []store.ContentCandidatePool{
+		VocabPools: []store.ContentVocabCandidatePool{
 			{DatasetVersion: version, ID: "noun[n]", Role: "Noun"},
 			{DatasetVersion: version, ID: "verb[any]", Role: "Verb"},
 		},
-		PoolMembers: []store.ContentPoolMember{
-			{DatasetVersion: version, PoolID: "noun[n]", VocabID: "ebec658463:noun"},
-			{DatasetVersion: version, PoolID: "verb[any]", VocabID: "ada066edfd:verb"},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: version, VocabPoolID: "noun[n]", VocabID: "ebec658463:noun"},
+			{DatasetVersion: version, VocabPoolID: "verb[any]", VocabID: "ada066edfd:verb"},
+		},
+		GrammarPools: []store.ContentGrammarCandidatePool{
+			{DatasetVersion: version, ID: "noun[n]@bare@N5", Role: "Noun", BundleID: "bare", MaxJlptLevel: "N5"},
+		},
+		GrammarPoolMembers: []store.ContentGrammarPoolMember{
+			{DatasetVersion: version, GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 		},
 		Slots: []store.ContentGrammarSlot{
 			{
@@ -102,7 +108,8 @@ func seedRawData(version string) RawData {
 				Position:       0,
 				SlotID:         "n1",
 				Role:           "Noun",
-				PoolID:         pgtype.Text{String: "noun[n]", Valid: true},
+				VocabPoolID:    pgtype.Text{String: "noun[n]", Valid: true},
+				GrammarPoolID:  pgtype.Text{String: "noun[n]@bare@N5", Valid: true},
 				Alias:          pgtype.Text{String: "bare", Valid: true},
 				BundleID:       pgtype.Text{String: "bare", Valid: true},
 				QuizTypes:      []string{},
@@ -123,7 +130,7 @@ func seedRawData(version string) RawData {
 				Position:       2,
 				SlotID:         "n2",
 				Role:           "Noun",
-				PoolID:         pgtype.Text{String: "noun[n]", Valid: true},
+				VocabPoolID:    pgtype.Text{String: "noun[n]", Valid: true},
 				Alias:          pgtype.Text{String: "bare", Valid: true},
 				BundleID:       pgtype.Text{String: "bare", Valid: true},
 				QuizTypes:      []string{},
@@ -134,7 +141,7 @@ func seedRawData(version string) RawData {
 				Position:       0,
 				SlotID:         "v1",
 				Role:           "Verb",
-				PoolID:         pgtype.Text{String: "verb[any]", Valid: true},
+				VocabPoolID:    pgtype.Text{String: "verb[any]", Valid: true},
 				Alias:          pgtype.Text{String: "ta", Valid: true},
 				BundleID:       pgtype.Text{String: "attr.past.aff.active", Valid: true},
 				QuizTypes:      []string{"form"},
@@ -169,14 +176,6 @@ func seedRawData(version string) RawData {
 				Alias:          pgtype.Text{String: "polite", Valid: true},
 				BundleID:       pgtype.Text{String: "pred.nonpast.aff.polite", Valid: true},
 				QuizTypes:      []string{},
-			},
-		},
-		Candidates: []store.ContentSlotGrammarCandidate{
-			{
-				DatasetVersion:  version,
-				FormID:          "n1-no-n2#n1=bare|n2=bare",
-				Position:        0,
-				CandidateFormID: "n1-no-n2#n1=bare|n2=bare",
 			},
 		},
 	}
@@ -215,6 +214,90 @@ func TestBuildSnapshotValid(t *testing.T) {
 	iiSlot := form.Slots[3]
 	if iiSlot.ConjRole != "Adjective" || iiSlot.Bundle.Politeness != "polite" {
 		t.Errorf("iiSlot ConjRole=%q Bundle=%+v", iiSlot.ConjRole, iiSlot.Bundle)
+	}
+	if len(snap.GrammarPools) != 1 || len(snap.GrammarPools["noun[n]@bare@N5"].FormIDs) != 1 {
+		t.Errorf("unexpected GrammarPools: %+v", snap.GrammarPools)
+	}
+}
+
+func TestBuildSnapshotGrammarPoolValidation(t *testing.T) {
+	t.Run("accepts grammar-only slot with non-empty grammar pool", func(t *testing.T) {
+		raw := seedRawData("grammar-only")
+		raw.Slots[0].VocabPoolID = pgtype.Text{}
+		snap, err := BuildSnapshot(raw)
+		if err != nil {
+			t.Fatalf("expected grammar-only slot to succeed, got %v", err)
+		}
+		if snap.FormsByID["n1-no-n2#n1=bare|n2=bare"].Slots[0].GrammarPoolID != "noun[n]@bare@N5" {
+			t.Fatalf("expected GrammarPoolID on slot")
+		}
+	})
+
+	errCases := []struct {
+		name   string
+		mutate func(raw *RawData)
+	}{
+		{
+			name: "invalid grammar pool max_jlpt_level",
+			mutate: func(raw *RawData) {
+				raw.GrammarPools[0].MaxJlptLevel = "N9"
+			},
+		},
+		{
+			name: "invalid grammar pool bundle_id",
+			mutate: func(raw *RawData) {
+				raw.GrammarPools[0].BundleID = "not.a.bundle"
+			},
+		},
+		{
+			name: "member result_role mismatch",
+			mutate: func(raw *RawData) {
+				raw.GrammarPoolMembers[0].CandidateFormID = "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite"
+			},
+		},
+		{
+			name: "member jlpt_level exceeds pool max_jlpt_level",
+			mutate: func(raw *RawData) {
+				raw.Templates[1].JlptLevel = "N4"
+				raw.GrammarPools[0].MaxJlptLevel = "N5"
+			},
+		},
+		{
+			name: "slot grammar_pool_id unknown",
+			mutate: func(raw *RawData) {
+				raw.Slots[0].GrammarPoolID = pgtype.Text{String: "missing@bare@N5", Valid: true}
+			},
+		},
+		{
+			name: "slot grammar_pool max_jlpt_level exceeds outer form level",
+			mutate: func(raw *RawData) {
+				raw.GrammarPools = append(raw.GrammarPools, store.ContentGrammarCandidatePool{
+					DatasetVersion: raw.Version.ID,
+					ID:             "noun[n]@bare@N4",
+					Role:           "Noun",
+					BundleID:       "bare",
+					MaxJlptLevel:   "N4",
+				})
+				raw.Slots[0].GrammarPoolID = pgtype.Text{String: "noun[n]@bare@N4", Valid: true}
+			},
+		},
+		{
+			name: "inflectable slot has neither vocab_pool_id nor non-empty grammar_pool",
+			mutate: func(raw *RawData) {
+				raw.Slots[0].VocabPoolID = pgtype.Text{}
+				raw.Slots[0].GrammarPoolID = pgtype.Text{}
+			},
+		},
+	}
+
+	for _, tc := range errCases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := seedRawData("bad-gp")
+			tc.mutate(&raw)
+			if _, err := BuildSnapshot(raw); err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+		})
 	}
 }
 

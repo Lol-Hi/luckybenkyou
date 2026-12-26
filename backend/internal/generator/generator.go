@@ -162,6 +162,18 @@ func fillFixedSlot(snap *content.Snapshot, slot content.Slot, depth int) (Filled
 	return conjugateToSlot(slot, depth, word, reading, role, conjClass)
 }
 
+// slotGrammarCandidates returns the nested candidate form IDs from slot's shared grammar pool.
+func slotGrammarCandidates(snap *content.Snapshot, slot content.Slot) []string {
+	if slot.GrammarPoolID == "" {
+		return nil
+	}
+	gp := snap.GrammarPools[slot.GrammarPoolID]
+	if gp == nil {
+		return nil
+	}
+	return gp.FormIDs
+}
+
 // fillInflectableSlot fills an inflectable slot either by expanding a nested grammar candidate (with
 // probability 1/nestedFormChanceDenom when depth < maxDepth) or by conjugating a sampled pool vocab item.
 func fillInflectableSlot(
@@ -171,9 +183,9 @@ func fillInflectableSlot(
 	depth int,
 	maxDepth int,
 ) ([]FilledSlot, error) {
-	pool := snap.Pools[slot.PoolID]
-	hasPool := pool != nil && len(pool.VocabIDs) > 0
-	usableCands := usableCandidates(snap, slot.GrammarCandidates, depth+1, maxDepth)
+	vpool := snap.VocabPools[slot.VocabPoolID]
+	hasPool := vpool != nil && len(vpool.VocabIDs) > 0
+	usableCands := usableCandidates(snap, slotGrammarCandidates(snap, slot), depth+1, maxDepth)
 
 	if depth < maxDepth && len(usableCands) > 0 && (!hasPool || rng.IntN(nestedFormChanceDenom) == 0) {
 		candForm := usableCands[rng.IntN(len(usableCands))]
@@ -186,10 +198,10 @@ func fillInflectableSlot(
 	if !hasPool {
 		return nil, fmt.Errorf("slot %q has no fillable vocab pool or grammar candidates at depth %d", slot.SlotID, depth)
 	}
-	vid := pool.VocabIDs[rng.IntN(len(pool.VocabIDs))]
+	vid := vpool.VocabIDs[rng.IntN(len(vpool.VocabIDs))]
 	v, ok := snap.VocabByID[vid]
 	if !ok {
-		return nil, fmt.Errorf("missing vocab %q in pool %q", vid, slot.PoolID)
+		return nil, fmt.Errorf("missing vocab %q in vocab_pool %q", vid, slot.VocabPoolID)
 	}
 	filled, err := conjugateToSlot(slot, depth, v.Word, v.Reading, v.Role, v.ConjClass)
 	if err != nil {
@@ -297,12 +309,12 @@ func formCanFill(snap *content.Snapshot, form *content.Form, depth, maxDepth int
 	for _, slot := range form.Slots {
 		switch slot.Role {
 		case content.RoleNoun, content.RoleVerb, content.RoleAdjective, content.RoleAdverb:
-			pool := snap.Pools[slot.PoolID]
-			hasPool := pool != nil && len(pool.VocabIDs) > 0
+			vpool := snap.VocabPools[slot.VocabPoolID]
+			hasPool := vpool != nil && len(vpool.VocabIDs) > 0
 			if hasPool {
 				continue
 			}
-			if depth < maxDepth && len(usableCandidates(snap, slot.GrammarCandidates, depth+1, maxDepth)) > 0 {
+			if depth < maxDepth && len(usableCandidates(snap, slotGrammarCandidates(snap, slot), depth+1, maxDepth)) > 0 {
 				continue
 			}
 			return false

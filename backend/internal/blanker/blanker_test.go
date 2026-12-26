@@ -38,38 +38,38 @@ func blankerTestSnapshot(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "test-v1", ID: "n1-wo-v1#n1=bare|v1=plain", TemplateID: "n1-wo-v1", Written: "N1をV1", ResultRole: "Verb"},
 			{DatasetVersion: "test-v1", ID: "v-hou-ga-ii#v1=ta|ii=polite", TemplateID: "v-hou-ga-ii", Written: "V1(ta)ほうがいい(polite)", ResultRole: "Adjective"},
 		},
-		Pools: []store.ContentCandidatePool{
+		VocabPools: []store.ContentVocabCandidatePool{
 			{DatasetVersion: "test-v1", ID: "noun[n]", Role: "Noun"},
 			{DatasetVersion: "test-v1", ID: "verb[any]", Role: "Verb"},
 		},
-		PoolMembers: []store.ContentPoolMember{
-			{DatasetVersion: "test-v1", PoolID: "noun[n]", VocabID: "n1"},
-			{DatasetVersion: "test-v1", PoolID: "noun[n]", VocabID: "n2"},
-			{DatasetVersion: "test-v1", PoolID: "verb[any]", VocabID: "v1"},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: "test-v1", VocabPoolID: "noun[n]", VocabID: "n1"},
+			{DatasetVersion: "test-v1", VocabPoolID: "noun[n]", VocabID: "n2"},
+			{DatasetVersion: "test-v1", VocabPoolID: "verb[any]", VocabID: "v1"},
 		},
 		Slots: []store.ContentGrammarSlot{
 			// n1-wa-n2 (excluded_distractors: が, も)
-			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 1, SlotID: "ha", Role: "Particle", Surface: pgtype.Text{String: "は", Valid: true}, Reading: pgtype.Text{String: "は", Valid: true}, QuizTypes: []string{"particle"}, ExcludedDistractors: []string{"が", "も"}},
-			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			// other particles so snap.Particles has は, が, も, の, を
-			{DatasetVersion: "test-v1", FormID: "n1-ga-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-ga-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-ga-n2#n1=bare|n2=bare", Position: 1, SlotID: "ga", Role: "Particle", Surface: pgtype.Text{String: "が", Valid: true}, Reading: pgtype.Text{String: "が", Valid: true}, QuizTypes: []string{"particle"}, ExcludedDistractors: []string{"は", "も"}},
-			{DatasetVersion: "test-v1", FormID: "n1-ga-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-ga-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 
-			{DatasetVersion: "test-v1", FormID: "n1-mo-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-mo-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-mo-n2#n1=bare|n2=bare", Position: 1, SlotID: "mo", Role: "Particle", Surface: pgtype.Text{String: "も", Valid: true}, Reading: pgtype.Text{String: "も", Valid: true}, QuizTypes: []string{"particle"}, ExcludedDistractors: []string{"は", "が"}},
-			{DatasetVersion: "test-v1", FormID: "n1-mo-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-mo-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 
-			{DatasetVersion: "test-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
-			{DatasetVersion: "test-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 
-			{DatasetVersion: "test-v1", FormID: "n1-wo-v1#n1=bare|v1=plain", Position: 0, SlotID: "n1", Role: "Noun", PoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "test-v1", FormID: "n1-wo-v1#n1=bare|v1=plain", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-wo-v1#n1=bare|v1=plain", Position: 1, SlotID: "wo", Role: "Particle", Surface: pgtype.Text{String: "を", Valid: true}, Reading: pgtype.Text{String: "を", Valid: true}, QuizTypes: []string{"particle"}},
-			{DatasetVersion: "test-v1", FormID: "n1-wo-v1#n1=bare|v1=plain", Position: 2, SlotID: "v1", Role: "Verb", PoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "plain", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.aff.plain.active", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "test-v1", FormID: "n1-wo-v1#n1=bare|v1=plain", Position: 2, SlotID: "v1", Role: "Verb", VocabPoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "plain", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.aff.plain.active", Valid: true}, QuizTypes: []string{"form"}},
 
-			{DatasetVersion: "test-v1", FormID: "v-hou-ga-ii#v1=ta|ii=polite", Position: 0, SlotID: "v1", Role: "Verb", PoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "ta", Valid: true}, BundleID: pgtype.Text{String: "attr.past.aff.active", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "test-v1", FormID: "v-hou-ga-ii#v1=ta|ii=polite", Position: 0, SlotID: "v1", Role: "Verb", VocabPoolID: pgtype.Text{String: "verb[any]", Valid: true}, Alias: pgtype.Text{String: "ta", Valid: true}, BundleID: pgtype.Text{String: "attr.past.aff.active", Valid: true}, QuizTypes: []string{"form"}},
 			{DatasetVersion: "test-v1", FormID: "v-hou-ga-ii#v1=ta|ii=polite", Position: 1, SlotID: "hou", Role: "Fixed", Surface: pgtype.Text{String: "ほう", Valid: true}, Reading: pgtype.Text{String: "ほう", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "v-hou-ga-ii#v1=ta|ii=polite", Position: 2, SlotID: "ga", Role: "Particle", Surface: pgtype.Text{String: "が", Valid: true}, Reading: pgtype.Text{String: "が", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "test-v1", FormID: "v-hou-ga-ii#v1=ta|ii=polite", Position: 3, SlotID: "ii", Role: "Fixed", LexemeID: pgtype.Text{String: "a1", Valid: true}, Alias: pgtype.Text{String: "polite", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.aff.polite", Valid: true}, QuizTypes: []string{}},
