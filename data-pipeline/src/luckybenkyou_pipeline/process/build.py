@@ -9,13 +9,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from luckybenkyou_pipeline.models.filled import FilledGrammarOutput, TemplateMetadata
+from luckybenkyou_pipeline.models.filled import (
+    CandidatePool,
+    FilledGrammarOutput,
+    TemplateMetadata,
+)
 from luckybenkyou_pipeline.models.vocab import VocabRecord
-from luckybenkyou_pipeline.process.candidates import populate_grammar_candidates
 from luckybenkyou_pipeline.process.expand import expand_templates
-from luckybenkyou_pipeline.process.pools import build_candidate_pools
+from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
 from luckybenkyou_pipeline.process.vocab import normalize_vocab
+from luckybenkyou_pipeline.process.vocab_pools import build_vocab_pools
 from luckybenkyou_pipeline.spec import LoadedSpec
 from luckybenkyou_pipeline.validate.validator import (
     load_and_validate_templates,
@@ -59,6 +63,8 @@ class BuildArtifact:
                 "template_count": len(self.filled.templates),
                 "form_count": len(self.filled.forms),
                 "pool_count": len(self.filled.pools),
+                "vocab_pool_count": len(self.filled.vocab_pools or {}),
+                "grammar_pool_count": len(self.filled.grammar_pools or {}),
             },
         }
 
@@ -108,9 +114,10 @@ def build_dataset(
         levels=levels,
     )
 
-    pools = build_candidate_pools(templates, vocab)
+    vocab_pools = build_vocab_pools(templates, vocab)
     forms = expand_templates(templates, vocab, spec)
-    forms = populate_grammar_candidates(forms, pools)
+    template_levels = {t.id: t.jlpt_level for t in templates}
+    forms, grammar_pools = populate_grammar_pools(forms, vocab_pools, template_levels)
     forms = populate_excluded_distractors(forms)
 
     template_meta = [
@@ -124,9 +131,21 @@ def build_dataset(
         for t in templates
     ]
 
+    legacy_pools = {
+        k: CandidatePool(
+            id=v.id,
+            role=v.role,
+            constraints=v.constraints,
+            vocab_ids=v.vocab_ids,
+        )
+        for k, v in sorted(vocab_pools.items())
+    }
+
     filled = FilledGrammarOutput(
         spec_version=spec.spec_version,
-        pools=dict(sorted(pools.items())),
+        pools=legacy_pools,
+        vocab_pools=dict(sorted(vocab_pools.items())),
+        grammar_pools=grammar_pools,
         templates=template_meta,
         forms=forms,
     )

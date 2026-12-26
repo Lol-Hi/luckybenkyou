@@ -14,6 +14,8 @@ from luckybenkyou_pipeline.models.filled import (
     ExpandedGrammarForm,
     ExpandedSlot,
     FilledGrammarOutput,
+    GrammarCandidatePool,
+    VocabCandidatePool,
 )
 from luckybenkyou_pipeline.models.template import (
     ExplicitResult,
@@ -30,6 +32,7 @@ from luckybenkyou_pipeline.process.expand import (
     expand_templates,
     resolve_alias_expr,
 )
+from luckybenkyou_pipeline.process.matching import jlpt_at_most
 from luckybenkyou_pipeline.spec import LoadedSpec
 
 
@@ -234,6 +237,7 @@ def _validate_bundle_against_role_shapes(
 
 def _validate_pools(
     pools: dict[str, CandidatePool],
+    vocab_pools: dict[str, VocabCandidatePool] | None,
     vocab_ids: set[str] | None,
 ) -> None:
     if vocab_ids is None:
@@ -244,6 +248,55 @@ def _validate_pools(
             raise ValidationIssueError(
                 f"Pool {pool.id!r} references unknown vocab_ids: {sorted(missing)[:5]}"
             )
+    for vpool in (vocab_pools or {}).values():
+        missing = set(vpool.vocab_ids) - vocab_ids
+        if missing:
+            raise ValidationIssueError(
+                f"Vocab pool {vpool.id!r} references unknown vocab_ids: {sorted(missing)[:5]}"
+            )
+
+
+def _validate_grammar_pools(
+    grammar_pools: dict[str, GrammarCandidatePool] | None,
+    forms_by_id: dict[str, ExpandedGrammarForm],
+    template_levels: dict[str, str],
+    spec: LoadedSpec,
+) -> None:
+    if grammar_pools is None:
+        return
+    shape_rev = {v: k for k, v in spec.forms["features"]["shape"]["id_tokens"].items()}
+    for gp_key, gp in grammar_pools.items():
+        if gp.id != gp_key:
+            raise ValidationIssueError(f"Grammar pool key {gp_key!r} != id {gp.id!r}")
+        parts = gp.bundle_id.split(".")
+        shape = shape_rev.get(parts[0])
+        role_shapes = spec.forms["role_shapes"].get(gp.role, {})
+        if not shape or shape not in role_shapes:
+            raise ValidationIssueError(
+                f"Grammar pool {gp.id!r} has invalid bundle_id {gp.bundle_id!r} "
+                f"for role {gp.role!r}"
+            )
+        applicable = role_shapes[shape]["applicable"]
+        if len(parts) != 1 + len(applicable):
+            raise ValidationIssueError(
+                f"Grammar pool {gp.id!r} bundle_id {gp.bundle_id!r} part count mismatch"
+            )
+        for fid in gp.form_ids:
+            cand = forms_by_id.get(fid)
+            if cand is None:
+                raise ValidationIssueError(
+                    f"Grammar pool {gp.id!r} references unknown form {fid!r}"
+                )
+            if cand.result.role != gp.role or cand.result.bundle_id != gp.bundle_id:
+                raise ValidationIssueError(
+                    f"Grammar pool {gp.id!r} member {fid!r} mismatches role/bundle"
+                )
+            cand_level = template_levels[cand.template_id]
+            if not jlpt_at_most(cand_level, gp.max_jlpt_level):
+                raise ValidationIssueError(
+                    f"Grammar pool {gp.id!r} member {fid!r} level {cand_level} "
+                    f"exceeds max_jlpt_level {gp.max_jlpt_level}"
+                )
 
 
 def _validate_slot_bundle_id(
@@ -314,8 +367,11 @@ def _validate_fixed_slot(
 
 def _validate_inflectable_slot(
     form_id: str,
+    outer_level: str,
     slot: ExpandedSlot,
     pools: dict[str, CandidatePool],
+    vocab_pools: dict[str, VocabCandidatePool] | None,
+    grammar_pools: dict[str, GrammarCandidatePool] | None,
     form_ids: set[str],
     spec: LoadedSpec,
 ) -> None:
@@ -323,18 +379,47 @@ def _validate_inflectable_slot(
         raise ValidationIssueError(
             f"Form {form_id!r} slot {slot.id!r} references unknown pool {slot.pool!r}"
         )
+    if (
+        slot.vocab_pool_id is not None
+        and vocab_pools is not None
+        and slot.vocab_pool_id not in vocab_pools
+    ):
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} references unknown "
+            f"vocab_pool_id {slot.vocab_pool_id!r}"
+        )
+    _validate_slot_bundle_id(spec, form_id, slot)
+    if slot.grammar_pool_id is not None:
+        if grammar_pools is None or slot.grammar_pool_id not in grammar_pools:
+            raise ValidationIssueError(
+                f"Form {form_id!r} slot {slot.id!r} references unknown "
+                f"grammar_pool_id {slot.grammar_pool_id!r}"
+            )
+        gp = grammar_pools[slot.grammar_pool_id]
+        if gp.role != slot.role or gp.bundle_id != slot.bundle_id:
+            raise ValidationIssueError(
+                f"Form {form_id!r} slot {slot.id!r} grammar_pool_id {slot.grammar_pool_id!r} "
+                f"mismatches slot role/bundle"
+            )
+        if not jlpt_at_most(gp.max_jlpt_level, outer_level):
+            raise ValidationIssueError(
+                f"Form {form_id!r} slot {slot.id!r} grammar_pool_id {slot.grammar_pool_id!r} "
+                f"exceeds outer JLPT level {outer_level}"
+            )
     for cand in slot.grammar_candidates or []:
         if cand not in form_ids:
             raise ValidationIssueError(
                 f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
             )
-    _validate_slot_bundle_id(spec, form_id, slot)
 
 
 def _validate_slot(
     form_id: str,
+    outer_level: str,
     slot: ExpandedSlot,
     pools: dict[str, CandidatePool],
+    vocab_pools: dict[str, VocabCandidatePool] | None,
+    grammar_pools: dict[str, GrammarCandidatePool] | None,
     form_ids: set[str],
     vocab_ids: set[str] | None,
     spec: LoadedSpec,
@@ -344,28 +429,41 @@ def _validate_slot(
     elif slot.role == "Fixed":
         _validate_fixed_slot(form_id, slot, vocab_ids, spec)
     else:
-        _validate_inflectable_slot(form_id, slot, pools, form_ids, spec)
+        _validate_inflectable_slot(
+            form_id, outer_level, slot, pools, vocab_pools, grammar_pools, form_ids, spec
+        )
 
 
 def _validate_form(
     form: ExpandedGrammarForm,
     output: FilledGrammarOutput,
-    template_ids: set[str],
+    template_levels: dict[str, str],
     form_ids: set[str],
     vocab_ids: set[str] | None,
     spec: LoadedSpec,
 ) -> None:
-    if form.template_id not in template_ids:
+    if form.template_id not in template_levels:
         raise ValidationIssueError(
             f"Form {form.id!r} references unknown template_id {form.template_id!r}"
         )
 
+    outer_level = template_levels[form.template_id]
     slot_ids: set[str] = set()
     for slot in form.slots:
         if slot.id in slot_ids:
             raise ValidationIssueError(f"Form {form.id!r} has duplicate slot id {slot.id!r}")
         slot_ids.add(slot.id)
-        _validate_slot(form.id, slot, output.pools, form_ids, vocab_ids, spec)
+        _validate_slot(
+            form.id,
+            outer_level,
+            slot,
+            output.pools,
+            output.vocab_pools,
+            output.grammar_pools,
+            form_ids,
+            vocab_ids,
+            spec,
+        )
 
     res = form.result
     if res.head is not None and res.head not in slot_ids:
@@ -425,16 +523,18 @@ def validate_filled_output(
         )
 
     vocab_ids: set[str] | None = {v.id for v in vocab} if vocab is not None else None
-    _validate_pools(output.pools, vocab_ids)
+    _validate_pools(output.pools, output.vocab_pools, vocab_ids)
 
-    template_ids = {t.id for t in output.templates}
-    form_ids: set[str] = set()
+    template_levels = {t.id: t.jlpt_level for t in output.templates}
+    forms_by_id: dict[str, ExpandedGrammarForm] = {}
     for form in output.forms:
-        if form.id in form_ids:
+        if form.id in forms_by_id:
             raise ValidationIssueError(f"Duplicate form id {form.id!r}")
-        form_ids.add(form.id)
+        forms_by_id[form.id] = form
 
+    _validate_grammar_pools(output.grammar_pools, forms_by_id, template_levels, spec)
+    form_ids = set(forms_by_id)
     for form in output.forms:
-        _validate_form(form, output, template_ids, form_ids, vocab_ids, spec)
+        _validate_form(form, output, template_levels, form_ids, vocab_ids, spec)
 
     return output

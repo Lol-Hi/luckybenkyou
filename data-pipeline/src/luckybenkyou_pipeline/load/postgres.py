@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, LiteralString
 
@@ -49,12 +49,36 @@ _INSERT_POOL_MEMBERS_SQL: LiteralString = """
     ) VALUES (%s, %s, %s)
 """
 
+_INSERT_VOCAB_POOLS_SQL: LiteralString = """
+    INSERT INTO content.vocab_candidate_pools (
+        dataset_version, id, role, constraints
+    ) VALUES (%s, %s, %s, %s)
+"""
+
+_INSERT_VOCAB_POOL_MEMBERS_SQL: LiteralString = """
+    INSERT INTO content.vocab_pool_members (
+        dataset_version, vocab_pool_id, vocab_id
+    ) VALUES (%s, %s, %s)
+"""
+
+_INSERT_GRAMMAR_POOLS_SQL: LiteralString = """
+    INSERT INTO content.grammar_candidate_pools (
+        dataset_version, id, role, constraints, bundle_id, max_jlpt_level
+    ) VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+_INSERT_GRAMMAR_POOL_MEMBERS_SQL: LiteralString = """
+    INSERT INTO content.grammar_pool_members (
+        dataset_version, grammar_pool_id, candidate_form_id
+    ) VALUES (%s, %s, %s)
+"""
+
 _INSERT_SLOTS_SQL: LiteralString = """
     INSERT INTO content.grammar_slots (
         dataset_version, form_id, position, slot_id, role, surface, reading,
-        lexeme_id, lexeme_inline, pool_id, alias, features, bundle_id,
-        quiz_types, excluded_distractors
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        lexeme_id, lexeme_inline, pool_id, vocab_pool_id, grammar_pool_id,
+        alias, features, bundle_id, quiz_types, excluded_distractors
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 _INSERT_SLOT_CANDIDATES_SQL: LiteralString = """
@@ -69,6 +93,10 @@ _CONTENT_TABLE_INSERTS: tuple[tuple[str, LiteralString], ...] = (
     ("grammar_forms", _INSERT_FORMS_SQL),
     ("candidate_pools", _INSERT_POOLS_SQL),
     ("pool_members", _INSERT_POOL_MEMBERS_SQL),
+    ("vocab_candidate_pools", _INSERT_VOCAB_POOLS_SQL),
+    ("vocab_pool_members", _INSERT_VOCAB_POOL_MEMBERS_SQL),
+    ("grammar_candidate_pools", _INSERT_GRAMMAR_POOLS_SQL),
+    ("grammar_pool_members", _INSERT_GRAMMAR_POOL_MEMBERS_SQL),
     ("grammar_slots", _INSERT_SLOTS_SQL),
     ("slot_grammar_candidates", _INSERT_SLOT_CANDIDATES_SQL),
 )
@@ -97,7 +125,8 @@ class VersionSnapshot:
         vocab_ids: Set of ``vocab.id`` values in this version.
         template_ids: Set of ``grammar_templates.id`` values in this version.
         form_ids: Set of ``grammar_forms.id`` values in this version.
-        pool_ids: Set of ``candidate_pools.id`` values in this version.
+        vocab_pool_ids: Set of ``vocab_candidate_pools.id`` values in this version.
+        grammar_pool_ids: Set of ``grammar_candidate_pools.id`` values in this version.
     """
 
     version_id: str
@@ -109,7 +138,8 @@ class VersionSnapshot:
     vocab_ids: set[str]
     template_ids: set[str]
     form_ids: set[str]
-    pool_ids: set[str]
+    vocab_pool_ids: set[str]
+    grammar_pool_ids: set[str] = field(default_factory=set)
 
 
 def default_version_id() -> str:
@@ -175,6 +205,8 @@ def _build_slot_and_candidate_rows(
                     slot.lexeme_id,
                     Jsonb(slot.lexeme.model_dump()) if slot.lexeme is not None else None,
                     slot.pool,
+                    slot.vocab_pool_id,
+                    slot.grammar_pool_id,
                     slot.alias,
                     Jsonb(slot.features.model_dump(exclude_none=True))
                     if slot.features is not None
@@ -226,6 +258,26 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         for p in artifact.filled.pools.values()
         for vid in p.vocab_ids
     ]
+    vocab_pools = artifact.filled.vocab_pools or {}
+    vocab_pool_rows = [
+        (target_version, vp.id, vp.role, Jsonb(vp.constraints))
+        for vp in vocab_pools.values()
+    ]
+    vocab_pool_member_rows = [
+        (target_version, vp.id, vid)
+        for vp in vocab_pools.values()
+        for vid in vp.vocab_ids
+    ]
+    grammar_pools = artifact.filled.grammar_pools or {}
+    grammar_pool_rows = [
+        (target_version, gp.id, gp.role, Jsonb(gp.constraints), gp.bundle_id, gp.max_jlpt_level)
+        for gp in grammar_pools.values()
+    ]
+    grammar_pool_member_rows = [
+        (target_version, gp.id, fid)
+        for gp in grammar_pools.values()
+        for fid in gp.form_ids
+    ]
     slot_rows, candidate_rows = _build_slot_and_candidate_rows(target_version, artifact)
 
     return _StagedRows(
@@ -235,6 +287,10 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
             "grammar_forms": form_rows,
             "candidate_pools": pool_rows,
             "pool_members": pool_member_rows,
+            "vocab_candidate_pools": vocab_pool_rows,
+            "vocab_pool_members": vocab_pool_member_rows,
+            "grammar_candidate_pools": grammar_pool_rows,
+            "grammar_pool_members": grammar_pool_member_rows,
             "grammar_slots": slot_rows,
             "slot_grammar_candidates": candidate_rows,
         }
@@ -372,7 +428,8 @@ def _fetch_version_snapshot(conn: psycopg.Connection[Any], version_id: str) -> V
         vocab_ids=_fetch_version_ids(conn, "vocab", version_id),
         template_ids=_fetch_version_ids(conn, "grammar_templates", version_id),
         form_ids=_fetch_version_ids(conn, "grammar_forms", version_id),
-        pool_ids=_fetch_version_ids(conn, "candidate_pools", version_id),
+        vocab_pool_ids=_fetch_version_ids(conn, "vocab_candidate_pools", version_id),
+        grammar_pool_ids=_fetch_version_ids(conn, "grammar_candidate_pools", version_id),
     )
 
 
@@ -427,12 +484,16 @@ def format_diff_markdown(
     live_vocab = live.vocab_ids if live is not None else set()
     live_templates = live.template_ids if live is not None else set()
     live_forms = live.form_ids if live is not None else set()
-    live_pools = live.pool_ids if live is not None else set()
+    live_vocab_pools = live.vocab_pool_ids if live is not None else set()
+    live_grammar_pools = live.grammar_pool_ids if live is not None else set()
 
     lines.extend(_format_id_diff("Vocab", staging.vocab_ids, live_vocab))
     lines.extend(_format_id_diff("Templates", staging.template_ids, live_templates))
     lines.extend(_format_id_diff("Forms", staging.form_ids, live_forms))
-    lines.extend(_format_id_diff("Candidate Pools", staging.pool_ids, live_pools))
+    lines.extend(_format_id_diff("Vocab Pools", staging.vocab_pool_ids, live_vocab_pools))
+    lines.extend(
+        _format_id_diff("Grammar Pools", staging.grammar_pool_ids, live_grammar_pools)
+    )
     lines.append("")
     return "\n".join(lines)
 

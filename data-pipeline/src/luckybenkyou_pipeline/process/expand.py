@@ -30,14 +30,15 @@ from luckybenkyou_pipeline.models.template import (
     VerbSlot,
 )
 from luckybenkyou_pipeline.models.vocab import InflectableRole, VocabRecord
+from luckybenkyou_pipeline.process.matching import vocab_pool_id
 from luckybenkyou_pipeline.spec import LoadedSpec
 
 
 @dataclass(frozen=True)
-class PoolSpec:
-    """Canonical pool key and constraint definition extracted from a slot."""
+class VocabPoolSpec:
+    """Canonical vocab pool key and constraint definition extracted from a slot."""
 
-    pool_id: str
+    vocab_pool_id: str
     role: InflectableRole
     constraints: dict[str, Any]
 
@@ -254,38 +255,31 @@ def _expand_slot_bundles(
     return _deduplicate_expanded_bundles(spec, role, candidates)
 
 
-def pool_spec_for_slot(slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot) -> PoolSpec:
-    """Compute canonical deduplicated pool ID and constraints for an inflectable slot.
+def vocab_pool_spec_for_slot(
+    slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot,
+) -> VocabPoolSpec:
+    """Compute canonical deduplicated vocab pool ID and constraints for an inflectable slot.
 
     Args:
         slot: Inflectable template slot definition.
 
     Returns:
-        Canonical :class:`PoolSpec` with deterministic ``pool_id`` and constraints.
+        Canonical :class:`VocabPoolSpec` with deterministic ``vocab_pool_id`` and constraints.
     """
     if isinstance(slot, NounSlot):
-        subtypes = sorted(slot.valid_subtypes)
-        return PoolSpec(
-            pool_id=f"noun[{'|'.join(subtypes)}]",
-            role="Noun",
-            constraints={"valid_subtypes": subtypes},
-        )
-    if isinstance(slot, VerbSlot):
-        return PoolSpec(
-            pool_id=f"verb[{slot.transitivity}]",
-            role="Verb",
-            constraints={"transitivity": slot.transitivity},
-        )
-    if isinstance(slot, AdjectiveSlot):
-        if slot.adj_classes:
-            classes = sorted(slot.adj_classes)
-            return PoolSpec(
-                pool_id=f"adj[{'|'.join(classes)}]",
-                role="Adjective",
-                constraints={"adj_classes": classes},
-            )
-        return PoolSpec(pool_id="adj[any]", role="Adjective", constraints={})
-    return PoolSpec(pool_id="adv[any]", role="Adverb", constraints={})
+        constraints: dict[str, Any] = {"valid_subtypes": sorted(slot.valid_subtypes)}
+    elif isinstance(slot, VerbSlot):
+        constraints = {"transitivity": slot.transitivity}
+    elif isinstance(slot, AdjectiveSlot) and slot.adj_classes:
+        constraints = {"adj_classes": sorted(slot.adj_classes)}
+    else:
+        constraints = {}
+
+    return VocabPoolSpec(
+        vocab_pool_id=vocab_pool_id(slot.role, constraints),
+        role=slot.role,
+        constraints=constraints,
+    )
 
 
 def _infer_role_from_conj_class(conj_class: str) -> InflectableRole:
@@ -382,7 +376,7 @@ def _expand_inflectable_slot(
     slot: NounSlot | VerbSlot | AdjectiveSlot | AdverbSlot,
     spec: LoadedSpec,
 ) -> list[_ResolvedSlotVariant]:
-    pool_spec = pool_spec_for_slot(slot)
+    pool_spec = vocab_pool_spec_for_slot(slot)
     bundles = _expand_slot_bundles(spec, slot.role, slot.form, slot.forms, slot.vary)
     slot_title = _display_slot_name(slot.id)
     variants: list[_ResolvedSlotVariant] = []
@@ -397,7 +391,8 @@ def _expand_inflectable_slot(
                 slot=ExpandedSlot(
                     id=slot.id,
                     role=slot.role,
-                    pool=pool_spec.pool_id,
+                    pool=pool_spec.vocab_pool_id,
+                    vocab_pool_id=pool_spec.vocab_pool_id,
                     features=FeatureBundle.model_validate(eb.bundle),
                     bundle_id=eb.bundle_id,
                     alias=eb.alias,

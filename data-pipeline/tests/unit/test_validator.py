@@ -107,3 +107,25 @@ def test_validator_rejects_bad_bundle_id_in_filled_output() -> None:
     sample["forms"][0]["slots"][0]["bundle_id"] = "pred.past.neg.plain"
     with pytest.raises(ValidationIssueError, match="bundle_id"):
         validate_filled_output(sample, spec)
+
+
+def test_validator_rejects_bad_grammar_pool_references() -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    base = json.loads(
+        (REPO_ROOT / "spec/examples/filled-grammar-sample.json").read_text(encoding="utf-8")
+    )
+
+    bad_slot_ref = json.loads(json.dumps(base))
+    bad_slot_ref["forms"][0]["slots"][0]["grammar_pool_id"] = "missing@bare@N5"
+    with pytest.raises(ValidationIssueError, match="grammar_pool_id"):
+        validate_filled_output(bad_slot_ref, spec)
+
+    bad_role = json.loads(json.dumps(base))
+    bad_role["grammar_pools"]["noun[n|pn]@bare@N5"]["role"] = "Verb"
+    with pytest.raises(ValidationIssueError, match="invalid bundle_id"):
+        validate_filled_output(bad_role, spec)
+
+    bad_level = json.loads(json.dumps(base))
+    bad_level["grammar_pools"]["noun[n|pn]@bare@N5"]["max_jlpt_level"] = "N4"
+    with pytest.raises(ValidationIssueError, match="JLPT level"):
+        validate_filled_output(bad_level, spec)
