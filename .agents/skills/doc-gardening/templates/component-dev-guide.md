@@ -6,6 +6,7 @@
   - Trace actual orchestrator/entrypoint code line-by-line before writing (see .agents/skills/doc-fidelity/SKILL.md).
   - Never alter call order, drop edges, or collapse multi-pass stages for visual neatness.
   - Lead with WHY and WHAT FOR before naming functions or fields; cut internal trivia (stdlib helpers, constants, routine exceptions).
+  - Keep UI and frontend notes high-level: document screen/state ownership and boundaries, not hex colors, pixel/dp sizes, font files, or widget lists.
   - Write in simple English first and explain unavoidable domain terms inline (<=35 words/sentence, <=4 sentences/paragraph).
   - Do not repeat diagram fields or table rows in prose; phrase validation checks as guarantees against an explained contract.
   - Introduce each data model where it is first created; annotate fields populated later and show cross-model links in the populating stage.

@@ -23,6 +23,7 @@ Code accuracy must always be maintained along with visual neatness, node budgets
 
 ### 2. Allow Clean Abstractions
 - **Abstractions are allowed:** Collapse stage internals into one overview box, group similar subclasses in prose, and omit routine helpers.
+- **Never equate detail with accuracy:** Omit hex colors, layout units, internal constants, and widget lists from architectural prose.
 - Keep all external inputs, outputs, and execution order of every grouped box 100% accurate.
 - Add an explicit note whenever a diagram omits subclasses, fields, or branches.
 - Example: `*Only selected subclasses of TemplateSlot are shown.*`

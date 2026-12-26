@@ -171,7 +171,7 @@ stateDiagram-v2
 
 **Key files:** [`packages/sketch-kit/src/tokens.ts`](../../packages/sketch-kit/src/tokens.ts), [`packages/sketch-kit/src/presets.ts`](../../packages/sketch-kit/src/presets.ts), [`packages/sketch-kit/src/geometry.ts`](../../packages/sketch-kit/src/geometry.ts), [`packages/sketch-kit/src/assets.ts`](../../packages/sketch-kit/src/assets.ts)
 
-`packages/sketch-kit/` has zero DOM or React Native runtime dependencies and outputs deterministic `roughjs` `SketchPath[]` arrays from fixed seeds (`SKETCH_SEEDS` or `hashSeed()`). It also ships extracted static SVGs (`app-logo-stacked.svg`, `app-logo-horizontal.svg`, `clover-sprite.svg`, and answer stamps) alongside bundled Excalifont (`.woff2` and `.ttf`) font assets.
+`packages/sketch-kit/` has zero DOM or React Native runtime dependencies and outputs deterministic `roughjs` `SketchPath[]` arrays from fixed seeds (`SKETCH_SEEDS` or `hashSeed()`). It also ships shared brand logos, answer stamps, and bundled Excalifont font assets.
 
 ### Web App (`apps/web/`)
 

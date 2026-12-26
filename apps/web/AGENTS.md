@@ -43,7 +43,7 @@ Before completing any web feature or refactor:
 ## Documentation
 
 - Read [`README.md`](README.md), [`apps/README.md#roadmap`](../README.md#roadmap), and [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) alongside [`.agents/skills/writing-clearly-and-concisely/SKILL.md`](../../.agents/skills/writing-clearly-and-concisely/SKILL.md) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `apps/README.md#roadmap` or a stale reference in docs.
 
 ## PR Screenshots
