@@ -4,10 +4,11 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from luckybenkyou_pipeline.models.filled import (
-    CandidatePool,
     ExpandedGrammarForm,
     ExpandedSlot,
     FilledGrammarOutput,
+    GrammarCandidatePool,
+    VocabCandidatePool,
 )
 from luckybenkyou_pipeline.models.template import GrammarTemplate
 from luckybenkyou_pipeline.models.vocab import VocabRecord
@@ -98,6 +99,7 @@ def test_filled_output_models_roundtrip_spec_example() -> None:
     sample_path = SPEC_DIR / "examples/filled-grammar-sample.json"
     output = FilledGrammarOutput.model_validate_json(sample_path.read_text(encoding="utf-8"))
     assert output.spec_version == "1.0.0"
-    assert isinstance(output.pools["noun[n|pn]"], CandidatePool)
+    assert isinstance(output.vocab_pools["noun[n|pn]"], VocabCandidatePool)
+    assert isinstance(output.grammar_pools["noun[n|pn]@bare@N5"], GrammarCandidatePool)
     assert isinstance(output.forms[0], ExpandedGrammarForm)
     assert isinstance(output.forms[0].slots[0], ExpandedSlot)

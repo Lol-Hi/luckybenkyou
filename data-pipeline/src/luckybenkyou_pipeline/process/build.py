@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from luckybenkyou_pipeline.models.filled import (
-    CandidatePool,
     FilledGrammarOutput,
     TemplateMetadata,
 )
@@ -62,9 +61,8 @@ class BuildArtifact:
                 "vocab_count": len(self.vocab),
                 "template_count": len(self.filled.templates),
                 "form_count": len(self.filled.forms),
-                "pool_count": len(self.filled.pools),
-                "vocab_pool_count": len(self.filled.vocab_pools or {}),
-                "grammar_pool_count": len(self.filled.grammar_pools or {}),
+                "vocab_pool_count": len(self.filled.vocab_pools),
+                "grammar_pool_count": len(self.filled.grammar_pools),
             },
         }
 
@@ -131,19 +129,8 @@ def build_dataset(
         for t in templates
     ]
 
-    legacy_pools = {
-        k: CandidatePool(
-            id=v.id,
-            role=v.role,
-            constraints=v.constraints,
-            vocab_ids=v.vocab_ids,
-        )
-        for k, v in sorted(vocab_pools.items())
-    }
-
     filled = FilledGrammarOutput(
         spec_version=spec.spec_version,
-        pools=legacy_pools,
         vocab_pools=dict(sorted(vocab_pools.items())),
         grammar_pools=grammar_pools,
         templates=template_meta,

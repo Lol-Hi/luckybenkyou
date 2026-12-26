@@ -109,7 +109,6 @@ SELECT
   reading,
   lexeme_id,
   lexeme_inline,
-  pool_id,
   alias,
   features,
   bundle_id,

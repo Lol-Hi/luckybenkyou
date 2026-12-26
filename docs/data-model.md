@@ -92,7 +92,7 @@ erDiagram
 
 - **Version Partitioning:** `dataset_versions` partitions all child tables via `dataset_version` with `ON DELETE CASCADE`.
 - **Template Expansion:** Each `grammar_templates` row expands into `grammar_forms` with ordered `grammar_slots`.
-- **Slot Filling:** `grammar_slots` reference symmetric `vocab_candidate_pools` (`vocab_pool_members`) and `grammar_candidate_pools` (`grammar_pool_members`), while legacy `candidate_pools`, `pool_members`, and `slot_grammar_candidates` remain during the expand-and-contract transition.
+- **Slot Filling:** `grammar_slots` reference symmetric `vocab_candidate_pools` (`vocab_pool_members`) and `grammar_candidate_pools` (`grammar_pool_members`).
 
 ## `content` Tables
 
@@ -110,9 +110,8 @@ Every child table includes `dataset_version` in its primary key and composite fo
 | `vocab_candidate_pools` | Shared vocab pools | Records the `constraints` JSON that generated the pool so vocab pool membership remains self-describing and auditable. |
 | `vocab_pool_members` | Vocab membership in pools | Pure join table letting multiple slots share one vocab list instead of duplicating candidate rows per form. |
 | `grammar_candidate_pools` | Shared nested grammar pools | Records the `constraints` JSON that generated the pool so nested form membership remains self-describing and auditable. |
-| `grammar_pool_members` | Form membership in grammar pools | Pure join table letting multiple slots share one nested form list instead of duplicating `slot_grammar_candidates` rows per slot. |
+| `grammar_pool_members` | Form membership in grammar pools | Pure join table letting multiple slots share one nested form list instead of duplicating candidate rows per slot. |
 | `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), references `vocab_pool_id` and `grammar_pool_id`, and stores `quiz_types` and `excluded_distractors`. |
-| `candidate_pools`, `pool_members`, `slot_grammar_candidates` | Legacy expand-phase tables | Retained temporarily for dual-write compatibility during the [ADR 0015](adr/0015-grammar-candidate-pools.md) expand-and-contract rollout. |
 
 ### Indexes
 
@@ -138,7 +137,7 @@ Both lifecycle functions run with `SET search_path = content, pg_temp` and execu
 - [`supabase/seed.sql`](../supabase/seed.sql) loads `'seed-v1'` (`live`) with 10 N5 vocab items and 2 grammar templates (`n1-no-n2`, `v-hou-ga-ii`), matching [`spec/examples/filled-grammar-sample.json`](../spec/examples/filled-grammar-sample.json).
 - [`supabase/tests/verify_schema.sql`](../supabase/tests/verify_schema.sql) runs inside a single `BEGIN ... ROLLBACK` transaction so it can test live Postgres constraints, permissions, and destructive lifecycle operations without dirtying seed data:
   1. **Seed completeness:** Asserts every `content.*` table has rows after `supabase db reset`.
-  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 12 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
+  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 9 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
   3. **PostgREST role isolation:** Verifies `anon` and `authenticated` cannot `SELECT` from `content.vocab`.
   4. **Atomic promotion & single-live index:** Confirms direct insertion of a second `'live'` row fails, promoting `'test-v2'` retires `'seed-v1'` atomically, and invalid promotions (missing, retired, or already-live IDs) raise errors.
   5. **Cascade pruning:** Verifies `content.prune_retired_versions(0)` deletes retired versions and cascades cleanly to child tables.

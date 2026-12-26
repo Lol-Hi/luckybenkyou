@@ -46,7 +46,7 @@ def test_build_vocab_pools_deduplicates_and_filters_correctly() -> None:
     assert "ada066edfd:verb" in pools["verb[any]"].vocab_ids
 
 
-def test_populate_grammar_pools_deduplicates_dual_writes_and_bounds_jlpt() -> None:
+def test_populate_grammar_pools_deduplicates_and_bounds_jlpt() -> None:
     spec = load_spec(REPO_ROOT / "spec")
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     vocab = normalize_vocab(raw_vocab)
@@ -62,7 +62,7 @@ def test_populate_grammar_pools_deduplicates_dual_writes_and_bounds_jlpt() -> No
     no_bare = by_id["n1-no-n2#n1=bare|n2=bare"]
     assert no_bare.slots[0].grammar_pool_id == "noun[n|pn]@bare@N5"
     assert no_bare.slots[2].grammar_pool_id == "noun[n]@bare@N5"
-    n1_cands = set(no_bare.slots[0].grammar_candidates or [])
+    n1_cands = set(grammar_pools[no_bare.slots[0].grammar_pool_id].form_ids)
     assert "n1-no-n2#n1=bare|n2=bare" in n1_cands
     assert "n1-wa-n2#n1=bare|n2=bare" in n1_cands
     assert "n1-no-n2#n1=bare|n2=pred.nonpast.aff.plain" not in n1_cands
@@ -75,22 +75,13 @@ def test_populate_grammar_pools_deduplicates_dual_writes_and_bounds_jlpt() -> No
     # v-hou-ga-ii v1 requires attr.past.aff.active -> empty -> grammar_pool_id is None
     v_hou = by_id["v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite"]
     assert v_hou.slots[0].grammar_pool_id is None
-    assert v_hou.slots[0].grammar_candidates == []
 
     # n1-wa-adj1 adj1 matches v-hou-ga-ii with identical bundle_id
     wa_adj_polite = by_id["n1-wa-adj1#n1=bare|adj1=pred.nonpast.aff.polite"]
     assert wa_adj_polite.slots[2].grammar_pool_id == "adj[any]@pred.nonpast.aff.polite@N5"
-    adj1_cands = set(wa_adj_polite.slots[2].grammar_candidates or [])
+    adj1_cands = set(grammar_pools[wa_adj_polite.slots[2].grammar_pool_id].form_ids)
     assert "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite" in adj1_cands
     assert "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.plain" not in adj1_cands
-
-    # Dual-write parity: every inflectable slot's grammar_candidates matches its pool
-    for form in populated:
-        for slot in form.slots:
-            if slot.grammar_pool_id is not None:
-                assert slot.grammar_candidates == grammar_pools[slot.grammar_pool_id].form_ids
-            elif slot.role in ("Noun", "Verb", "Adjective", "Adverb"):
-                assert slot.grammar_candidates == []
 
     # JLPT boundary: N4 outer slot includes N5 & N4 forms; N5 outer slot excludes N4 forms
     n4_tmpl = templates[3].model_copy(update={"id": "n4-no-n2", "jlpt_level": "N4"})

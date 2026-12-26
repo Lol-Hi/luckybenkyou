@@ -47,10 +47,10 @@ def test_expand_n1_no_n2_matches_spec_sample_form() -> None:
 
     bare_form = next(f for f in forms if f.id == "n1-no-n2#n1=bare|n2=bare")
     assert bare_form.written == "N1(bare)のN2(bare)"
-    assert bare_form.slots[0].pool == "noun[n|pn]"
+    assert bare_form.slots[0].vocab_pool_id == "noun[n|pn]"
     assert bare_form.slots[0].quiz == []
     assert bare_form.slots[1].quiz == ["particle"]
-    assert bare_form.slots[2].pool == "noun[n]"
+    assert bare_form.slots[2].vocab_pool_id == "noun[n]"
     assert bare_form.slots[2].quiz == []
     assert bare_form.result.role == "Noun"
     assert bare_form.result.head == "n2"

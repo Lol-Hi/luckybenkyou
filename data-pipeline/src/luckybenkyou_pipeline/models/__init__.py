@@ -1,14 +1,15 @@
 """Pydantic models for vocabulary, templates, and filled grammar output."""
 
 from luckybenkyou_pipeline.models.filled import (
-    CandidatePool,
     ExpandedGrammarForm,
     ExpandedResult,
     ExpandedSlot,
     FeatureBundle,
     FilledGrammarOutput,
+    GrammarCandidatePool,
     InlineLexeme,
     TemplateMetadata,
+    VocabCandidatePool,
 )
 from luckybenkyou_pipeline.models.template import (
     AdjectiveSlot,
@@ -37,7 +38,6 @@ __all__ = [
     "AdverbRecord",
     "AdverbSlot",
     "BaseVocabRecord",
-    "CandidatePool",
     "ExpandedGrammarForm",
     "ExpandedResult",
     "ExpandedSlot",
@@ -47,6 +47,7 @@ __all__ = [
     "FixedLexemeSlot",
     "FixedSurfaceSlot",
     "FollowResult",
+    "GrammarCandidatePool",
     "GrammarTemplate",
     "InlineLexeme",
     "NounRecord",
@@ -55,5 +56,6 @@ __all__ = [
     "TemplateMetadata",
     "TemplateSlot",
     "VerbRecord",
+    "VocabCandidatePool",
     "VocabRecord",
 ]

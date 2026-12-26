@@ -113,12 +113,6 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 (test_version,),
             ).fetchone()
             assert reader_forms is not None and reader_forms[0] == len(artifact.filled.forms)
-            reader_cands = conn.execute(
-                "SELECT count(*) FROM content.slot_grammar_candidates "
-                "WHERE dataset_version = %s",
-                (test_version,),
-            ).fetchone()
-            assert reader_cands is not None and reader_cands[0] > 0
 
             reader_vp = conn.execute(
                 "SELECT count(*) FROM content.vocab_candidate_pools "

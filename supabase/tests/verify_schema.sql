@@ -3,25 +3,28 @@
 
 BEGIN;
 
--- 1. Seed row counts > 0 across all 12 content tables
+-- 1. Seed row counts > 0 across all 9 active content tables (and legacy tables dropped)
 DO $$
 DECLARE
   v_count integer;
   tbl text;
 BEGIN
+  IF to_regclass('content.candidate_pools') IS NOT NULL
+    OR to_regclass('content.pool_members') IS NOT NULL
+    OR to_regclass('content.slot_grammar_candidates') IS NOT NULL THEN
+    RAISE EXCEPTION 'Expected legacy pool tables to be dropped';
+  END IF;
+
   FOREACH tbl IN ARRAY ARRAY[
     'dataset_versions',
     'vocab',
     'grammar_templates',
     'grammar_forms',
-    'candidate_pools',
-    'pool_members',
     'vocab_candidate_pools',
     'vocab_pool_members',
     'grammar_candidate_pools',
     'grammar_pool_members',
-    'grammar_slots',
-    'slot_grammar_candidates'
+    'grammar_slots'
   ]
   LOOP
     EXECUTE format('SELECT count(*) FROM content.%I', tbl) INTO v_count;
@@ -45,14 +48,11 @@ BEGIN
     'vocab',
     'grammar_templates',
     'grammar_forms',
-    'candidate_pools',
-    'pool_members',
     'vocab_candidate_pools',
     'vocab_pool_members',
     'grammar_candidate_pools',
     'grammar_pool_members',
-    'grammar_slots',
-    'slot_grammar_candidates'
+    'grammar_slots'
   ]
   LOOP
     EXECUTE format('SELECT count(*) FROM content.%I', tbl) INTO v_count;

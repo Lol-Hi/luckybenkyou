@@ -37,18 +37,6 @@ _INSERT_FORMS_SQL: LiteralString = """
     ) VALUES (%s, %s, %s, %s, %s, %s, %s)
 """
 
-_INSERT_POOLS_SQL: LiteralString = """
-    INSERT INTO content.candidate_pools (
-        dataset_version, id, role, constraints
-    ) VALUES (%s, %s, %s, %s)
-"""
-
-_INSERT_POOL_MEMBERS_SQL: LiteralString = """
-    INSERT INTO content.pool_members (
-        dataset_version, pool_id, vocab_id
-    ) VALUES (%s, %s, %s)
-"""
-
 _INSERT_VOCAB_POOLS_SQL: LiteralString = """
     INSERT INTO content.vocab_candidate_pools (
         dataset_version, id, role, constraints
@@ -76,29 +64,20 @@ _INSERT_GRAMMAR_POOL_MEMBERS_SQL: LiteralString = """
 _INSERT_SLOTS_SQL: LiteralString = """
     INSERT INTO content.grammar_slots (
         dataset_version, form_id, position, slot_id, role, surface, reading,
-        lexeme_id, lexeme_inline, pool_id, vocab_pool_id, grammar_pool_id,
+        lexeme_id, lexeme_inline, vocab_pool_id, grammar_pool_id,
         alias, features, bundle_id, quiz_types, excluded_distractors
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-"""
-
-_INSERT_SLOT_CANDIDATES_SQL: LiteralString = """
-    INSERT INTO content.slot_grammar_candidates (
-        dataset_version, form_id, position, candidate_form_id
-    ) VALUES (%s, %s, %s, %s)
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 _CONTENT_TABLE_INSERTS: tuple[tuple[str, LiteralString], ...] = (
     ("vocab", _INSERT_VOCAB_SQL),
     ("grammar_templates", _INSERT_TEMPLATES_SQL),
     ("grammar_forms", _INSERT_FORMS_SQL),
-    ("candidate_pools", _INSERT_POOLS_SQL),
-    ("pool_members", _INSERT_POOL_MEMBERS_SQL),
     ("vocab_candidate_pools", _INSERT_VOCAB_POOLS_SQL),
     ("vocab_pool_members", _INSERT_VOCAB_POOL_MEMBERS_SQL),
     ("grammar_candidate_pools", _INSERT_GRAMMAR_POOLS_SQL),
     ("grammar_pool_members", _INSERT_GRAMMAR_POOL_MEMBERS_SQL),
     ("grammar_slots", _INSERT_SLOTS_SQL),
-    ("slot_grammar_candidates", _INSERT_SLOT_CANDIDATES_SQL),
 )
 
 CONTENT_TABLES: tuple[str, ...] = tuple(table_name for table_name, _ in _CONTENT_TABLE_INSERTS)
@@ -184,13 +163,12 @@ def _build_vocab_rows(target_version: str, artifact: BuildArtifact) -> list[tupl
     ]
 
 
-def _build_slot_and_candidate_rows(
+def _build_slot_rows(
     target_version: str,
     artifact: BuildArtifact,
-) -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
-    """Build parameter tuples for grammar_slots and slot_grammar_candidates."""
+) -> list[tuple[Any, ...]]:
+    """Build parameter tuples for grammar_slots."""
     slot_rows: list[tuple[Any, ...]] = []
-    candidate_rows: list[tuple[Any, ...]] = []
     for form in artifact.filled.forms:
         for pos, slot in enumerate(form.slots):
             slot_rows.append(
@@ -204,7 +182,6 @@ def _build_slot_and_candidate_rows(
                     slot.reading,
                     slot.lexeme_id,
                     Jsonb(slot.lexeme.model_dump()) if slot.lexeme is not None else None,
-                    slot.pool,
                     slot.vocab_pool_id,
                     slot.grammar_pool_id,
                     slot.alias,
@@ -218,9 +195,7 @@ def _build_slot_and_candidate_rows(
                     else None,
                 )
             )
-            for cand_id in slot.grammar_candidates or []:
-                candidate_rows.append((target_version, form.id, pos, cand_id))
-    return slot_rows, candidate_rows
+    return slot_rows
 
 
 def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _StagedRows:
@@ -249,16 +224,7 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         )
         for f in artifact.filled.forms
     ]
-    pool_rows = [
-        (target_version, p.id, p.role, Jsonb(p.constraints))
-        for p in artifact.filled.pools.values()
-    ]
-    pool_member_rows = [
-        (target_version, p.id, vid)
-        for p in artifact.filled.pools.values()
-        for vid in p.vocab_ids
-    ]
-    vocab_pools = artifact.filled.vocab_pools or {}
+    vocab_pools = artifact.filled.vocab_pools
     vocab_pool_rows = [
         (target_version, vp.id, vp.role, Jsonb(vp.constraints))
         for vp in vocab_pools.values()
@@ -268,7 +234,7 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         for vp in vocab_pools.values()
         for vid in vp.vocab_ids
     ]
-    grammar_pools = artifact.filled.grammar_pools or {}
+    grammar_pools = artifact.filled.grammar_pools
     grammar_pool_rows = [
         (target_version, gp.id, gp.role, Jsonb(gp.constraints), gp.bundle_id, gp.max_jlpt_level)
         for gp in grammar_pools.values()
@@ -278,21 +244,18 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         for gp in grammar_pools.values()
         for fid in gp.form_ids
     ]
-    slot_rows, candidate_rows = _build_slot_and_candidate_rows(target_version, artifact)
+    slot_rows = _build_slot_rows(target_version, artifact)
 
     return _StagedRows(
         rows_by_table={
             "vocab": _build_vocab_rows(target_version, artifact),
             "grammar_templates": template_rows,
             "grammar_forms": form_rows,
-            "candidate_pools": pool_rows,
-            "pool_members": pool_member_rows,
             "vocab_candidate_pools": vocab_pool_rows,
             "vocab_pool_members": vocab_pool_member_rows,
             "grammar_candidate_pools": grammar_pool_rows,
             "grammar_pool_members": grammar_pool_member_rows,
             "grammar_slots": slot_rows,
-            "slot_grammar_candidates": candidate_rows,
         }
     )
 

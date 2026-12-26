@@ -35,8 +35,8 @@ def populate_grammar_pools(
 
     Returns:
         Tuple of ``(updated_forms, grammar_pools)`` where each inflectable slot
-        receives ``grammar_pool_id`` (``None`` when zero forms match) and dual-written
-        ``grammar_candidates``, and ``grammar_pools`` contains all non-empty pools.
+        receives ``grammar_pool_id`` (``None`` when zero forms match), and
+        ``grammar_pools`` contains all non-empty pools.
     """
     by_role_bundle: dict[
         tuple[str, str], list[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]
@@ -57,7 +57,7 @@ def populate_grammar_pools(
         new_slots: list[ExpandedSlot] = []
         for slot in form.slots:
             if slot.role in ("Noun", "Verb", "Adjective", "Adverb") and slot.bundle_id:
-                pool_key = slot.vocab_pool_id or slot.pool
+                pool_key = slot.vocab_pool_id
                 slot_constraints = (
                     vocab_pools[pool_key].constraints
                     if pool_key and pool_key in vocab_pools
@@ -88,10 +88,7 @@ def populate_grammar_pools(
                         )
                 new_slots.append(
                     slot.model_copy(
-                        update={
-                            "grammar_pool_id": gp_id if matching else None,
-                            "grammar_candidates": matching,
-                        }
+                        update={"grammar_pool_id": gp_id if matching else None}
                     )
                 )
             else:

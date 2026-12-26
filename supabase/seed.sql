@@ -103,32 +103,6 @@ INSERT INTO content.grammar_templates (
     }'::jsonb
   );
 
-INSERT INTO content.candidate_pools (
-  dataset_version,
-  id,
-  role,
-  constraints
-) VALUES
-  ('seed-v1', 'noun[n|pn]', 'Noun', '{"valid_subtypes": ["n", "pn"]}'::jsonb),
-  ('seed-v1', 'noun[n]',    'Noun', '{"valid_subtypes": ["n"]}'::jsonb),
-  ('seed-v1', 'verb[any]',  'Verb', '{"transitivity": "any"}'::jsonb);
-
-INSERT INTO content.pool_members (
-  dataset_version,
-  pool_id,
-  vocab_id
-) VALUES
-  ('seed-v1', 'noun[n|pn]', 'ebec658463:noun'),
-  ('seed-v1', 'noun[n|pn]', '2dacb910b2:noun'),
-  ('seed-v1', 'noun[n|pn]', 'd727a76b22:noun'),
-  ('seed-v1', 'noun[n|pn]', '9f074820b1:noun'),
-  ('seed-v1', 'noun[n]',    'ebec658463:noun'),
-  ('seed-v1', 'noun[n]',    '2dacb910b2:noun'),
-  ('seed-v1', 'noun[n]',    '9f074820b1:noun'),
-  ('seed-v1', 'verb[any]',  'ada066edfd:verb'),
-  ('seed-v1', 'verb[any]',  '321963ed35:verb'),
-  ('seed-v1', 'verb[any]',  'ae0cc00f94:verb');
-
 INSERT INTO content.vocab_candidate_pools (
   dataset_version,
   id,
@@ -204,7 +178,6 @@ INSERT INTO content.grammar_slots (
   reading,
   lexeme_id,
   lexeme_inline,
-  pool_id,
   vocab_pool_id,
   grammar_pool_id,
   alias,
@@ -223,7 +196,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     NULL,
-    'noun[n|pn]',
     'noun[n|pn]',
     'noun[n|pn]@bare@N5',
     'bare',
@@ -247,7 +219,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     NULL,
-    NULL,
     ARRAY['particle']::text[],
     ARRAY[]::text[]
   ),
@@ -261,7 +232,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     NULL,
-    'noun[n]',
     'noun[n]',
     'noun[n]@bare@N5',
     'bare',
@@ -281,7 +251,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     'verb[any]',
-    'verb[any]',
     NULL,
     'ta',
     '{"shape": "attributive", "tense": "past", "polarity": "aff", "voice": "active"}'::jsonb,
@@ -297,7 +266,6 @@ INSERT INTO content.grammar_slots (
     'Fixed',
     'ほう',
     'ほう',
-    NULL,
     NULL,
     NULL,
     NULL,
@@ -323,7 +291,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     NULL,
-    NULL,
     ARRAY['particle']::text[],
     ARRAY[]::text[]
   ),
@@ -336,7 +303,6 @@ INSERT INTO content.grammar_slots (
     NULL,
     NULL,
     'e37a087c0f:adj',
-    NULL,
     NULL,
     NULL,
     NULL,
@@ -354,14 +320,5 @@ INSERT INTO content.grammar_pool_members (
 ) VALUES
   ('seed-v1', 'noun[n|pn]@bare@N5', 'n1-no-n2#n1=bare|n2=bare'),
   ('seed-v1', 'noun[n]@bare@N5',    'n1-no-n2#n1=bare|n2=bare');
-
-INSERT INTO content.slot_grammar_candidates (
-  dataset_version,
-  form_id,
-  position,
-  candidate_form_id
-) VALUES
-  ('seed-v1', 'n1-no-n2#n1=bare|n2=bare', 0, 'n1-no-n2#n1=bare|n2=bare'),
-  ('seed-v1', 'n1-no-n2#n1=bare|n2=bare', 2, 'n1-no-n2#n1=bare|n2=bare');
 
 COMMIT;

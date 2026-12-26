@@ -391,13 +391,11 @@ def _expand_inflectable_slot(
                 slot=ExpandedSlot(
                     id=slot.id,
                     role=slot.role,
-                    pool=pool_spec.vocab_pool_id,
                     vocab_pool_id=pool_spec.vocab_pool_id,
                     features=FeatureBundle.model_validate(eb.bundle),
                     bundle_id=eb.bundle_id,
                     alias=eb.alias,
                     quiz=quiz_list,
-                    grammar_candidates=[],
                 ),
                 constraints=pool_spec.constraints,
                 display_name=f"{slot_title}({eb.alias or eb.bundle_id})",
