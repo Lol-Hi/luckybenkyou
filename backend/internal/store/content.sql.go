@@ -76,6 +76,46 @@ func (q *Queries) ListCandidatePoolsByVersion(ctx context.Context, datasetVersio
 	return items, nil
 }
 
+const listGrammarCandidatePoolsByVersion = `-- name: ListGrammarCandidatePoolsByVersion :many
+SELECT
+  dataset_version,
+  id,
+  role,
+  constraints,
+  bundle_id,
+  max_jlpt_level
+FROM content.grammar_candidate_pools
+WHERE dataset_version = $1
+ORDER BY id ASC
+`
+
+func (q *Queries) ListGrammarCandidatePoolsByVersion(ctx context.Context, datasetVersion string) ([]ContentGrammarCandidatePool, error) {
+	rows, err := q.db.Query(ctx, listGrammarCandidatePoolsByVersion, datasetVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentGrammarCandidatePool{}
+	for rows.Next() {
+		var i ContentGrammarCandidatePool
+		if err := rows.Scan(
+			&i.DatasetVersion,
+			&i.ID,
+			&i.Role,
+			&i.Constraints,
+			&i.BundleID,
+			&i.MaxJlptLevel,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGrammarFormsByVersion = `-- name: ListGrammarFormsByVersion :many
 SELECT
   dataset_version,
@@ -118,6 +158,36 @@ func (q *Queries) ListGrammarFormsByVersion(ctx context.Context, datasetVersion 
 	return items, nil
 }
 
+const listGrammarPoolMembersByVersion = `-- name: ListGrammarPoolMembersByVersion :many
+SELECT
+  dataset_version,
+  grammar_pool_id,
+  candidate_form_id
+FROM content.grammar_pool_members
+WHERE dataset_version = $1
+ORDER BY grammar_pool_id ASC, candidate_form_id ASC
+`
+
+func (q *Queries) ListGrammarPoolMembersByVersion(ctx context.Context, datasetVersion string) ([]ContentGrammarPoolMember, error) {
+	rows, err := q.db.Query(ctx, listGrammarPoolMembersByVersion, datasetVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentGrammarPoolMember{}
+	for rows.Next() {
+		var i ContentGrammarPoolMember
+		if err := rows.Scan(&i.DatasetVersion, &i.GrammarPoolID, &i.CandidateFormID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGrammarSlotsByVersion = `-- name: ListGrammarSlotsByVersion :many
 SELECT
   dataset_version,
@@ -134,7 +204,9 @@ SELECT
   features,
   bundle_id,
   quiz_types,
-  excluded_distractors
+  excluded_distractors,
+  vocab_pool_id,
+  grammar_pool_id
 FROM content.grammar_slots
 WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC
@@ -165,6 +237,8 @@ func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion 
 			&i.BundleID,
 			&i.QuizTypes,
 			&i.ExcludedDistractors,
+			&i.VocabPoolID,
+			&i.GrammarPoolID,
 		); err != nil {
 			return nil, err
 		}
@@ -330,6 +404,72 @@ func (q *Queries) ListVocabByVersion(ctx context.Context, datasetVersion string)
 			&i.IsTransitive,
 			&i.IsIntransitive,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVocabCandidatePoolsByVersion = `-- name: ListVocabCandidatePoolsByVersion :many
+SELECT
+  dataset_version,
+  id,
+  role,
+  constraints
+FROM content.vocab_candidate_pools
+WHERE dataset_version = $1
+ORDER BY id ASC
+`
+
+func (q *Queries) ListVocabCandidatePoolsByVersion(ctx context.Context, datasetVersion string) ([]ContentVocabCandidatePool, error) {
+	rows, err := q.db.Query(ctx, listVocabCandidatePoolsByVersion, datasetVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentVocabCandidatePool{}
+	for rows.Next() {
+		var i ContentVocabCandidatePool
+		if err := rows.Scan(
+			&i.DatasetVersion,
+			&i.ID,
+			&i.Role,
+			&i.Constraints,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVocabPoolMembersByVersion = `-- name: ListVocabPoolMembersByVersion :many
+SELECT
+  dataset_version,
+  vocab_pool_id,
+  vocab_id
+FROM content.vocab_pool_members
+WHERE dataset_version = $1
+ORDER BY vocab_pool_id ASC, vocab_id ASC
+`
+
+func (q *Queries) ListVocabPoolMembersByVersion(ctx context.Context, datasetVersion string) ([]ContentVocabPoolMember, error) {
+	rows, err := q.db.Query(ctx, listVocabPoolMembersByVersion, datasetVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentVocabPoolMember{}
+	for rows.Next() {
+		var i ContentVocabPoolMember
+		if err := rows.Scan(&i.DatasetVersion, &i.VocabPoolID, &i.VocabID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

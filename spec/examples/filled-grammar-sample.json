@@ -20,6 +20,44 @@
       "vocab_ids": ["ada066edfd:verb", "321963ed35:verb"]
     }
   },
+  "vocab_pools": {
+    "noun[n|pn]": {
+      "id": "noun[n|pn]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n", "pn"] },
+      "vocab_ids": ["ebec658463:noun", "2dacb910b2:noun"]
+    },
+    "noun[n]": {
+      "id": "noun[n]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"] },
+      "vocab_ids": ["ebec658463:noun"]
+    },
+    "verb[any]": {
+      "id": "verb[any]",
+      "role": "Verb",
+      "constraints": { "transitivity": "any" },
+      "vocab_ids": ["ada066edfd:verb", "321963ed35:verb"]
+    }
+  },
+  "grammar_pools": {
+    "noun[n|pn]@bare@N5": {
+      "id": "noun[n|pn]@bare@N5",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n", "pn"] },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": ["n1-no-n2#n1=bare|n2=bare"]
+    },
+    "noun[n]@bare@N5": {
+      "id": "noun[n]@bare@N5",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"] },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": ["n1-no-n2#n1=bare|n2=bare"]
+    }
+  },
   "templates": [
     {
       "id": "n1-no-n2",
@@ -46,6 +84,8 @@
           "id": "n1",
           "role": "Noun",
           "pool": "noun[n|pn]",
+          "vocab_pool_id": "noun[n|pn]",
+          "grammar_pool_id": "noun[n|pn]@bare@N5",
           "features": { "shape": "bare" },
           "bundle_id": "bare",
           "alias": "bare",
@@ -64,6 +104,8 @@
           "id": "n2",
           "role": "Noun",
           "pool": "noun[n]",
+          "vocab_pool_id": "noun[n]",
+          "grammar_pool_id": "noun[n]@bare@N5",
           "features": { "shape": "bare" },
           "bundle_id": "bare",
           "alias": "bare",
@@ -88,6 +130,7 @@
           "id": "v1",
           "role": "Verb",
           "pool": "verb[any]",
+          "vocab_pool_id": "verb[any]",
           "features": {
             "shape": "attributive",
             "tense": "past",

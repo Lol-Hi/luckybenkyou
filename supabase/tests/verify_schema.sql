@@ -3,7 +3,7 @@
 
 BEGIN;
 
--- 1. Seed row counts > 0 across all 8 content tables
+-- 1. Seed row counts > 0 across all 12 content tables
 DO $$
 DECLARE
   v_count integer;
@@ -16,6 +16,10 @@ BEGIN
     'grammar_forms',
     'candidate_pools',
     'pool_members',
+    'vocab_candidate_pools',
+    'vocab_pool_members',
+    'grammar_candidate_pools',
+    'grammar_pool_members',
     'grammar_slots',
     'slot_grammar_candidates'
   ]
@@ -43,6 +47,10 @@ BEGIN
     'grammar_forms',
     'candidate_pools',
     'pool_members',
+    'vocab_candidate_pools',
+    'vocab_pool_members',
+    'grammar_candidate_pools',
+    'grammar_pool_members',
     'grammar_slots',
     'slot_grammar_candidates'
   ]
@@ -187,6 +195,13 @@ BEGIN
   SELECT content.prune_retired_versions(0) INTO v_pruned;
   IF v_pruned <> 1 THEN
     RAISE EXCEPTION 'Expected 1 retired version pruned, got %', v_pruned;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM content.vocab_candidate_pools WHERE dataset_version = 'seed-v1')
+    OR EXISTS (SELECT 1 FROM content.vocab_pool_members WHERE dataset_version = 'seed-v1')
+    OR EXISTS (SELECT 1 FROM content.grammar_candidate_pools WHERE dataset_version = 'seed-v1')
+    OR EXISTS (SELECT 1 FROM content.grammar_pool_members WHERE dataset_version = 'seed-v1') THEN
+    RAISE EXCEPTION 'Expected cascade delete to clear new pool tables for seed-v1';
   END IF;
 
   RESET ROLE;

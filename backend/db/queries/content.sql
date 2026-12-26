@@ -77,6 +77,46 @@ FROM content.pool_members
 WHERE dataset_version = $1
 ORDER BY pool_id ASC, vocab_id ASC;
 
+-- name: ListVocabCandidatePoolsByVersion :many
+SELECT
+  dataset_version,
+  id,
+  role,
+  constraints
+FROM content.vocab_candidate_pools
+WHERE dataset_version = $1
+ORDER BY id ASC;
+
+-- name: ListVocabPoolMembersByVersion :many
+SELECT
+  dataset_version,
+  vocab_pool_id,
+  vocab_id
+FROM content.vocab_pool_members
+WHERE dataset_version = $1
+ORDER BY vocab_pool_id ASC, vocab_id ASC;
+
+-- name: ListGrammarCandidatePoolsByVersion :many
+SELECT
+  dataset_version,
+  id,
+  role,
+  constraints,
+  bundle_id,
+  max_jlpt_level
+FROM content.grammar_candidate_pools
+WHERE dataset_version = $1
+ORDER BY id ASC;
+
+-- name: ListGrammarPoolMembersByVersion :many
+SELECT
+  dataset_version,
+  grammar_pool_id,
+  candidate_form_id
+FROM content.grammar_pool_members
+WHERE dataset_version = $1
+ORDER BY grammar_pool_id ASC, candidate_form_id ASC;
+
 -- name: ListGrammarSlotsByVersion :many
 SELECT
   dataset_version,
@@ -93,7 +133,9 @@ SELECT
   features,
   bundle_id,
   quiz_types,
-  excluded_distractors
+  excluded_distractors,
+  vocab_pool_id,
+  grammar_pool_id
 FROM content.grammar_slots
 WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC;

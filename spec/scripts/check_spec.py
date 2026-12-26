@@ -250,8 +250,19 @@ def check_filled_example(forms_spec: Dict[str, Any]) -> None:
         jsonschema.validate(instance=filled, schema=schema)
 
     pools = filled["pools"]
+    vocab_pools = filled.get("vocab_pools", {})
+    grammar_pools = filled.get("grammar_pools")
     template_ids = {t["id"] for t in filled["templates"]}
     form_ids = {f["id"] for f in filled["forms"]}
+
+    if grammar_pools is not None:
+        for gp_key, gp in grammar_pools.items():
+            if gp["id"] != gp_key:
+                fail(f"Grammar pool key {gp_key!r} != id {gp['id']!r}")
+            parse_bundle_id(forms_spec, gp["role"], gp["bundle_id"])
+            for cand in gp["form_ids"]:
+                if cand not in form_ids:
+                    fail(f"Grammar pool {gp_key!r} references unknown form {cand!r}")
 
     for form in filled["forms"]:
         fid = form["id"]
@@ -262,6 +273,25 @@ def check_filled_example(forms_spec: Dict[str, Any]) -> None:
             slot_ids.add(slot["id"])
             if "pool" in slot and slot["pool"] not in pools:
                 fail(f"Form {fid} slot {slot['id']} references unknown pool {slot['pool']}")
+            if "vocab_pool_id" in slot and slot["vocab_pool_id"] not in vocab_pools:
+                fail(
+                    f"Form {fid} slot {slot['id']} references unknown vocab_pool_id {slot['vocab_pool_id']}"
+                )
+            if "grammar_pool_id" in slot:
+                gp_id = slot["grammar_pool_id"]
+                if grammar_pools is None or gp_id not in grammar_pools:
+                    fail(
+                        f"Form {fid} slot {slot['id']} references unknown grammar_pool_id {gp_id!r}"
+                    )
+                gp = grammar_pools[gp_id]
+                if gp["role"] != slot["role"]:
+                    fail(
+                        f"Form {fid} slot {slot['id']} role {slot['role']!r} != grammar pool role {gp['role']!r}"
+                    )
+                if gp["bundle_id"] != slot.get("bundle_id"):
+                    fail(
+                        f"Form {fid} slot {slot['id']} bundle_id {slot.get('bundle_id')!r} != grammar pool bundle_id {gp['bundle_id']!r}"
+                    )
             if "features" in slot:
                 expected_bid = compute_bundle_id(forms_spec, slot["features"])
                 if slot.get("bundle_id") != expected_bid:

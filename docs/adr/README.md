@@ -8,7 +8,7 @@
 | [0004](0004-supabase-postgres.md) | Use Supabase Postgres with an isolated `content` schema | Accepted |
 | [0005](0005-runtime-conjugation-rule-table.md) | Conjugate at request time in Go from a shared rule table | Accepted |
 | [0006](0006-feature-bundles-and-template-syntax.md) | Use readable template aliases expanded into canonical feature bundles | Accepted |
-| [0007](0007-candidate-pools.md) | Deduplicate slot candidates into shared candidate pools | Accepted |
+| [0007](0007-candidate-pools.md) | Deduplicate slot candidates into shared candidate pools | Accepted (naming superseded by 0015) |
 | [0008](0008-dataset-versioning.md) | Version datasets atomically via staging and live promotion | Accepted |
 | [0009](0009-generated-data-out-of-git.md) | Keep generated pipeline data out of Git as build artifacts | Accepted |
 | [0010](0010-react-and-expo-clients.md) | Build web in React and mobile in React Native (Expo) | Accepted |
@@ -16,3 +16,4 @@
 | [0012](0012-contract-change-process.md) | Require ADR proposals before modifying `spec/` outside contract work | Accepted |
 | [0013](0013-hosting-and-deployment.md) | Host DB on Supabase (`ap-southeast-1`), API on Cloud Run (`asia-southeast1`), and web on Vercel | Superseded by 0014 |
 | [0014](0014-aws-lambda-backend-hosting.md) | Host Go API on AWS Lambda (`ap-southeast-1`) + Function URL for permanent zero-cost hosting | Accepted |
+| [0015](0015-grammar-candidate-pools.md) | Use symmetric `vocab_*` and `grammar_*` candidate pool tables and fields | Accepted |
