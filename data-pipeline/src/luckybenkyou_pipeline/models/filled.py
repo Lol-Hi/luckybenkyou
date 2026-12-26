@@ -36,6 +36,30 @@ class CandidatePool(BaseModel):
     vocab_ids: list[str]
 
 
+class VocabCandidatePool(BaseModel):
+    """Deduplicated pool of vocab IDs matching a role and constraint set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1)
+    role: InflectableRole
+    constraints: dict[str, Any]
+    vocab_ids: list[str]
+
+
+class GrammarCandidatePool(BaseModel):
+    """Deduplicated pool of nested grammar form IDs matching role, constraints, bundle, and JLPT."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1)
+    role: InflectableRole
+    constraints: dict[str, Any]
+    bundle_id: str = Field(min_length=1)
+    max_jlpt_level: JLPTLevel
+    form_ids: list[str]
+
+
 class TemplateMetadata(BaseModel):
     """Metadata preserved for each raw grammar template."""
 
@@ -83,6 +107,8 @@ class ExpandedSlot(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: SlotRole
     pool: str | None = Field(default=None, min_length=1)
+    vocab_pool_id: str | None = Field(default=None, min_length=1)
+    grammar_pool_id: str | None = Field(default=None, min_length=1)
     surface: str | None = Field(default=None, min_length=1)
     reading: str | None = Field(default=None, min_length=1)
     lexeme_id: str | None = Field(default=None, min_length=1)
@@ -134,5 +160,7 @@ class FilledGrammarOutput(BaseModel):
 
     spec_version: str = Field(min_length=1)
     pools: dict[str, CandidatePool]
+    vocab_pools: dict[str, VocabCandidatePool] | None = None
+    grammar_pools: dict[str, GrammarCandidatePool] | None = None
     templates: list[TemplateMetadata]
     forms: list[ExpandedGrammarForm]

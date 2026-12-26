@@ -18,15 +18,17 @@ erDiagram
     dataset_versions ||--o{ vocab : versions
     dataset_versions ||--o{ grammar_templates : versions
     dataset_versions ||--o{ grammar_forms : versions
-    dataset_versions ||--o{ candidate_pools : versions
+    dataset_versions ||--o{ vocab_candidate_pools : versions
+    dataset_versions ||--o{ grammar_candidate_pools : versions
     grammar_templates ||--o{ grammar_forms : expands_to
-    candidate_pools ||--o{ pool_members : contains
-    vocab ||--o{ pool_members : joins
+    vocab_candidate_pools ||--o{ vocab_pool_members : contains
+    vocab ||--o{ vocab_pool_members : joins
+    grammar_candidate_pools ||--o{ grammar_pool_members : contains
+    grammar_forms ||--o{ grammar_pool_members : joins
     grammar_forms ||--o{ grammar_slots : defines
     vocab ||--o{ grammar_slots : fixes_lexeme
-    candidate_pools ||--o{ grammar_slots : supplies
-    grammar_slots ||--o{ slot_grammar_candidates : nests
-    grammar_forms ||--o{ slot_grammar_candidates : candidate
+    vocab_candidate_pools ||--o{ grammar_slots : supplies_vocab
+    grammar_candidate_pools ||--o{ grammar_slots : supplies_grammar
 
     dataset_versions {
         text id PK
@@ -53,15 +55,27 @@ erDiagram
         text template_id FK
         text result_role
     }
-    candidate_pools {
+    vocab_candidate_pools {
         text dataset_version PK
         text id PK
         text role
     }
-    pool_members {
+    vocab_pool_members {
         text dataset_version PK
-        text pool_id PK,FK
+        text vocab_pool_id PK,FK
         text vocab_id PK,FK
+    }
+    grammar_candidate_pools {
+        text dataset_version PK
+        text id PK
+        text role
+        text bundle_id
+        text max_jlpt_level
+    }
+    grammar_pool_members {
+        text dataset_version PK
+        text grammar_pool_id PK,FK
+        text candidate_form_id PK,FK
     }
     grammar_slots {
         text dataset_version PK
@@ -70,20 +84,15 @@ erDiagram
         text slot_id UK
         text role
         text lexeme_id FK
-        text pool_id FK
-    }
-    slot_grammar_candidates {
-        text dataset_version PK
-        text form_id PK,FK
-        int position PK,FK
-        text candidate_form_id PK,FK
+        text vocab_pool_id FK
+        text grammar_pool_id FK
     }
 ```
-*Entity-relationship diagram of the versioned `content` schema tables and foreign-key relationships.*
+*Entity-relationship diagram of the versioned `content` schema tables and symmetric pool relationships.*
 
-- **Version Partitioning:** `dataset_versions` partitions all seven child tables via `dataset_version` with `ON DELETE CASCADE`.
+- **Version Partitioning:** `dataset_versions` partitions all child tables via `dataset_version` with `ON DELETE CASCADE`.
 - **Template Expansion:** Each `grammar_templates` row expands into `grammar_forms` with ordered `grammar_slots`.
-- **Slot Filling:** `grammar_slots` branch to `candidate_pools` (`pool_members`) for vocab or `slot_grammar_candidates` for nested forms.
+- **Slot Filling:** `grammar_slots` reference symmetric `vocab_candidate_pools` (`vocab_pool_members`) and `grammar_candidate_pools` (`grammar_pool_members`), while legacy `candidate_pools`, `pool_members`, and `slot_grammar_candidates` remain during the expand-and-contract transition.
 
 ## `content` Tables
 
@@ -98,18 +107,20 @@ Every child table includes `dataset_version` in its primary key and composite fo
 | `vocab` | Normalized OpenJLPT entries | Stores `reading`, `romaji`, and `meanings` for display and grading, while `noun_subtypes` and transitivity flags preserve linguistic constraints without re-parsing raw OpenJLPT tags. |
 | `grammar_templates` | Raw template metadata | Keeps display metadata (`written`, `description`) and the original `source` JSON so expanded forms stay traceable to their authored template. |
 | `grammar_forms` | Expanded form variants | Captures resolved output grammar (`result_head_slot`, `result_features`) so nesting logic knows how the whole pattern behaves inside another slot. |
-| `candidate_pools` | Shared vocab pools | Records the `constraints` JSON that generated the pool so pool membership remains self-describing and auditable. |
-| `pool_members` | Vocab membership in pools | Pure join table letting multiple slots share one vocab list instead of duplicating candidate rows per form. |
-| `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), and stores `quiz_types` and `excluded_distractors` to prevent ambiguous blanks. |
-| `slot_grammar_candidates` | Valid nested forms per slot | Precomputed join table of compatible child forms so runtime nesting stays fast without re-evaluating grammar rules. |
+| `vocab_candidate_pools` | Shared vocab pools | Records the `constraints` JSON that generated the pool so vocab pool membership remains self-describing and auditable. |
+| `vocab_pool_members` | Vocab membership in pools | Pure join table letting multiple slots share one vocab list instead of duplicating candidate rows per form. |
+| `grammar_candidate_pools` | Shared nested grammar pools | Records the `constraints` JSON that generated the pool so nested form membership remains self-describing and auditable. |
+| `grammar_pool_members` | Form membership in grammar pools | Pure join table letting multiple slots share one nested form list instead of duplicating `slot_grammar_candidates` rows per slot. |
+| `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), references `vocab_pool_id` and `grammar_pool_id`, and stores `quiz_types` and `excluded_distractors`. |
+| `candidate_pools`, `pool_members`, `slot_grammar_candidates` | Legacy expand-phase tables | Retained temporarily for dual-write compatibility during the [ADR 0015](adr/0015-grammar-candidate-pools.md) expand-and-contract rollout. |
 
 ### Indexes
 
 - **Enforce one live dataset (`dataset_versions_single_live_idx`):** Partial unique index (`WHERE status = 'live'`) guarantees at the database level that concurrent promotions can never leave two `live` versions active.
 - **Filter templates by JLPT level (`grammar_templates_version_jlpt_idx`):** Speeds up version-scoped queries and audits by `jlpt_level` without scanning every template in the dataset.
 - **Look up forms per template (`grammar_forms_version_template_idx`):** Indexes the `grammar_templates` foreign key so querying expanded variants for a template—or cascading deletes—avoids full table scans.
-- **Reverse-index vocab membership (`pool_members_version_vocab_idx`):** Indexes the non-leading `vocab_id` foreign key so Postgres can find all pools containing a word and cascade `vocab` deletes efficiently.
-- **Reverse-index nested candidates (`slot_grammar_candidates_version_candidate_idx`):** Indexes the non-leading `candidate_form_id` foreign key so Postgres can enforce referential integrity and cascade `grammar_forms` deletes without scanning all links.
+- **Reverse-index vocab membership (`vocab_pool_members_version_vocab_idx`):** Indexes the non-leading `vocab_id` foreign key so Postgres can find all vocab pools containing a word and cascade `vocab` deletes efficiently.
+- **Reverse-index nested grammar membership (`grammar_pool_members_version_form_idx`):** Indexes the non-leading `candidate_form_id` foreign key so Postgres can enforce referential integrity and cascade `grammar_forms` deletes without scanning all links.
 
 ## Atomic Dataset Promotion & Pruning
 
@@ -127,7 +138,7 @@ Both lifecycle functions run with `SET search_path = content, pg_temp` and execu
 - [`supabase/seed.sql`](../supabase/seed.sql) loads `'seed-v1'` (`live`) with 10 N5 vocab items and 2 grammar templates (`n1-no-n2`, `v-hou-ga-ii`), matching [`spec/examples/filled-grammar-sample.json`](../spec/examples/filled-grammar-sample.json).
 - [`supabase/tests/verify_schema.sql`](../supabase/tests/verify_schema.sql) runs inside a single `BEGIN ... ROLLBACK` transaction so it can test live Postgres constraints, permissions, and destructive lifecycle operations without dirtying seed data:
   1. **Seed completeness:** Asserts every `content.*` table has rows after `supabase db reset`.
-  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 8 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
+  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 12 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
   3. **PostgREST role isolation:** Verifies `anon` and `authenticated` cannot `SELECT` from `content.vocab`.
   4. **Atomic promotion & single-live index:** Confirms direct insertion of a second `'live'` row fails, promoting `'test-v2'` retires `'seed-v1'` atomically, and invalid promotions (missing, retired, or already-live IDs) raise errors.
   5. **Cascade pruning:** Verifies `content.prune_retired_versions(0)` deletes retired versions and cascades cleanly to child tables.

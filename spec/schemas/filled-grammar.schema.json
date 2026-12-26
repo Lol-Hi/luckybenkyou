@@ -14,6 +14,14 @@
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/CandidatePool" }
     },
+    "vocab_pools": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/VocabCandidatePool" }
+    },
+    "grammar_pools": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/GrammarCandidatePool" }
+    },
     "templates": {
       "type": "array",
       "items": { "$ref": "#/$defs/TemplateMetadata" }
@@ -25,6 +33,10 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "JLPTLevel": {
+      "type": "string",
+      "enum": ["N5", "N4", "N3", "N2", "N1"]
+    },
     "InflectableRole": {
       "type": "string",
       "enum": ["Noun", "Verb", "Adjective", "Adverb"]
@@ -54,6 +66,38 @@
         "role": { "$ref": "#/$defs/InflectableRole" },
         "constraints": { "type": "object" },
         "vocab_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "VocabCandidatePool": {
+      "type": "object",
+      "required": ["id", "role", "constraints", "vocab_ids"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/InflectableRole" },
+        "constraints": { "type": "object" },
+        "vocab_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "GrammarCandidatePool": {
+      "type": "object",
+      "required": ["id", "role", "constraints", "bundle_id", "max_jlpt_level", "form_ids"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/InflectableRole" },
+        "constraints": { "type": "object" },
+        "bundle_id": { "type": "string", "minLength": 1 },
+        "max_jlpt_level": { "$ref": "#/$defs/JLPTLevel" },
+        "form_ids": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
@@ -95,6 +139,8 @@
         "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
         "role": { "$ref": "#/$defs/SlotRole" },
         "pool": { "type": "string", "minLength": 1 },
+        "vocab_pool_id": { "type": "string", "minLength": 1 },
+        "grammar_pool_id": { "type": "string", "minLength": 1 },
         "surface": { "type": "string", "minLength": 1 },
         "reading": { "type": "string", "minLength": 1 },
         "lexeme_id": { "type": "string", "minLength": 1 },

@@ -26,6 +26,15 @@ type ContentDatasetVersion struct {
 	PromotedAt    pgtype.Timestamptz `json:"promoted_at"`
 }
 
+type ContentGrammarCandidatePool struct {
+	DatasetVersion string `json:"dataset_version"`
+	ID             string `json:"id"`
+	Role           string `json:"role"`
+	Constraints    []byte `json:"constraints"`
+	BundleID       string `json:"bundle_id"`
+	MaxJlptLevel   string `json:"max_jlpt_level"`
+}
+
 type ContentGrammarForm struct {
 	DatasetVersion string      `json:"dataset_version"`
 	ID             string      `json:"id"`
@@ -34,6 +43,12 @@ type ContentGrammarForm struct {
 	ResultRole     string      `json:"result_role"`
 	ResultHeadSlot pgtype.Text `json:"result_head_slot"`
 	ResultFeatures []byte      `json:"result_features"`
+}
+
+type ContentGrammarPoolMember struct {
+	DatasetVersion  string `json:"dataset_version"`
+	GrammarPoolID   string `json:"grammar_pool_id"`
+	CandidateFormID string `json:"candidate_form_id"`
 }
 
 type ContentGrammarSlot struct {
@@ -52,6 +67,8 @@ type ContentGrammarSlot struct {
 	BundleID            pgtype.Text `json:"bundle_id"`
 	QuizTypes           []string    `json:"quiz_types"`
 	ExcludedDistractors []string    `json:"excluded_distractors"`
+	VocabPoolID         pgtype.Text `json:"vocab_pool_id"`
+	GrammarPoolID       pgtype.Text `json:"grammar_pool_id"`
 }
 
 type ContentGrammarTemplate struct {
@@ -92,4 +109,17 @@ type ContentVocab struct {
 	NounSubtypes   []string    `json:"noun_subtypes"`
 	IsTransitive   pgtype.Bool `json:"is_transitive"`
 	IsIntransitive pgtype.Bool `json:"is_intransitive"`
+}
+
+type ContentVocabCandidatePool struct {
+	DatasetVersion string `json:"dataset_version"`
+	ID             string `json:"id"`
+	Role           string `json:"role"`
+	Constraints    []byte `json:"constraints"`
+}
+
+type ContentVocabPoolMember struct {
+	DatasetVersion string `json:"dataset_version"`
+	VocabPoolID    string `json:"vocab_pool_id"`
+	VocabID        string `json:"vocab_id"`
 }
