@@ -249,20 +249,18 @@ def check_filled_example(forms_spec: Dict[str, Any]) -> None:
     if jsonschema is not None:
         jsonschema.validate(instance=filled, schema=schema)
 
-    pools = filled["pools"]
-    vocab_pools = filled.get("vocab_pools", {})
-    grammar_pools = filled.get("grammar_pools")
+    vocab_pools = filled["vocab_pools"]
+    grammar_pools = filled["grammar_pools"]
     template_ids = {t["id"] for t in filled["templates"]}
     form_ids = {f["id"] for f in filled["forms"]}
 
-    if grammar_pools is not None:
-        for gp_key, gp in grammar_pools.items():
-            if gp["id"] != gp_key:
-                fail(f"Grammar pool key {gp_key!r} != id {gp['id']!r}")
-            parse_bundle_id(forms_spec, gp["role"], gp["bundle_id"])
-            for cand in gp["form_ids"]:
-                if cand not in form_ids:
-                    fail(f"Grammar pool {gp_key!r} references unknown form {cand!r}")
+    for gp_key, gp in grammar_pools.items():
+        if gp["id"] != gp_key:
+            fail(f"Grammar pool key {gp_key!r} != id {gp['id']!r}")
+        parse_bundle_id(forms_spec, gp["role"], gp["bundle_id"])
+        for cand in gp["form_ids"]:
+            if cand not in form_ids:
+                fail(f"Grammar pool {gp_key!r} references unknown form {cand!r}")
 
     for form in filled["forms"]:
         fid = form["id"]
@@ -271,15 +269,13 @@ def check_filled_example(forms_spec: Dict[str, Any]) -> None:
         slot_ids: Set[str] = set()
         for slot in form["slots"]:
             slot_ids.add(slot["id"])
-            if "pool" in slot and slot["pool"] not in pools:
-                fail(f"Form {fid} slot {slot['id']} references unknown pool {slot['pool']}")
             if "vocab_pool_id" in slot and slot["vocab_pool_id"] not in vocab_pools:
                 fail(
                     f"Form {fid} slot {slot['id']} references unknown vocab_pool_id {slot['vocab_pool_id']}"
                 )
             if "grammar_pool_id" in slot:
                 gp_id = slot["grammar_pool_id"]
-                if grammar_pools is None or gp_id not in grammar_pools:
+                if gp_id not in grammar_pools:
                     fail(
                         f"Form {fid} slot {slot['id']} references unknown grammar_pool_id {gp_id!r}"
                     )
@@ -298,9 +294,6 @@ def check_filled_example(forms_spec: Dict[str, Any]) -> None:
                     fail(
                         f"Form {fid} slot {slot['id']} bundle_id={slot.get('bundle_id')} != {expected_bid}"
                     )
-            for cand in slot.get("grammar_candidates", []):
-                if cand not in form_ids:
-                    fail(f"Form {fid} slot {slot['id']} references unknown candidate {cand}")
         res = form["result"]
         if "head" in res and res["head"] not in slot_ids:
             fail(f"Form {fid} result.head={res['head']} not in slot IDs")

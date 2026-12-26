@@ -25,17 +25,6 @@ class FeatureBundle(BaseModel):
     desire: Literal["none", "tai"] | None = None
 
 
-class CandidatePool(BaseModel):
-    """Deduplicated pool of vocab IDs matching a role and constraint set."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: str = Field(min_length=1)
-    role: InflectableRole
-    constraints: dict[str, Any]
-    vocab_ids: list[str]
-
-
 class VocabCandidatePool(BaseModel):
     """Deduplicated pool of vocab IDs matching a role and constraint set."""
 
@@ -89,7 +78,8 @@ class ExpandedSlot(BaseModel):
     Attributes:
         id: Slot identifier within the form.
         role: Grammatical role of the slot.
-        pool: Candidate pool ID for inflectable slots.
+        vocab_pool_id: Vocab candidate pool ID for inflectable slots.
+        grammar_pool_id: Shared grammar candidate pool ID valid to fill this slot.
         surface: Fixed surface text for ``Particle`` or ``Fixed`` surface slots.
         reading: Kana reading for ``Particle`` or ``Fixed`` surface slots.
         lexeme_id: Referenced vocab ID for ``Fixed`` lexeme slots found in vocab.
@@ -99,14 +89,12 @@ class ExpandedSlot(BaseModel):
         alias: Matching alias expression from ``spec/forms.yaml``, if any.
         quiz: Quiz types enabled for this slot.
         excluded_distractors: Particle surfaces from sibling forms to exclude.
-        grammar_candidates: Nested form IDs valid to fill this slot.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: SlotRole
-    pool: str | None = Field(default=None, min_length=1)
     vocab_pool_id: str | None = Field(default=None, min_length=1)
     grammar_pool_id: str | None = Field(default=None, min_length=1)
     surface: str | None = Field(default=None, min_length=1)
@@ -118,7 +106,6 @@ class ExpandedSlot(BaseModel):
     alias: str | None = Field(default=None, min_length=1)
     quiz: list[QuizType] = Field(default_factory=list)
     excluded_distractors: list[str] | None = None
-    grammar_candidates: list[str] | None = None
 
 
 class ExpandedResult(BaseModel):
@@ -159,8 +146,7 @@ class FilledGrammarOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     spec_version: str = Field(min_length=1)
-    pools: dict[str, CandidatePool]
-    vocab_pools: dict[str, VocabCandidatePool] | None = None
-    grammar_pools: dict[str, GrammarCandidatePool] | None = None
+    vocab_pools: dict[str, VocabCandidatePool]
+    grammar_pools: dict[str, GrammarCandidatePool]
     templates: list[TemplateMetadata]
     forms: list[ExpandedGrammarForm]

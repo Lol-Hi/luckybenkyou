@@ -10,7 +10,6 @@ from typing import Any
 import jsonschema
 
 from luckybenkyou_pipeline.models.filled import (
-    CandidatePool,
     ExpandedGrammarForm,
     ExpandedSlot,
     FilledGrammarOutput,
@@ -235,20 +234,13 @@ def _validate_bundle_against_role_shapes(
         )
 
 
-def _validate_pools(
-    pools: dict[str, CandidatePool],
-    vocab_pools: dict[str, VocabCandidatePool] | None,
+def _validate_vocab_pools(
+    vocab_pools: dict[str, VocabCandidatePool],
     vocab_ids: set[str] | None,
 ) -> None:
     if vocab_ids is None:
         return
-    for pool in pools.values():
-        missing = set(pool.vocab_ids) - vocab_ids
-        if missing:
-            raise ValidationIssueError(
-                f"Pool {pool.id!r} references unknown vocab_ids: {sorted(missing)[:5]}"
-            )
-    for vpool in (vocab_pools or {}).values():
+    for vpool in vocab_pools.values():
         missing = set(vpool.vocab_ids) - vocab_ids
         if missing:
             raise ValidationIssueError(
@@ -336,14 +328,8 @@ def _validate_slot_bundle_id(
 def _validate_particle_slot(
     form_id: str,
     slot: ExpandedSlot,
-    form_ids: set[str],
     spec: LoadedSpec,
 ) -> None:
-    for cand in slot.grammar_candidates or []:
-        if cand not in form_ids:
-            raise ValidationIssueError(
-                f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
-            )
     _validate_slot_bundle_id(spec, form_id, slot)
 
 
@@ -369,28 +355,18 @@ def _validate_inflectable_slot(
     form_id: str,
     outer_level: str,
     slot: ExpandedSlot,
-    pools: dict[str, CandidatePool],
-    vocab_pools: dict[str, VocabCandidatePool] | None,
-    grammar_pools: dict[str, GrammarCandidatePool] | None,
-    form_ids: set[str],
+    vocab_pools: dict[str, VocabCandidatePool],
+    grammar_pools: dict[str, GrammarCandidatePool],
     spec: LoadedSpec,
 ) -> None:
-    if slot.pool is not None and slot.pool not in pools:
-        raise ValidationIssueError(
-            f"Form {form_id!r} slot {slot.id!r} references unknown pool {slot.pool!r}"
-        )
-    if (
-        slot.vocab_pool_id is not None
-        and vocab_pools is not None
-        and slot.vocab_pool_id not in vocab_pools
-    ):
+    if slot.vocab_pool_id is not None and slot.vocab_pool_id not in vocab_pools:
         raise ValidationIssueError(
             f"Form {form_id!r} slot {slot.id!r} references unknown "
             f"vocab_pool_id {slot.vocab_pool_id!r}"
         )
     _validate_slot_bundle_id(spec, form_id, slot)
     if slot.grammar_pool_id is not None:
-        if grammar_pools is None or slot.grammar_pool_id not in grammar_pools:
+        if slot.grammar_pool_id not in grammar_pools:
             raise ValidationIssueError(
                 f"Form {form_id!r} slot {slot.id!r} references unknown "
                 f"grammar_pool_id {slot.grammar_pool_id!r}"
@@ -406,31 +382,24 @@ def _validate_inflectable_slot(
                 f"Form {form_id!r} slot {slot.id!r} grammar_pool_id {slot.grammar_pool_id!r} "
                 f"exceeds outer JLPT level {outer_level}"
             )
-    for cand in slot.grammar_candidates or []:
-        if cand not in form_ids:
-            raise ValidationIssueError(
-                f"Form {form_id!r} slot {slot.id!r} references unknown candidate {cand!r}"
-            )
 
 
 def _validate_slot(
     form_id: str,
     outer_level: str,
     slot: ExpandedSlot,
-    pools: dict[str, CandidatePool],
-    vocab_pools: dict[str, VocabCandidatePool] | None,
-    grammar_pools: dict[str, GrammarCandidatePool] | None,
-    form_ids: set[str],
+    vocab_pools: dict[str, VocabCandidatePool],
+    grammar_pools: dict[str, GrammarCandidatePool],
     vocab_ids: set[str] | None,
     spec: LoadedSpec,
 ) -> None:
     if slot.role == "Particle":
-        _validate_particle_slot(form_id, slot, form_ids, spec)
+        _validate_particle_slot(form_id, slot, spec)
     elif slot.role == "Fixed":
         _validate_fixed_slot(form_id, slot, vocab_ids, spec)
     else:
         _validate_inflectable_slot(
-            form_id, outer_level, slot, pools, vocab_pools, grammar_pools, form_ids, spec
+            form_id, outer_level, slot, vocab_pools, grammar_pools, spec
         )
 
 
@@ -438,7 +407,6 @@ def _validate_form(
     form: ExpandedGrammarForm,
     output: FilledGrammarOutput,
     template_levels: dict[str, str],
-    form_ids: set[str],
     vocab_ids: set[str] | None,
     spec: LoadedSpec,
 ) -> None:
@@ -457,10 +425,8 @@ def _validate_form(
             form.id,
             outer_level,
             slot,
-            output.pools,
             output.vocab_pools,
             output.grammar_pools,
-            form_ids,
             vocab_ids,
             spec,
         )
@@ -523,7 +489,7 @@ def validate_filled_output(
         )
 
     vocab_ids: set[str] | None = {v.id for v in vocab} if vocab is not None else None
-    _validate_pools(output.pools, output.vocab_pools, vocab_ids)
+    _validate_vocab_pools(output.vocab_pools, vocab_ids)
 
     template_levels = {t.id: t.jlpt_level for t in output.templates}
     forms_by_id: dict[str, ExpandedGrammarForm] = {}
@@ -533,8 +499,7 @@ def validate_filled_output(
         forms_by_id[form.id] = form
 
     _validate_grammar_pools(output.grammar_pools, forms_by_id, template_levels, spec)
-    form_ids = set(forms_by_id)
     for form in output.forms:
-        _validate_form(form, output, template_levels, form_ids, vocab_ids, spec)
+        _validate_form(form, output, template_levels, vocab_ids, spec)
 
     return output

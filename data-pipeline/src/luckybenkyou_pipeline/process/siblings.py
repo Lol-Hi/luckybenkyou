@@ -17,7 +17,7 @@ def _slot_signature(slot: ExpandedSlot) -> tuple[object, ...]:
     )
     return (
         slot.role,
-        slot.pool,
+        slot.vocab_pool_id,
         slot.surface,
         slot.reading,
         slot.lexeme_id,

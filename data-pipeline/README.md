@@ -72,7 +72,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
-- Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`, while dual-writing legacy tables during transition).
+- Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
 - Loads versioned staging datasets into Postgres and promotes them atomically after invariant checks.
 

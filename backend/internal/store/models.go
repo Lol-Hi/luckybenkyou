@@ -8,13 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type ContentCandidatePool struct {
-	DatasetVersion string `json:"dataset_version"`
-	ID             string `json:"id"`
-	Role           string `json:"role"`
-	Constraints    []byte `json:"constraints"`
-}
-
 type ContentDatasetVersion struct {
 	ID            string             `json:"id"`
 	Status        string             `json:"status"`
@@ -61,7 +54,6 @@ type ContentGrammarSlot struct {
 	Reading             pgtype.Text `json:"reading"`
 	LexemeID            pgtype.Text `json:"lexeme_id"`
 	LexemeInline        []byte      `json:"lexeme_inline"`
-	PoolID              pgtype.Text `json:"pool_id"`
 	Alias               pgtype.Text `json:"alias"`
 	Features            []byte      `json:"features"`
 	BundleID            pgtype.Text `json:"bundle_id"`
@@ -79,19 +71,6 @@ type ContentGrammarTemplate struct {
 	Topics         []string `json:"topics"`
 	Description    string   `json:"description"`
 	Source         []byte   `json:"source"`
-}
-
-type ContentPoolMember struct {
-	DatasetVersion string `json:"dataset_version"`
-	PoolID         string `json:"pool_id"`
-	VocabID        string `json:"vocab_id"`
-}
-
-type ContentSlotGrammarCandidate struct {
-	DatasetVersion  string `json:"dataset_version"`
-	FormID          string `json:"form_id"`
-	Position        int32  `json:"position"`
-	CandidateFormID string `json:"candidate_form_id"`
 }
 
 type ContentVocab struct {

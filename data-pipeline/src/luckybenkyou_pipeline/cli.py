@@ -186,7 +186,8 @@ def cmd_build(
     summary = artifact.manifest()["summary"]
     typer.echo(
         f"Built dataset: {summary['vocab_count']} vocab, {summary['template_count']} templates, "
-        f"{summary['form_count']} forms, {summary['pool_count']} pools"
+        f"{summary['form_count']} forms, {summary['vocab_pool_count']} vocab pools, "
+        f"{summary['grammar_pool_count']} grammar pools"
     )
 
 
