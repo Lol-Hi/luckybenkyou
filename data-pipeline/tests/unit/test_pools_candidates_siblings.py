@@ -2,11 +2,11 @@ import json
 from pathlib import Path
 
 from luckybenkyou_pipeline.models.template import GrammarTemplate
-from luckybenkyou_pipeline.process.candidates import populate_grammar_candidates
 from luckybenkyou_pipeline.process.expand import expand_templates
-from luckybenkyou_pipeline.process.pools import build_candidate_pools
+from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
 from luckybenkyou_pipeline.process.vocab import normalize_vocab
+from luckybenkyou_pipeline.process.vocab_pools import build_vocab_pools
 from luckybenkyou_pipeline.spec import load_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -18,12 +18,12 @@ def _load_templates() -> list[GrammarTemplate]:
     return [GrammarTemplate.model_validate(t) for t in raw]
 
 
-def test_build_candidate_pools_deduplicates_and_filters_correctly() -> None:
+def test_build_vocab_pools_deduplicates_and_filters_correctly() -> None:
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     vocab = normalize_vocab(raw_vocab)
     templates = _load_templates()
 
-    pools = build_candidate_pools(templates, vocab)
+    pools = build_vocab_pools(templates, vocab)
 
     assert set(pools.keys()) == {"noun[n|pn]", "noun[n]", "verb[vt]", "verb[any]", "adj[any]"}
 
@@ -46,34 +46,62 @@ def test_build_candidate_pools_deduplicates_and_filters_correctly() -> None:
     assert "ada066edfd:verb" in pools["verb[any]"].vocab_ids
 
 
-def test_populate_grammar_candidates_is_feature_aware() -> None:
+def test_populate_grammar_pools_deduplicates_dual_writes_and_bounds_jlpt() -> None:
     spec = load_spec(REPO_ROOT / "spec")
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     vocab = normalize_vocab(raw_vocab)
     templates = _load_templates()
 
-    pools = build_candidate_pools(templates, vocab)
+    pools = build_vocab_pools(templates, vocab)
     forms = expand_templates(templates, vocab, spec)
-    populated = populate_grammar_candidates(forms, pools)
+    template_levels = {t.id: t.jlpt_level for t in templates}
+    populated, grammar_pools = populate_grammar_pools(forms, pools, template_levels)
     by_id = {f.id: f for f in populated}
 
     # n1-no-n2#n1=bare|n2=bare has bare result; n1-no-n2#n1=bare|n2=pred.nonpast.aff.plain does NOT
     no_bare = by_id["n1-no-n2#n1=bare|n2=bare"]
+    assert no_bare.slots[0].grammar_pool_id == "noun[n|pn]@bare@N5"
+    assert no_bare.slots[2].grammar_pool_id == "noun[n]@bare@N5"
     n1_cands = set(no_bare.slots[0].grammar_candidates or [])
     assert "n1-no-n2#n1=bare|n2=bare" in n1_cands
     assert "n1-wa-n2#n1=bare|n2=bare" in n1_cands
     assert "n1-no-n2#n1=bare|n2=pred.nonpast.aff.plain" not in n1_cands
     assert "n1-wa-n2#n1=bare|n2=pred.nonpast.aff.plain" not in n1_cands
 
-    # v-hou-ga-ii v1 requires attr.past.aff.active; n1-wo-v1 produces pred.past.aff.plain -> none
+    # Deduplication across templates sharing (role, constraints, bundle_id, max_jlpt_level)
+    wa_bare = by_id["n1-wa-n2#n1=bare|n2=bare"]
+    assert wa_bare.slots[0].grammar_pool_id == "noun[n|pn]@bare@N5"
+
+    # v-hou-ga-ii v1 requires attr.past.aff.active -> empty -> grammar_pool_id is None
     v_hou = by_id["v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite"]
+    assert v_hou.slots[0].grammar_pool_id is None
     assert v_hou.slots[0].grammar_candidates == []
 
     # n1-wa-adj1 adj1 matches v-hou-ga-ii with identical bundle_id
     wa_adj_polite = by_id["n1-wa-adj1#n1=bare|adj1=pred.nonpast.aff.polite"]
+    assert wa_adj_polite.slots[2].grammar_pool_id == "adj[any]@pred.nonpast.aff.polite@N5"
     adj1_cands = set(wa_adj_polite.slots[2].grammar_candidates or [])
     assert "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.polite" in adj1_cands
     assert "v-hou-ga-ii#v1=attr.past.aff.active|ii=pred.nonpast.aff.plain" not in adj1_cands
+
+    # Dual-write parity: every inflectable slot's grammar_candidates matches its pool
+    for form in populated:
+        for slot in form.slots:
+            if slot.grammar_pool_id is not None:
+                assert slot.grammar_candidates == grammar_pools[slot.grammar_pool_id].form_ids
+            elif slot.role in ("Noun", "Verb", "Adjective", "Adverb"):
+                assert slot.grammar_candidates == []
+
+    # JLPT boundary: N4 outer slot includes N5 & N4 forms; N5 outer slot excludes N4 forms
+    n4_tmpl = templates[3].model_copy(update={"id": "n4-no-n2", "jlpt_level": "N4"})
+    all_templates = [*templates, n4_tmpl]
+    all_pools = build_vocab_pools(all_templates, vocab)
+    all_forms = expand_templates(all_templates, vocab, spec)
+    all_levels = {t.id: t.jlpt_level for t in all_templates}
+    _, bounded_gps = populate_grammar_pools(all_forms, all_pools, all_levels)
+    assert "n4-no-n2#n1=bare|n2=bare" not in bounded_gps["noun[n]@bare@N5"].form_ids
+    assert "n4-no-n2#n1=bare|n2=bare" in bounded_gps["noun[n]@bare@N4"].form_ids
+    assert "n1-no-n2#n1=bare|n2=bare" in bounded_gps["noun[n]@bare@N4"].form_ids
 
 
 def test_populate_excluded_distractors_detects_particle_siblings() -> None:

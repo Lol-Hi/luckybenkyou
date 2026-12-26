@@ -119,6 +119,51 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 (test_version,),
             ).fetchone()
             assert reader_cands is not None and reader_cands[0] > 0
+
+            reader_vp = conn.execute(
+                "SELECT count(*) FROM content.vocab_candidate_pools "
+                "WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert reader_vp is not None and reader_vp[0] == len(
+                artifact.filled.vocab_pools or {}
+            )
+
+            reader_vpm = conn.execute(
+                "SELECT count(*) FROM content.vocab_pool_members "
+                "WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            expected_vpm = sum(
+                len(vp.vocab_ids) for vp in (artifact.filled.vocab_pools or {}).values()
+            )
+            assert reader_vpm is not None and reader_vpm[0] == expected_vpm
+
+            reader_gp = conn.execute(
+                "SELECT count(*) FROM content.grammar_candidate_pools "
+                "WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            assert reader_gp is not None and reader_gp[0] == len(
+                artifact.filled.grammar_pools or {}
+            )
+
+            reader_gpm = conn.execute(
+                "SELECT count(*) FROM content.grammar_pool_members "
+                "WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchone()
+            expected_gpm = sum(
+                len(gp.form_ids) for gp in (artifact.filled.grammar_pools or {}).values()
+            )
+            assert reader_gpm is not None and reader_gpm[0] == expected_gpm
+
+            linked_slots = conn.execute(
+                "SELECT count(*) FROM content.grammar_slots "
+                "WHERE dataset_version = %s AND grammar_pool_id IS NOT NULL",
+                (test_version,),
+            ).fetchone()
+            assert linked_slots is not None and linked_slots[0] > 0
     finally:
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute(
