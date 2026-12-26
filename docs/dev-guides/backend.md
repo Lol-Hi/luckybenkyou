@@ -64,9 +64,15 @@ classDiagram
         +Bundle: Bundle
         +QuizTypes: []string
     }
-    class Pool {
+    class VocabPool {
         +ID: string
         +VocabIDs: []string
+    }
+    class GrammarPool {
+        +ID: string
+        +BundleID: string
+        +MaxJLPTLevel: string
+        +FormIDs: []string
     }
     class Vocab {
         +ID: string
@@ -84,16 +90,17 @@ classDiagram
     }
     Snapshot "1" --> "*" Form : Forms
     Snapshot "1" --> "*" Vocab : VocabByID
-    Snapshot "1" --> "*" Pool : Pools
+    Snapshot "1" --> "*" VocabPool : VocabPools
+    Snapshot "1" --> "*" GrammarPool : GrammarPools
     Snapshot "1" --> "*" Template : TemplatesByID
     Snapshot "1" --> "*" Particle : Particles
     Form "1" --> "*" Slot : Slots
 ```
 *In-memory `Snapshot` domain graph stored inside `content.Manager`.*
 
-- **Pre-indexed lookups (`Snapshot` & `Pool`):** Group forms by JLPT level and word pools by ID so quiz generation needs no runtime scans or database queries.
+- **Pre-indexed lookups (`Snapshot`, `VocabPool`, `GrammarPool`):** Group forms by JLPT level, word pools by ID, and nested grammar pools by `(role, constraints, bundle_id, max_jlpt_level)` so quiz generation needs no runtime scans or database queries.
 - **Validated sentence templates (`Form` & `Slot`):** Store pre-parsed conjugation bundles and quiz eligibility so invalid rules never reach `generator`.
-- **Omitted fields:** The diagram omits lookup maps (`FormsByLevel`, `FormsByID`), `InlineLexeme`, and leaf metadata fields (`Topics`, `Levels`, `Alias`, `ExcludedDistractors`, `GrammarCandidates`) for readability.
+- **Omitted fields:** The diagram omits lookup maps (`FormsByLevel`, `FormsByID`), `InlineLexeme`, and leaf metadata fields for readability.
 
 ### Startup & Snapshot Reload Lifecycle
 
@@ -335,3 +342,4 @@ For exact run commands, see [Testing & Verification in README.md](../../backend/
 | `BE-05` | Serve `/v1/health`, `/v1/meta`, and `/v1/quizzes` ([diagram](#quiz-request-lifecycle)) | [`internal/api/server.go`](../../backend/internal/api/server.go) | WP5 |
 | `BE-06` | Run local HTTP server (`cmd/api`) with background polling ([diagram](#startup--snapshot-reload-lifecycle)) | [`cmd/api/main.go`](../../backend/cmd/api/main.go) | WP5 |
 | `BE-07` | Run AWS Lambda entrypoint (`cmd/lambda`) with lazy snapshot refresh ([diagram](#local-vs-serverless-entrypoints)) | [`cmd/lambda/main.go`](../../backend/cmd/lambda/main.go) | #3 |
+| `BE-08` | Load symmetric `VocabPool` and `GrammarPool` tables with cached `(vocabPoolID, bundleID)` validation | [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go) | #44 |

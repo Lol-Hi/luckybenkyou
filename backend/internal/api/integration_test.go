@@ -51,6 +51,9 @@ func TestPostgresIntegrationSeedV1(t *testing.T) {
 	if snap.DatasetVersion != "seed-v1" {
 		t.Fatalf("DatasetVersion = %q, want seed-v1", snap.DatasetVersion)
 	}
+	if len(snap.GrammarPools) == 0 {
+		t.Fatal("expected non-empty GrammarPools in seed-v1 snapshot")
+	}
 
 	router := NewRouter(NewServer(mgr, 1, logger), Options{
 		AllowedOrigins: []string{"http://localhost:5173"},

@@ -58,25 +58,6 @@ FROM content.grammar_forms
 WHERE dataset_version = $1
 ORDER BY id ASC;
 
--- name: ListCandidatePoolsByVersion :many
-SELECT
-  dataset_version,
-  id,
-  role,
-  constraints
-FROM content.candidate_pools
-WHERE dataset_version = $1
-ORDER BY id ASC;
-
--- name: ListPoolMembersByVersion :many
-SELECT
-  dataset_version,
-  pool_id,
-  vocab_id
-FROM content.pool_members
-WHERE dataset_version = $1
-ORDER BY pool_id ASC, vocab_id ASC;
-
 -- name: ListVocabCandidatePoolsByVersion :many
 SELECT
   dataset_version,
@@ -139,13 +120,3 @@ SELECT
 FROM content.grammar_slots
 WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC;
-
--- name: ListSlotGrammarCandidatesByVersion :many
-SELECT
-  dataset_version,
-  form_id,
-  position,
-  candidate_form_id
-FROM content.slot_grammar_candidates
-WHERE dataset_version = $1
-ORDER BY form_id ASC, position ASC, candidate_form_id ASC;

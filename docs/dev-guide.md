@@ -58,7 +58,7 @@ Worked example (`n1-wo-v1`, `N1をV1`):
 
 ## Key Architectural Properties
 
-- **Grammaticality is decided offline.** `data-pipeline/` evaluates slot constraints, builds shared candidate pools, computes nested grammar candidates, and detects sibling `excluded_distractors`. `backend/` never re-derives grammar rules.
+- **Grammaticality is decided offline.** `data-pipeline/` evaluates slot constraints, builds shared `vocab_candidate_pools` and `grammar_candidate_pools`, and detects sibling `excluded_distractors`. `backend/` never re-derives grammar rules.
 - **In-memory content snapshot.** `backend/` loads the `live` `dataset_version` into memory and swaps it atomically on version change. Quiz generation needs zero database round-trips.
 - **Rule-table runtime conjugation.** Conjugation rules live in [`spec/conjugation/`](../spec/conjugation/rules.yaml). `data-pipeline/` validates bundles against `spec/forms.yaml` and `supported_classes` in `spec/conjugation/rules.yaml`, while `backend/` compiles `forms.yaml`, `steps.yaml`, and `rules.yaml` via `go generate`.
 - **Seeded reproducibility.** Each quiz item is uniquely determined by `(dataset_version, form_id, seed)`. This supports deterministic testing and future server-side grading.

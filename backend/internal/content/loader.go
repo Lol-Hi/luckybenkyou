@@ -103,21 +103,25 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 	if err != nil {
 		return nil, fmt.Errorf("list forms: %w", err)
 	}
-	pools, err := q.ListCandidatePoolsByVersion(ctx, version)
+	vocabPools, err := q.ListVocabCandidatePoolsByVersion(ctx, version)
 	if err != nil {
-		return nil, fmt.Errorf("list pools: %w", err)
+		return nil, fmt.Errorf("list vocab pools: %w", err)
 	}
-	members, err := q.ListPoolMembersByVersion(ctx, version)
+	vocabPoolMembers, err := q.ListVocabPoolMembersByVersion(ctx, version)
 	if err != nil {
-		return nil, fmt.Errorf("list pool members: %w", err)
+		return nil, fmt.Errorf("list vocab pool members: %w", err)
 	}
 	slots, err := q.ListGrammarSlotsByVersion(ctx, version)
 	if err != nil {
 		return nil, fmt.Errorf("list slots: %w", err)
 	}
-	candidates, err := q.ListSlotGrammarCandidatesByVersion(ctx, version)
+	grammarPools, err := q.ListGrammarCandidatePoolsByVersion(ctx, version)
 	if err != nil {
-		return nil, fmt.Errorf("list slot candidates: %w", err)
+		return nil, fmt.Errorf("list grammar pools: %w", err)
+	}
+	grammarPoolMembers, err := q.ListGrammarPoolMembersByVersion(ctx, version)
+	if err != nil {
+		return nil, fmt.Errorf("list grammar pool members: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -125,13 +129,14 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 	}
 
 	return BuildSnapshot(RawData{
-		Version:     ver,
-		Vocab:       vocab,
-		Templates:   templates,
-		Forms:       forms,
-		Pools:       pools,
-		PoolMembers: members,
-		Slots:       slots,
-		Candidates:  candidates,
+		Version:            ver,
+		Vocab:              vocab,
+		Templates:          templates,
+		Forms:              forms,
+		VocabPools:         vocabPools,
+		VocabPoolMembers:   vocabPoolMembers,
+		GrammarPools:       grammarPools,
+		GrammarPoolMembers: grammarPoolMembers,
+		Slots:              slots,
 	})
 }

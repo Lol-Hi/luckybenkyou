@@ -28,14 +28,15 @@ const (
 
 // RawData bundles the rows fetched for one dataset version before snapshot indexing and validation.
 type RawData struct {
-	Version     store.ContentDatasetVersion
-	Vocab       []store.ContentVocab
-	Templates   []store.ContentGrammarTemplate
-	Forms       []store.ContentGrammarForm
-	Pools       []store.ContentCandidatePool
-	PoolMembers []store.ContentPoolMember
-	Slots       []store.ContentGrammarSlot
-	Candidates  []store.ContentSlotGrammarCandidate
+	Version            store.ContentDatasetVersion
+	Vocab              []store.ContentVocab
+	Templates          []store.ContentGrammarTemplate
+	Forms              []store.ContentGrammarForm
+	VocabPools         []store.ContentVocabCandidatePool
+	VocabPoolMembers   []store.ContentVocabPoolMember
+	GrammarPools       []store.ContentGrammarCandidatePool
+	GrammarPoolMembers []store.ContentGrammarPoolMember
+	Slots              []store.ContentGrammarSlot
 }
 
 // Vocab represents an immutable vocabulary entry in a snapshot.
@@ -76,14 +77,14 @@ type Slot struct {
 	Reading             string
 	LexemeID            string
 	LexemeInline        *InlineLexeme
-	PoolID              string
+	VocabPoolID         string
+	GrammarPoolID       string
 	Alias               string
 	BundleID            string
 	HasBundle           bool
 	Bundle              conjugation.Bundle
 	QuizTypes           []string
 	ExcludedDistractors []string
-	GrammarCandidates   []string
 }
 
 // HasQuizType reports whether the slot is quizzable for quizType.
@@ -103,11 +104,20 @@ type Form struct {
 	Slots          []Slot
 }
 
-// Pool represents a candidate vocabulary pool.
-type Pool struct {
+// VocabPool represents a candidate vocabulary pool.
+type VocabPool struct {
 	ID       string
 	Role     string
 	VocabIDs []string
+}
+
+// GrammarPool represents a shared nested grammar candidate pool keyed by role, constraints, bundle, and JLPT bound.
+type GrammarPool struct {
+	ID           string
+	Role         string
+	BundleID     string
+	MaxJLPTLevel string
+	FormIDs      []string
 }
 
 // Particle represents a unique particle surface and reading in the dataset.
@@ -125,7 +135,8 @@ type Snapshot struct {
 	FormsByID      map[string]*Form
 	Forms          []*Form
 	FormsByLevel   map[string][]*Form
-	Pools          map[string]*Pool
+	VocabPools     map[string]*VocabPool
+	GrammarPools   map[string]*GrammarPool
 	Levels         []string
 	Topics         []string
 	Particles      []Particle
@@ -155,9 +166,14 @@ func compareLevels(a, b string) int {
 	return cmp.Compare(a, b)
 }
 
-type slotKey struct {
-	formID   string
-	position int
+type poolClassSample struct {
+	conjClass string
+	vocabID   string
+}
+
+type poolBundleKey struct {
+	poolID   string
+	bundleID string
 }
 
 // BuildSnapshot indexes and validates raw rows into an immutable [Snapshot].
@@ -171,7 +187,7 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 	vocabByID := indexVocab(raw.Vocab)
 	templatesByID, levelSet, topicSet := indexTemplates(raw.Templates)
 
-	pools, err := indexPools(raw.Pools, raw.PoolMembers, vocabByID)
+	vocabPools, poolClasses, err := indexVocabPools(raw.VocabPools, raw.VocabPoolMembers, vocabByID)
 	if err != nil {
 		return nil, err
 	}
@@ -181,12 +197,12 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		return nil, err
 	}
 
-	candsBySlot, err := indexCandidates(raw.Candidates, formsByID)
+	grammarPools, err := indexGrammarPools(raw.GrammarPools, raw.GrammarPoolMembers, formsByID)
 	if err != nil {
 		return nil, err
 	}
 
-	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, pools, candsBySlot)
+	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, vocabPools, grammarPools, poolClasses)
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +229,8 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		FormsByID:      formsByID,
 		Forms:          forms,
 		FormsByLevel:   formsByLevel,
-		Pools:          pools,
+		VocabPools:     vocabPools,
+		GrammarPools:   grammarPools,
 		Levels:         levels,
 		Topics:         topics,
 		Particles:      particles,
@@ -259,38 +276,54 @@ func indexTemplates(rows []store.ContentGrammarTemplate) (map[string]Template, m
 	return templatesByID, levelSet, topicSet
 }
 
-// indexPools builds candidate [Pool] entries, verifying member references, role consistency, and sorted unique IDs.
-func indexPools(
-	poolRows []store.ContentCandidatePool,
-	memberRows []store.ContentPoolMember,
+// indexVocabPools builds candidate [VocabPool] entries, verifying member references, role consistency, and sorted unique IDs.
+// It also returns each pool's sorted unique conjugation classes for cached slot validation.
+func indexVocabPools(
+	poolRows []store.ContentVocabCandidatePool,
+	memberRows []store.ContentVocabPoolMember,
 	vocabByID map[string]Vocab,
-) (map[string]*Pool, error) {
-	pools := make(map[string]*Pool, len(poolRows))
+) (map[string]*VocabPool, map[string][]poolClassSample, error) {
+	vocabPools := make(map[string]*VocabPool, len(poolRows))
+	classByPool := make(map[string]map[string]string, len(poolRows))
 	for _, row := range poolRows {
-		pools[row.ID] = &Pool{
+		vocabPools[row.ID] = &VocabPool{
 			ID:   row.ID,
 			Role: row.Role,
 		}
+		classByPool[row.ID] = make(map[string]string)
 	}
 	for _, m := range memberRows {
-		p, ok := pools[m.PoolID]
+		p, ok := vocabPools[m.VocabPoolID]
 		if !ok {
-			return nil, fmt.Errorf("pool member references unknown pool %q", m.PoolID)
+			return nil, nil, fmt.Errorf("vocab pool member references unknown vocab_pool %q", m.VocabPoolID)
 		}
 		v, ok := vocabByID[m.VocabID]
 		if !ok {
-			return nil, fmt.Errorf("pool %q references unknown vocab %q", m.PoolID, m.VocabID)
+			return nil, nil, fmt.Errorf("vocab_pool %q references unknown vocab %q", m.VocabPoolID, m.VocabID)
 		}
 		if v.Role != p.Role {
-			return nil, fmt.Errorf("pool %q (role %s) contains vocab %q with mismatched role %s", m.PoolID, p.Role, m.VocabID, v.Role)
+			return nil, nil, fmt.Errorf("vocab_pool %q (role %s) contains vocab %q with mismatched role %s", m.VocabPoolID, p.Role, m.VocabID, v.Role)
 		}
 		p.VocabIDs = append(p.VocabIDs, m.VocabID)
+		if prev, exists := classByPool[m.VocabPoolID][v.ConjClass]; !exists || m.VocabID < prev {
+			classByPool[m.VocabPoolID][v.ConjClass] = m.VocabID
+		}
 	}
-	for _, p := range pools {
+	poolClasses := make(map[string][]poolClassSample, len(poolRows))
+	for id, p := range vocabPools {
 		slices.Sort(p.VocabIDs)
 		p.VocabIDs = slices.Compact(p.VocabIDs)
+
+		classes := make([]poolClassSample, 0, len(classByPool[id]))
+		for cc, vid := range classByPool[id] {
+			classes = append(classes, poolClassSample{conjClass: cc, vocabID: vid})
+		}
+		slices.SortFunc(classes, func(a, b poolClassSample) int {
+			return cmp.Compare(a.conjClass, b.conjClass)
+		})
+		poolClasses[id] = classes
 	}
-	return pools, nil
+	return vocabPools, poolClasses, nil
 }
 
 // indexForms builds [Form] records joined with their parent template's JLPT level and topics.
@@ -317,21 +350,49 @@ func indexForms(rows []store.ContentGrammarForm, templatesByID map[string]Templa
 	return formsByID, forms, nil
 }
 
-// indexCandidates validates and groups nested grammar candidate form IDs by (form_id, position).
-func indexCandidates(rows []store.ContentSlotGrammarCandidate, formsByID map[string]*Form) (map[slotKey][]string, error) {
-	candsBySlot := make(map[slotKey][]string)
-	for _, c := range rows {
-		if _, ok := formsByID[c.CandidateFormID]; !ok {
-			return nil, fmt.Errorf("slot candidate (%s, %d) references unknown form %q", c.FormID, c.Position, c.CandidateFormID)
+// indexGrammarPools builds shared [GrammarPool] entries and validates bundle IDs, member roles, and JLPT bounds.
+func indexGrammarPools(
+	poolRows []store.ContentGrammarCandidatePool,
+	memberRows []store.ContentGrammarPoolMember,
+	formsByID map[string]*Form,
+) (map[string]*GrammarPool, error) {
+	grammarPools := make(map[string]*GrammarPool, len(poolRows))
+	for _, row := range poolRows {
+		if _, ok := jlptOrder[row.MaxJlptLevel]; !ok {
+			return nil, fmt.Errorf("grammar pool %q has invalid max_jlpt_level %q", row.ID, row.MaxJlptLevel)
 		}
-		k := slotKey{formID: c.FormID, position: int(c.Position)}
-		candsBySlot[k] = append(candsBySlot[k], c.CandidateFormID)
+		if _, err := conjugation.ParseBundleID(row.Role, row.BundleID); err != nil {
+			return nil, fmt.Errorf("grammar pool %q invalid bundle %q for role %s: %w", row.ID, row.BundleID, row.Role, err)
+		}
+		grammarPools[row.ID] = &GrammarPool{
+			ID:           row.ID,
+			Role:         row.Role,
+			BundleID:     row.BundleID,
+			MaxJLPTLevel: row.MaxJlptLevel,
+		}
 	}
-	for k, cands := range candsBySlot {
-		slices.Sort(cands)
-		candsBySlot[k] = slices.Compact(cands)
+	for _, m := range memberRows {
+		gp, ok := grammarPools[m.GrammarPoolID]
+		if !ok {
+			return nil, fmt.Errorf("grammar pool member references unknown pool %q", m.GrammarPoolID)
+		}
+		cf, ok := formsByID[m.CandidateFormID]
+		if !ok {
+			return nil, fmt.Errorf("grammar pool %q references unknown form %q", m.GrammarPoolID, m.CandidateFormID)
+		}
+		if cf.ResultRole != gp.Role {
+			return nil, fmt.Errorf("grammar pool %q (role %s) contains form %q with mismatched result_role %s", m.GrammarPoolID, gp.Role, m.CandidateFormID, cf.ResultRole)
+		}
+		if compareLevels(cf.JLPTLevel, gp.MaxJLPTLevel) > 0 {
+			return nil, fmt.Errorf("grammar pool %q (max_jlpt_level %s) contains form %q with higher JLPT level %s", m.GrammarPoolID, gp.MaxJLPTLevel, m.CandidateFormID, cf.JLPTLevel)
+		}
+		gp.FormIDs = append(gp.FormIDs, m.CandidateFormID)
 	}
-	return candsBySlot, nil
+	for _, gp := range grammarPools {
+		slices.Sort(gp.FormIDs)
+		gp.FormIDs = slices.Compact(gp.FormIDs)
+	}
+	return grammarPools, nil
 }
 
 // buildFormSlots constructs and validates all [Slot] entries per form and collects distinct particles.
@@ -339,16 +400,19 @@ func buildFormSlots(
 	rows []store.ContentGrammarSlot,
 	formsByID map[string]*Form,
 	vocabByID map[string]Vocab,
-	pools map[string]*Pool,
-	candsBySlot map[slotKey][]string,
+	vocabPools map[string]*VocabPool,
+	grammarPools map[string]*GrammarPool,
+	poolClasses map[string][]poolClassSample,
 ) (map[string][]Slot, map[Particle]struct{}, error) {
 	particleSet := make(map[Particle]struct{})
 	slotsByForm := make(map[string][]Slot)
+	validatedPoolBundles := make(map[poolBundleKey]struct{})
 	for _, row := range rows {
-		if _, ok := formsByID[row.FormID]; !ok {
+		parentForm, ok := formsByID[row.FormID]
+		if !ok {
 			return nil, nil, fmt.Errorf("slot %q references unknown form %q", row.SlotID, row.FormID)
 		}
-		slot, err := buildAndValidateSlot(row, vocabByID, pools, candsBySlot[slotKey{formID: row.FormID, position: int(row.Position)}])
+		slot, err := buildAndValidateSlot(row, parentForm.JLPTLevel, vocabByID, vocabPools, grammarPools, poolClasses, validatedPoolBundles)
 		if err != nil {
 			return nil, nil, fmt.Errorf("form %q slot %q: %w", row.FormID, row.SlotID, err)
 		}
@@ -395,9 +459,12 @@ func collectMetadata(
 // buildAndValidateSlot decodes a raw slot row and dispatches role-specific validation.
 func buildAndValidateSlot(
 	row store.ContentGrammarSlot,
+	parentJLPTLevel string,
 	vocabByID map[string]Vocab,
-	pools map[string]*Pool,
-	cands []string,
+	vocabPools map[string]*VocabPool,
+	grammarPools map[string]*GrammarPool,
+	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
 ) (Slot, error) {
 	slot := Slot{
 		FormID:              row.FormID,
@@ -407,12 +474,12 @@ func buildAndValidateSlot(
 		Surface:             row.Surface.String,
 		Reading:             row.Reading.String,
 		LexemeID:            row.LexemeID.String,
-		PoolID:              row.PoolID.String,
+		VocabPoolID:         row.VocabPoolID.String,
+		GrammarPoolID:       row.GrammarPoolID.String,
 		Alias:               row.Alias.String,
 		BundleID:            row.BundleID.String,
 		QuizTypes:           slices.Clone(row.QuizTypes),
 		ExcludedDistractors: slices.Clone(row.ExcludedDistractors),
-		GrammarCandidates:   cands,
 	}
 
 	if len(row.LexemeInline) > 0 && strings.TrimSpace(string(row.LexemeInline)) != "null" {
@@ -437,7 +504,7 @@ func buildAndValidateSlot(
 		return validateFixedSlot(slot, vocabByID)
 
 	case RoleNoun, RoleVerb, RoleAdjective, RoleAdverb:
-		return validateInflectableSlot(slot, vocabByID, pools)
+		return validateInflectableSlot(slot, parentJLPTLevel, vocabPools, grammarPools, poolClasses, validatedPoolBundles)
 
 	default:
 		return Slot{}, fmt.Errorf("unknown slot role %q", slot.Role)
@@ -482,9 +549,16 @@ func validateFixedSlot(slot Slot, vocabByID map[string]Vocab) (Slot, error) {
 	return slot, nil
 }
 
-// validateInflectableSlot checks that an inflectable slot has a supported bundle and at least one
-// valid vocab pool or nested grammar candidate source.
-func validateInflectableSlot(slot Slot, vocabByID map[string]Vocab, pools map[string]*Pool) (Slot, error) {
+// validateInflectableSlot checks that an inflectable slot has a supported bundle, valid pool references,
+// and at least one fillable vocab pool or non-empty grammar pool.
+func validateInflectableSlot(
+	slot Slot,
+	parentJLPTLevel string,
+	vocabPools map[string]*VocabPool,
+	grammarPools map[string]*GrammarPool,
+	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
+) (Slot, error) {
 	bundle, err := conjugation.ParseBundleID(slot.Role, slot.BundleID)
 	if err != nil {
 		return Slot{}, err
@@ -493,25 +567,45 @@ func validateInflectableSlot(slot Slot, vocabByID map[string]Vocab, pools map[st
 	slot.Bundle = bundle
 	slot.HasBundle = true
 
-	if slot.PoolID == "" {
-		if len(slot.GrammarCandidates) == 0 {
-			return Slot{}, fmt.Errorf("inflectable slot has neither pool_id nor grammar_candidates")
+	if slot.VocabPoolID != "" {
+		vpool, ok := vocabPools[slot.VocabPoolID]
+		if !ok {
+			return Slot{}, fmt.Errorf("references unknown vocab_pool %q", slot.VocabPoolID)
 		}
-		return slot, nil
+		if vpool.Role != slot.Role {
+			return Slot{}, fmt.Errorf("slot role %s does not match vocab_pool %q role %s", slot.Role, vpool.ID, vpool.Role)
+		}
+		cacheKey := poolBundleKey{poolID: slot.VocabPoolID, bundleID: slot.BundleID}
+		if _, ok := validatedPoolBundles[cacheKey]; !ok {
+			for _, cls := range poolClasses[slot.VocabPoolID] {
+				if !conjugation.Supports(vpool.Role, cls.conjClass, bundle) {
+					return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, cls.vocabID, vpool.Role, cls.conjClass, slot.BundleID)
+				}
+			}
+			validatedPoolBundles[cacheKey] = struct{}{}
+		}
 	}
 
-	pool, ok := pools[slot.PoolID]
-	if !ok {
-		return Slot{}, fmt.Errorf("references unknown pool %q", slot.PoolID)
-	}
-	if pool.Role != slot.Role {
-		return Slot{}, fmt.Errorf("slot role %s does not match pool %q role %s", slot.Role, pool.ID, pool.Role)
-	}
-	for _, vid := range pool.VocabIDs {
-		v := vocabByID[vid]
-		if !conjugation.Supports(v.Role, v.ConjClass, bundle) {
-			return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, v.ID, v.Role, v.ConjClass, slot.BundleID)
+	var gpFormCount int
+	if slot.GrammarPoolID != "" {
+		gp, ok := grammarPools[slot.GrammarPoolID]
+		if !ok {
+			return Slot{}, fmt.Errorf("references unknown grammar_pool %q", slot.GrammarPoolID)
 		}
+		if gp.Role != slot.Role {
+			return Slot{}, fmt.Errorf("slot role %s does not match grammar_pool %q role %s", slot.Role, gp.ID, gp.Role)
+		}
+		if gp.BundleID != slot.BundleID {
+			return Slot{}, fmt.Errorf("slot bundle_id %q does not match grammar_pool %q bundle_id %q", slot.BundleID, gp.ID, gp.BundleID)
+		}
+		if compareLevels(gp.MaxJLPTLevel, parentJLPTLevel) > 0 {
+			return Slot{}, fmt.Errorf("grammar_pool %q max_jlpt_level %s exceeds form JLPT level %s", gp.ID, gp.MaxJLPTLevel, parentJLPTLevel)
+		}
+		gpFormCount = len(gp.FormIDs)
+	}
+
+	if slot.VocabPoolID == "" && gpFormCount == 0 {
+		return Slot{}, fmt.Errorf("inflectable slot has neither vocab_pool_id nor non-empty grammar_pool_id")
 	}
 	return slot, nil
 }

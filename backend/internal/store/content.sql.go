@@ -40,42 +40,6 @@ func (q *Queries) GetLiveDatasetVersion(ctx context.Context) (ContentDatasetVers
 	return i, err
 }
 
-const listCandidatePoolsByVersion = `-- name: ListCandidatePoolsByVersion :many
-SELECT
-  dataset_version,
-  id,
-  role,
-  constraints
-FROM content.candidate_pools
-WHERE dataset_version = $1
-ORDER BY id ASC
-`
-
-func (q *Queries) ListCandidatePoolsByVersion(ctx context.Context, datasetVersion string) ([]ContentCandidatePool, error) {
-	rows, err := q.db.Query(ctx, listCandidatePoolsByVersion, datasetVersion)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ContentCandidatePool{}
-	for rows.Next() {
-		var i ContentCandidatePool
-		if err := rows.Scan(
-			&i.DatasetVersion,
-			&i.ID,
-			&i.Role,
-			&i.Constraints,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listGrammarCandidatePoolsByVersion = `-- name: ListGrammarCandidatePoolsByVersion :many
 SELECT
   dataset_version,
@@ -281,72 +245,6 @@ func (q *Queries) ListGrammarTemplatesByVersion(ctx context.Context, datasetVers
 			&i.Topics,
 			&i.Description,
 			&i.Source,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPoolMembersByVersion = `-- name: ListPoolMembersByVersion :many
-SELECT
-  dataset_version,
-  pool_id,
-  vocab_id
-FROM content.pool_members
-WHERE dataset_version = $1
-ORDER BY pool_id ASC, vocab_id ASC
-`
-
-func (q *Queries) ListPoolMembersByVersion(ctx context.Context, datasetVersion string) ([]ContentPoolMember, error) {
-	rows, err := q.db.Query(ctx, listPoolMembersByVersion, datasetVersion)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ContentPoolMember{}
-	for rows.Next() {
-		var i ContentPoolMember
-		if err := rows.Scan(&i.DatasetVersion, &i.PoolID, &i.VocabID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSlotGrammarCandidatesByVersion = `-- name: ListSlotGrammarCandidatesByVersion :many
-SELECT
-  dataset_version,
-  form_id,
-  position,
-  candidate_form_id
-FROM content.slot_grammar_candidates
-WHERE dataset_version = $1
-ORDER BY form_id ASC, position ASC, candidate_form_id ASC
-`
-
-func (q *Queries) ListSlotGrammarCandidatesByVersion(ctx context.Context, datasetVersion string) ([]ContentSlotGrammarCandidate, error) {
-	rows, err := q.db.Query(ctx, listSlotGrammarCandidatesByVersion, datasetVersion)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ContentSlotGrammarCandidate{}
-	for rows.Next() {
-		var i ContentSlotGrammarCandidate
-		if err := rows.Scan(
-			&i.DatasetVersion,
-			&i.FormID,
-			&i.Position,
-			&i.CandidateFormID,
 		); err != nil {
 			return nil, err
 		}
