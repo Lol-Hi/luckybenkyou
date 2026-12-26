@@ -71,8 +71,11 @@ flowchart LR
         ValPre --> Pools["`vocab_
         pools.py`"]
         ValPre --> Expand["expand.py"]
-        Pools --> Cand["`grammar_
+        Match["matching.py"] -.-> Pools
+        Match -.-> Expand
+        Match -.-> Cand["`grammar_
         pools.py`"]
+        Pools --> Cand
         Expand --> Cand
         Cand --> Sib["siblings.py"]
         Pools --> ValPost["`validate/
@@ -87,9 +90,9 @@ flowchart LR
 1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
 2. Check normalized vocabulary against supported conjugation classes ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 3. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-4. Group eligible vocabulary IDs into shared candidate pools via `matching.py` ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)).
+4. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and word filters through the standalone shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
 5. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
-6. Group compatible nested grammar forms into deduplicated pools bounded by outer JLPT level ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)).
+6. Group compatible nested grammar forms into deduplicated grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), keeping only child forms at or below the enclosing template's maximum JLPT level (`N5 <= N4 <= N3 <= N2 <= N1`).
 7. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
 8. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 
@@ -226,7 +229,7 @@ classDiagram
 
 **Key files:** [`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py), [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), [`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)
 
-Candidate pooling runs before template expansion because pool membership depends only on a slot's role and static word filters, not on its target grammar `form` or `vary` axes (such as tense or politeness). Building pools up front avoids scanning duplicate form variants and produces one shared `VocabCandidatePool` per unique role and constraint pair.
+Candidate pooling runs before template expansion because pool membership depends only on a slot's role and static word filters, not on its target grammar `form` or `vary` axes (such as tense or politeness). `process/vocab_pools.py` delegates all role and word constraint checks to the shared matcher in `process/matching.py`, producing one `VocabCandidatePool` per unique role and constraint pair.
 
 | Slot type | Constraint source | Standard `vocab_pool_id` example |
 |---|---|---|
@@ -331,7 +334,7 @@ In this stage, `grammar_candidates` and `excluded_distractors` start empty (`[]`
 
 **Key files:** [`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py), [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), [`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py), [`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)
 
-Some grammar patterns can fill an inflectable slot inside another pattern (for example, a conjugated verb phrase filling a verb slot). `populate_grammar_pools()` groups compatible expanded forms into deduplicated `GrammarCandidatePool` entries keyed by `(role, constraints, bundle_id, max_jlpt_level)` (enforcing `candidate.jlpt_level <= outer.jlpt_level`) using the shared `process/matching.py` trait matcher, while dual-writing `grammar_candidates` during transition.
+Some grammar patterns can fill an inflectable slot inside another pattern (for example, a conjugated verb phrase filling a verb slot). `populate_grammar_pools()` uses the shared trait matcher in `process/matching.py` to group compatible child forms into deduplicated `GrammarCandidatePool` entries keyed by `(role, constraints, bundle_id, max_jlpt_level)`, while dual-writing `grammar_candidates` during transition. Here, `max_jlpt_level` is the enclosing (parent) template's JLPT level—the maximum difficulty allowed for nested child forms (`N5 <= N4 <= N3 <= N2 <= N1`), so an N5 pattern never embeds N4–N1 grammar.
 
 ```mermaid
 ---
