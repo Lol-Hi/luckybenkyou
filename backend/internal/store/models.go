@@ -88,6 +88,7 @@ type ContentVocab struct {
 	NounSubtypes   []string    `json:"noun_subtypes"`
 	IsTransitive   pgtype.Bool `json:"is_transitive"`
 	IsIntransitive pgtype.Bool `json:"is_intransitive"`
+	SemanticTags   []string    `json:"semantic_tags"`
 }
 
 type ContentVocabCandidatePool struct {

@@ -22,7 +22,7 @@ func seedRawData(version string) RawData {
 			ID:     version,
 			Status: "live",
 		},
-		Vocab: []store.ContentVocab{
+		Vocab: []store.ListVocabByVersionRow{
 			{
 				DatasetVersion: version,
 				ID:             "ada066edfd:verb",

@@ -16,7 +16,7 @@ func blankerTestSnapshot(t *testing.T) *content.Snapshot {
 	t.Helper()
 	raw := content.RawData{
 		Version: store.ContentDatasetVersion{ID: "test-v1", Status: "live"},
-		Vocab: []store.ContentVocab{
+		Vocab: []store.ListVocabByVersionRow{
 			{DatasetVersion: "test-v1", ID: "n1", Word: "青", Reading: "あお", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
 			{DatasetVersion: "test-v1", ID: "n2", Word: "赤", Reading: "あか", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
 			{DatasetVersion: "test-v1", ID: "v1", Word: "会う", Reading: "あう", Role: "Verb", ConjClass: "v5u", JlptLevel: "N5"},
