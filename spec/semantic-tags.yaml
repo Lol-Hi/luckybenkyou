@@ -1,0 +1,167 @@
+# Canonical Semantic Tag Taxonomy for LuckyBenkyou
+#
+# Matching & closure rules:
+# - NounSlot.semantic_tags uses `any_of` (existential overlap) matching against
+#   vocabulary records, and is fail-closed: untagged nouns never match a tagged slot.
+# - Offline taggers store the transitive `implies` closure on each NounRecord.
+# - `food` intentionally omits `implies: [inanimate]` so unsplit dual-nature nouns
+#   (e.g., 魚) do not trigger a contradiction before explicit sense splitting.
+
+spec_version: "1.0.0"
+
+axes:
+  - animacy
+  - category
+  - narrow
+
+match_semantics: any_of
+
+tags:
+  animate:
+    axis: animacy
+    description: Living beings (people, animals, and animate beings taking いる).
+    examples:
+      - 犬
+      - 猫
+      - 先生
+
+  inanimate:
+    axis: animacy
+    description: Non-living entities, places, times, objects, and abstract concepts taking ある.
+    examples:
+      - 机
+      - 本
+      - 駅
+
+  person:
+    axis: category
+    description: Human beings, roles, professions, and kinship terms.
+    implies:
+      - animate
+    examples:
+      - 先生
+      - 学生
+      - 友達
+
+  place:
+    axis: category
+    description: Physical locations, buildings, rooms, facilities, and geographical places.
+    implies:
+      - inanimate
+    examples:
+      - 駅
+      - 学校
+      - 図書館
+
+  food:
+    axis: category
+    description: Edible items, meals, ingredients, and dishes.
+    examples:
+      - りんご
+      - パン
+      - 肉
+
+  drink:
+    axis: category
+    description: Potable liquids and beverages.
+    implies:
+      - inanimate
+    examples:
+      - 水
+      - お茶
+      - コーヒー
+
+  time:
+    axis: category
+    description: Temporal nouns, dates, days, seasons, and time expressions.
+    implies:
+      - inanimate
+    examples:
+      - 今日
+      - 朝
+      - 時間
+
+  vehicle:
+    axis: category
+    description: Means of transport and vehicles.
+    implies:
+      - object
+    examples:
+      - 電車
+      - 車
+      - 自転車
+
+  object:
+    axis: category
+    description: Concrete physical artifacts and countable inanimate items.
+    implies:
+      - inanimate
+    examples:
+      - 机
+      - 鍵
+      - 傘
+
+  abstract:
+    axis: category
+    description: Intangible concepts, events, states, and mental or social notions.
+    implies:
+      - inanimate
+    examples:
+      - 約束
+      - 意味
+      - 仕事
+
+  footwear:
+    axis: narrow
+    description: Items worn on the feet (collocates with 履く).
+    implies:
+      - object
+    examples:
+      - 靴
+      - 靴下
+
+  headwear:
+    axis: narrow
+    description: Items worn on the head (collocates with かぶる).
+    implies:
+      - object
+    examples:
+      - 帽子
+
+  eyewear:
+    axis: narrow
+    description: Items worn on the eyes/face (collocates with かける).
+    implies:
+      - object
+    examples:
+      - 眼鏡
+      - サングラス
+
+  upper_wear:
+    axis: narrow
+    description: Garments worn on the upper body or torso (collocates with 着る).
+    implies:
+      - object
+    examples:
+      - シャツ
+      - コート
+      - セーター
+
+  instrument:
+    axis: narrow
+    description: Musical instruments played with hands or strings (collocates with 弾く).
+    implies:
+      - object
+    examples:
+      - ギター
+      - ピアノ
+
+  text:
+    axis: narrow
+    description: Written materials, publications, and documents (collocates with 読む and 書く).
+    implies:
+      - object
+    examples:
+      - 本
+      - 新聞
+      - 手紙

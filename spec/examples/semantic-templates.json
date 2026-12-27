@@ -1,0 +1,81 @@
+[
+  {
+    "id": "food-wo-taberu",
+    "written": "N1(food)を食べる",
+    "jlpt_level": "N5",
+    "topics": ["particles", "transitive-verbs"],
+    "description": "Direct object constrained to food nouns paired with fixed verb 食べる.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["food"],
+        "form": "bare"
+      },
+      { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
+      {
+        "id": "v1",
+        "role": "Fixed",
+        "lexeme": "食べる:v1",
+        "form": "plain",
+        "vary": ["tense"]
+      }
+    ],
+    "result": { "follows": "v1" }
+  },
+  {
+    "id": "footwear-wo-haku",
+    "written": "N1(footwear)を履く",
+    "jlpt_level": "N5",
+    "topics": ["particles", "collocations"],
+    "description": "Narrow footwear collocation paired with fixed verb 履く.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["footwear"],
+        "form": "bare"
+      },
+      { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
+      {
+        "id": "v1",
+        "role": "Fixed",
+        "lexeme": "履く:v5k",
+        "forms": ["dict", "masu"]
+      }
+    ],
+    "result": { "follows": "v1" }
+  },
+  {
+    "id": "person-no-person",
+    "written": "N1のN2(person)",
+    "jlpt_level": "N5",
+    "topics": ["particles", "noun-modification"],
+    "description": "Noun modification producing a person-tagged noun result.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n", "pn"],
+        "semantic_tags": ["person", "place"],
+        "form": "bare"
+      },
+      { "id": "no", "role": "Particle", "surface": "の", "reading": "の" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "form": "bare"
+      }
+    ],
+    "result": {
+      "role": "Noun",
+      "form": "bare",
+      "valid_subtypes": ["n"],
+      "semantic_tags": ["person"]
+    }
+  }
+]
