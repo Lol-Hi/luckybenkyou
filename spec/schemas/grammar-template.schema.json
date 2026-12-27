@@ -20,6 +20,27 @@
       "type": "string",
       "enum": ["adj-i", "adj-ix", "adj-na"]
     },
+    "SemanticTag": {
+      "type": "string",
+      "enum": [
+        "animate",
+        "inanimate",
+        "person",
+        "place",
+        "food",
+        "drink",
+        "time",
+        "vehicle",
+        "object",
+        "abstract",
+        "footwear",
+        "headwear",
+        "eyewear",
+        "upper_wear",
+        "instrument",
+        "text"
+      ]
+    },
     "FormSpec": {
       "type": "object",
       "properties": {
@@ -77,6 +98,12 @@
               "type": "array",
               "minItems": 1,
               "items": { "$ref": "#/$defs/NounSubtype" },
+              "uniqueItems": true
+            },
+            "semantic_tags": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/SemanticTag" },
               "uniqueItems": true
             },
             "form": { "type": "string" },
@@ -287,6 +314,18 @@
           "minItems": 1,
           "items": { "$ref": "#/$defs/AdjClass" },
           "uniqueItems": true
+        },
+        "semantic_tags": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/SemanticTag" },
+          "uniqueItems": true
+        }
+      },
+      "if": { "required": ["semantic_tags"] },
+      "then": {
+        "properties": {
+          "role": { "const": "Noun" }
         }
       },
       "additionalProperties": false

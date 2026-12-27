@@ -1,0 +1,82 @@
+[
+  {
+    "id": "ex00000001:noun",
+    "openjlpt_id": "ex00000001",
+    "jmdict_id": 1585390,
+    "word": "林檎",
+    "reading": "りんご",
+    "romaji": "ringo",
+    "meanings": ["apple"],
+    "role": "Noun",
+    "conj_class": "n",
+    "jlpt_level": "N5",
+    "noun_subtypes": ["n"],
+    "semantic_tags": ["food", "inanimate"]
+  },
+  {
+    "id": "ebec658463:noun",
+    "openjlpt_id": "ebec658463",
+    "jmdict_id": 1381380,
+    "word": "青",
+    "reading": "あお",
+    "romaji": "ao",
+    "meanings": ["blue"],
+    "role": "Noun",
+    "conj_class": "n",
+    "jlpt_level": "N5",
+    "noun_subtypes": ["n"],
+    "semantic_tags": []
+  },
+  {
+    "id": "ex00000002:noun#food",
+    "openjlpt_id": "ex00000002",
+    "jmdict_id": 1291570,
+    "word": "魚",
+    "reading": "さかな",
+    "romaji": "sakana",
+    "meanings": ["fish (as food)"],
+    "role": "Noun",
+    "conj_class": "n",
+    "jlpt_level": "N5",
+    "noun_subtypes": ["n"],
+    "semantic_tags": ["food", "inanimate"]
+  },
+  {
+    "id": "ex00000003:verb",
+    "openjlpt_id": "ex00000003",
+    "jmdict_id": 1358280,
+    "word": "食べる",
+    "reading": "たべる",
+    "romaji": "taberu",
+    "meanings": ["to eat"],
+    "role": "Verb",
+    "conj_class": "v1",
+    "jlpt_level": "N5",
+    "is_transitive": true,
+    "is_intransitive": false
+  },
+  {
+    "id": "ex00000004:adj",
+    "openjlpt_id": "ex00000004",
+    "jmdict_id": 1283210,
+    "word": "高い",
+    "reading": "たかい",
+    "romaji": "takai",
+    "meanings": ["high", "tall", "expensive"],
+    "role": "Adjective",
+    "conj_class": "adj-i",
+    "jlpt_level": "N5"
+  },
+  {
+    "id": "ex00000005:adv",
+    "openjlpt_id": "ex00000005",
+    "jmdict_id": 1289400,
+    "word": "よく",
+    "reading": "よく",
+    "romaji": "yoku",
+    "meanings": ["nicely", "often"],
+    "role": "Adverb",
+    "conj_class": "adv",
+    "jlpt_level": "N5"
+  }
+]

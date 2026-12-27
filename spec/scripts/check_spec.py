@@ -174,72 +174,337 @@ def check_forms_yaml() -> Dict[str, Any]:
     return forms_spec
 
 
-def check_templates_example(forms_spec: Dict[str, Any]) -> None:
+TEMPLATE_EXAMPLE_FILES = (
+    "examples/n5-templates.json",
+    "examples/semantic-templates.json",
+)
+VALIDATED_EXAMPLE_FILES = {
+    "examples/n5-templates.json",
+    "examples/semantic-templates.json",
+    "examples/filled-grammar-sample.json",
+    "examples/vocab-sample.json",
+}
+_TAG_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_VOCAB_ID_SUFFIX_BY_ROLE = {
+    "Noun": "noun",
+    "Verb": "verb",
+    "Adjective": "adj",
+    "Adverb": "adv",
+}
+_NOUN_SUBTYPES = {"n", "n-pref", "n-suf", "num", "pn"}
+_JLPT_LEVELS = {"N5", "N4", "N3", "N2", "N1"}
+
+
+def _check_semantic_tags_list(
+    tags: Any, valid_tags: Set[str], ctx: str, *, allow_empty: bool
+) -> None:
+    if not isinstance(tags, list):
+        fail(f"{ctx}.semantic_tags must be a list")
+    if not allow_empty and not tags:
+        fail(f"{ctx}.semantic_tags must be non-empty")
+    seen: Set[str] = set()
+    for tag in tags:
+        if not isinstance(tag, str) or tag not in valid_tags:
+            fail(f"{ctx}.semantic_tags contains unknown tag {tag!r}")
+        if tag in seen:
+            fail(f"{ctx}.semantic_tags contains duplicate tag {tag!r}")
+        seen.add(tag)
+
+
+def check_semantic_tags() -> Set[str]:
+    spec_doc = load_yaml(SPEC_DIR / "semantic-tags.yaml")
+    if not isinstance(spec_doc, dict):
+        fail("semantic-tags.yaml must be a mapping")
+    if not isinstance(spec_doc.get("spec_version"), str) or not spec_doc["spec_version"]:
+        fail("semantic-tags.yaml must define a non-empty string spec_version")
+    expected_axes = ["animacy", "category", "narrow"]
+    if spec_doc.get("axes") != expected_axes:
+        fail(f"semantic-tags.yaml axes must be {expected_axes!r}")
+    if spec_doc.get("match_semantics") != "any_of":
+        fail("semantic-tags.yaml match_semantics must be 'any_of'")
+
+    tags = spec_doc.get("tags")
+    if not isinstance(tags, dict) or not tags:
+        fail("semantic-tags.yaml tags must be a non-empty mapping")
+
+    axes_set = set(expected_axes)
+    animacy_tags: Set[str] = set()
+    for tag_name, cfg in tags.items():
+        if not isinstance(tag_name, str) or not _TAG_NAME_RE.match(tag_name):
+            fail(f"Invalid semantic tag name {tag_name!r}")
+        if not isinstance(cfg, dict):
+            fail(f"Semantic tag {tag_name!r} entry must be a mapping")
+        axis = cfg.get("axis")
+        if axis not in axes_set:
+            fail(f"Semantic tag {tag_name!r} has invalid axis {axis!r}")
+        if axis == "animacy":
+            animacy_tags.add(tag_name)
+        desc = cfg.get("description")
+        if not isinstance(desc, str) or not desc.strip():
+            fail(f"Semantic tag {tag_name!r} must have a non-empty description")
+        examples = cfg.get("examples")
+        if (
+            not isinstance(examples, list)
+            or not examples
+            or any(not isinstance(ex, str) or not ex.strip() for ex in examples)
+        ):
+            fail(f"Semantic tag {tag_name!r} must have non-empty string examples")
+        implies = cfg.get("implies", [])
+        if not isinstance(implies, list) or len(implies) != len(set(implies)):
+            fail(f"Semantic tag {tag_name!r} implies must be a list without duplicates")
+        for target in implies:
+            if target == tag_name:
+                fail(f"Semantic tag {tag_name!r} cannot imply itself")
+            if target not in tags:
+                fail(f"Semantic tag {tag_name!r} implies unknown tag {target!r}")
+
+    if animacy_tags != {"animate", "inanimate"}:
+        fail(
+            f"semantic-tags.yaml animacy axis must contain exactly {{'animate', 'inanimate'}}, got {sorted(animacy_tags)!r}"
+        )
+
+    # DFS cycle detection over implies graph
+    visiting: Set[str] = set()
+    visited: Set[str] = set()
+
+    def _visit(node: str) -> None:
+        if node in visiting:
+            fail(f"Cycle detected in semantic-tags.yaml implies graph involving {node!r}")
+        if node in visited:
+            return
+        visiting.add(node)
+        for nxt in tags[node].get("implies", []):
+            _visit(nxt)
+        visiting.remove(node)
+        visited.add(node)
+
+    for tag_name in tags:
+        _visit(tag_name)
+
+    tag_set = set(tags.keys())
+    for schema_rel in (
+        "schemas/grammar-template.schema.json",
+        "schemas/vocab.schema.json",
+    ):
+        schema_doc = load_json(SPEC_DIR / schema_rel)
+        enum_list = schema_doc.get("$defs", {}).get("SemanticTag", {}).get("enum")
+        if not isinstance(enum_list, list) or len(enum_list) != len(set(enum_list)):
+            fail(f"{schema_rel} $defs.SemanticTag.enum must be a unique list")
+        if set(enum_list) != tag_set:
+            missing = sorted(tag_set - set(enum_list))
+            extra = sorted(set(enum_list) - tag_set)
+            fail(
+                f"{schema_rel} SemanticTag enum drifted from semantic-tags.yaml "
+                f"(missing={missing}, extra={extra})"
+            )
+
+    print(f"OK: semantic-tags.yaml validated ({len(tag_set)} tags, synced with schemas)")
+    return tag_set
+
+
+def check_templates_example(
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+) -> None:
     schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
-    templates = load_json(SPEC_DIR / "examples/n5-templates.json")
+    for rel_path in TEMPLATE_EXAMPLE_FILES:
+        templates = load_json(SPEC_DIR / rel_path)
+
+        if jsonschema is not None:
+            jsonschema.validate(instance=templates, schema=schema)
+
+        seen_ids: Set[str] = set()
+        for tmpl in templates:
+            tid = tmpl["id"]
+            if tid in seen_ids:
+                fail(f"Duplicate template id {tid!r} in {rel_path}")
+            seen_ids.add(tid)
+
+            slot_ids: Set[str] = set()
+            for slot in tmpl["slots"]:
+                sid = slot["id"]
+                if sid in slot_ids:
+                    fail(f"Duplicate slot id {sid!r} in template {tid!r}")
+                slot_ids.add(sid)
+
+                role = slot["role"]
+                if role != "Noun" and "semantic_tags" in slot:
+                    fail(f"Slot {tid}.{sid} ({role}) cannot define semantic_tags")
+
+                if role in ("Noun", "Verb", "Adjective", "Adverb"):
+                    if ("form" in slot) == ("forms" in slot):
+                        fail(f"Slot {tid}.{sid} must set exactly one of form or forms")
+                    if role == "Noun" and "semantic_tags" in slot:
+                        _check_semantic_tags_list(
+                            slot["semantic_tags"],
+                            valid_tags,
+                            f"{tid}.{sid}",
+                            allow_empty=False,
+                        )
+                    bundles = expand_slot_bundles(forms_spec, role, slot)
+                    if not bundles:
+                        fail(f"Slot {tid}.{sid} expanded to zero bundles")
+                elif role == "Particle":
+                    if "surface" not in slot:
+                        fail(f"Particle slot {tid}.{sid} missing surface")
+                elif role == "Fixed":
+                    if "surface" in slot and "lexeme" in slot:
+                        fail(f"Fixed slot {tid}.{sid} cannot have both surface and lexeme")
+                    if "lexeme" in slot:
+                        lex = slot["lexeme"]
+                        if isinstance(lex, str):
+                            if ":" not in lex:
+                                fail(f"Invalid lexeme ref {lex!r} in {tid}.{sid}")
+                            cc = lex.split(":", 1)[1]
+                            if cc.startswith("adj-"):
+                                lex_role = "Adjective"
+                            elif cc.startswith("v"):
+                                lex_role = "Verb"
+                            elif cc.startswith("adv"):
+                                lex_role = "Adverb"
+                            else:
+                                lex_role = "Noun"
+                        else:
+                            cc = lex["conj_class"]
+                            lex_role = lex["role"]
+                        if cc not in supported_classes:
+                            fail(
+                                f"Fixed lexeme {tid}.{sid} uses unsupported conj_class {cc!r}"
+                            )
+                        expand_slot_bundles(forms_spec, lex_role, slot)
+                else:
+                    fail(f"Unknown slot role {role!r} in {tid}.{sid}")
+
+            res = tmpl["result"]
+            if "follows" in res:
+                if "semantic_tags" in res:
+                    fail(f"Template {tid} FollowResult cannot define semantic_tags")
+                if res["follows"] not in slot_ids:
+                    fail(
+                        f"Template {tid} result.follows={res['follows']!r} not in slots"
+                    )
+            else:
+                if "semantic_tags" in res:
+                    if res.get("role") != "Noun":
+                        fail(
+                            f"Template {tid} ExplicitResult.semantic_tags requires role == 'Noun'"
+                        )
+                    _check_semantic_tags_list(
+                        res["semantic_tags"],
+                        valid_tags,
+                        f"{tid}.result",
+                        allow_empty=False,
+                    )
+                resolve_alias_expr(forms_spec, res["role"], res["form"])
+
+        mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
+        print(f"OK: {rel_path} validated ({len(templates)} templates, {mode})")
+
+
+def check_vocab_example(valid_tags: Set[str], supported_classes: Set[str]) -> None:
+    schema = load_json(SPEC_DIR / "schemas/vocab.schema.json")
+    records = load_json(SPEC_DIR / "examples/vocab-sample.json")
 
     if jsonschema is not None:
-        jsonschema.validate(instance=templates, schema=schema)
+        jsonschema.validate(instance=records, schema=schema)
+
+    if not isinstance(records, list) or not records:
+        fail("examples/vocab-sample.json must be a non-empty array")
 
     seen_ids: Set[str] = set()
-    for tmpl in templates:
-        tid = tmpl["id"]
-        if tid in seen_ids:
-            fail(f"Duplicate template id {tid!r}")
-        seen_ids.add(tid)
+    for idx, rec in enumerate(records):
+        if not isinstance(rec, dict):
+            fail(f"vocab-sample[{idx}] must be an object")
+        role = rec.get("role")
+        if role not in _VOCAB_ID_SUFFIX_BY_ROLE:
+            fail(f"vocab-sample[{idx}] has invalid role {role!r}")
 
-        slot_ids: Set[str] = set()
-        for slot in tmpl["slots"]:
-            sid = slot["id"]
-            if sid in slot_ids:
-                fail(f"Duplicate slot id {sid!r} in template {tid!r}")
-            slot_ids.add(sid)
+        vid = rec.get("id")
+        expected_suffix = _VOCAB_ID_SUFFIX_BY_ROLE[role]
+        id_re = re.compile(rf"^[a-zA-Z0-9_-]+:{expected_suffix}(#[a-z0-9_-]+)?$")
+        if not isinstance(vid, str) or not id_re.match(vid):
+            fail(f"vocab-sample[{idx}] id {vid!r} invalid for role {role!r}")
+        if vid in seen_ids:
+            fail(f"Duplicate vocab id {vid!r} in vocab-sample.json")
+        seen_ids.add(vid)
 
-            role = slot["role"]
-            if role in ("Noun", "Verb", "Adjective", "Adverb"):
-                if ("form" in slot) == ("forms" in slot):
-                    fail(f"Slot {tid}.{sid} must set exactly one of form or forms")
-                bundles = expand_slot_bundles(forms_spec, role, slot)
-                if not bundles:
-                    fail(f"Slot {tid}.{sid} expanded to zero bundles")
-            elif role == "Particle":
-                if "surface" not in slot:
-                    fail(f"Particle slot {tid}.{sid} missing surface")
-            elif role == "Fixed":
-                if "surface" in slot and "lexeme" in slot:
-                    fail(f"Fixed slot {tid}.{sid} cannot have both surface and lexeme")
-                if "lexeme" in slot:
-                    lex = slot["lexeme"]
-                    if isinstance(lex, str):
-                        if ":" not in lex:
-                            fail(f"Invalid lexeme ref {lex!r} in {tid}.{sid}")
-                        # Infer role for lexeme check from class prefix
-                        cc = lex.split(":", 1)[1]
-                        if cc.startswith("adj-"):
-                            lex_role = "Adjective"
-                        elif cc.startswith("v"):
-                            lex_role = "Verb"
-                        elif cc.startswith("adv"):
-                            lex_role = "Adverb"
-                        else:
-                            lex_role = "Noun"
-                    else:
-                        lex_role = lex["role"]
-                    expand_slot_bundles(forms_spec, lex_role, slot)
-            else:
-                fail(f"Unknown slot role {role!r} in {tid}.{sid}")
+        jmdict_id = rec.get("jmdict_id")
+        if not isinstance(jmdict_id, int) or isinstance(jmdict_id, bool) or jmdict_id < 1:
+            fail(f"vocab-sample[{idx}] ({vid}) jmdict_id must be integer >= 1")
 
-        res = tmpl["result"]
-        if "follows" in res:
-            if res["follows"] not in slot_ids:
-                fail(
-                    f"Template {tid} result.follows={res['follows']!r} not in slots"
+        for req_str in ("openjlpt_id", "word", "reading", "romaji"):
+            val = rec.get(req_str)
+            if not isinstance(val, str) or not val:
+                fail(f"vocab-sample[{idx}] ({vid}) missing non-empty {req_str}")
+
+        meanings = rec.get("meanings")
+        if (
+            not isinstance(meanings, list)
+            or not meanings
+            or any(not isinstance(m, str) or not m for m in meanings)
+        ):
+            fail(f"vocab-sample[{idx}] ({vid}) meanings must be non-empty list of strings")
+
+        if rec.get("jlpt_level") not in _JLPT_LEVELS:
+            fail(f"vocab-sample[{idx}] ({vid}) invalid jlpt_level {rec.get('jlpt_level')!r}")
+
+        cc = rec.get("conj_class")
+        if not isinstance(cc, str) or cc not in supported_classes:
+            fail(f"vocab-sample[{idx}] ({vid}) unsupported conj_class {cc!r}")
+
+        if role == "Noun":
+            if cc != "n":
+                fail(f"vocab-sample[{idx}] ({vid}) Noun conj_class must be 'n', got {cc!r}")
+            subtypes = rec.get("noun_subtypes")
+            if (
+                not isinstance(subtypes, list)
+                or not subtypes
+                or len(subtypes) != len(set(subtypes))
+                or any(s not in _NOUN_SUBTYPES for s in subtypes)
+            ):
+                fail(f"vocab-sample[{idx}] ({vid}) invalid noun_subtypes {subtypes!r}")
+            if "semantic_tags" in rec:
+                _check_semantic_tags_list(
+                    rec["semantic_tags"], valid_tags, f"vocab-sample[{idx}]", allow_empty=True
                 )
+            for forbidden in ("is_transitive", "is_intransitive"):
+                if forbidden in rec:
+                    fail(f"vocab-sample[{idx}] ({vid}) Noun cannot define {forbidden}")
+        elif role == "Verb":
+            if not cc.startswith("v"):
+                fail(f"vocab-sample[{idx}] ({vid}) Verb conj_class must start with 'v', got {cc!r}")
+            for flag in ("is_transitive", "is_intransitive"):
+                if not isinstance(rec.get(flag), bool):
+                    fail(f"vocab-sample[{idx}] ({vid}) {flag} must be boolean")
+            for forbidden in ("noun_subtypes", "semantic_tags"):
+                if forbidden in rec:
+                    fail(f"vocab-sample[{idx}] ({vid}) Verb cannot define {forbidden}")
         else:
-            resolve_alias_expr(forms_spec, res["role"], res["form"])
+            if role == "Adjective" and cc not in {"adj-i", "adj-ix", "adj-na"}:
+                fail(f"vocab-sample[{idx}] ({vid}) invalid Adjective conj_class {cc!r}")
+            if role == "Adverb" and cc not in {"adv", "adv-to"}:
+                fail(f"vocab-sample[{idx}] ({vid}) invalid Adverb conj_class {cc!r}")
+            for forbidden in ("noun_subtypes", "semantic_tags", "is_transitive", "is_intransitive"):
+                if forbidden in rec:
+                    fail(f"vocab-sample[{idx}] ({vid}) {role} cannot define {forbidden}")
 
     mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
-    print(f"OK: n5-templates.json validated ({len(templates)} templates, {mode})")
+    print(f"OK: examples/vocab-sample.json validated ({len(records)} records, {mode})")
+
+
+def check_examples_coverage() -> None:
+    found = {
+        p.relative_to(SPEC_DIR).as_posix()
+        for p in sorted((SPEC_DIR / "examples").rglob("*.json"))
+    }
+    uncovered = sorted(found - VALIDATED_EXAMPLE_FILES)
+    if uncovered:
+        fail(f"Unvalidated example file(s) in spec/examples/: {uncovered}")
+    missing = sorted(VALIDATED_EXAMPLE_FILES - found)
+    if missing:
+        fail(f"Expected example file(s) missing from spec/examples/: {missing}")
+    print(f"OK: all {len(found)} spec/examples/*.json files are covered by validators")
 
 
 def check_filled_example(forms_spec: Dict[str, Any]) -> None:
@@ -461,8 +726,13 @@ def check_openapi() -> None:
 def main() -> None:
     check_syntax_all()
     forms_spec = check_forms_yaml()
-    check_templates_example(forms_spec)
+    rules_spec = load_yaml(SPEC_DIR / "conjugation/rules.yaml")
+    supported_classes = set(rules_spec["supported_classes"])
+    valid_tags = check_semantic_tags()
+    check_templates_example(forms_spec, valid_tags, supported_classes)
+    check_vocab_example(valid_tags, supported_classes)
     check_filled_example(forms_spec)
+    check_examples_coverage()
     check_conjugation_golden(forms_spec)
     check_openapi()
     if jsonschema is None:

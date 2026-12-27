@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luckybenkyou.local/spec/schemas/vocab.schema.json",
+  "title": "LuckyBenkyou Normalized Vocabulary",
+  "description": "Normalized vocabulary records emitted by data-pipeline.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/VocabRecord"
+  },
+  "$defs": {
+    "JLPTLevel": {
+      "type": "string",
+      "enum": ["N5", "N4", "N3", "N2", "N1"]
+    },
+    "NounSubtype": {
+      "type": "string",
+      "enum": ["n", "n-pref", "n-suf", "num", "pn"]
+    },
+    "SemanticTag": {
+      "type": "string",
+      "enum": [
+        "animate",
+        "inanimate",
+        "person",
+        "place",
+        "food",
+        "drink",
+        "time",
+        "vehicle",
+        "object",
+        "abstract",
+        "footwear",
+        "headwear",
+        "eyewear",
+        "upper_wear",
+        "instrument",
+        "text"
+      ]
+    },
+    "NounRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "openjlpt_id",
+        "jmdict_id",
+        "word",
+        "reading",
+        "romaji",
+        "meanings",
+        "role",
+        "conj_class",
+        "jlpt_level",
+        "noun_subtypes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+:noun(#[a-z0-9_-]+)?$"
+        },
+        "openjlpt_id": { "type": "string", "minLength": 1 },
+        "jmdict_id": { "type": "integer", "minimum": 1 },
+        "word": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "romaji": { "type": "string", "minLength": 1 },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "role": { "const": "Noun" },
+        "conj_class": { "const": "n" },
+        "jlpt_level": { "$ref": "#/$defs/JLPTLevel" },
+        "noun_subtypes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/NounSubtype" },
+          "uniqueItems": true
+        },
+        "semantic_tags": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SemanticTag" },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "VerbRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "openjlpt_id",
+        "jmdict_id",
+        "word",
+        "reading",
+        "romaji",
+        "meanings",
+        "role",
+        "conj_class",
+        "jlpt_level",
+        "is_transitive",
+        "is_intransitive"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+:verb(#[a-z0-9_-]+)?$"
+        },
+        "openjlpt_id": { "type": "string", "minLength": 1 },
+        "jmdict_id": { "type": "integer", "minimum": 1 },
+        "word": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "romaji": { "type": "string", "minLength": 1 },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "role": { "const": "Verb" },
+        "conj_class": { "type": "string", "pattern": "^v" },
+        "jlpt_level": { "$ref": "#/$defs/JLPTLevel" },
+        "is_transitive": { "type": "boolean" },
+        "is_intransitive": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "AdjectiveRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "openjlpt_id",
+        "jmdict_id",
+        "word",
+        "reading",
+        "romaji",
+        "meanings",
+        "role",
+        "conj_class",
+        "jlpt_level"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+:adj(#[a-z0-9_-]+)?$"
+        },
+        "openjlpt_id": { "type": "string", "minLength": 1 },
+        "jmdict_id": { "type": "integer", "minimum": 1 },
+        "word": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "romaji": { "type": "string", "minLength": 1 },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "role": { "const": "Adjective" },
+        "conj_class": {
+          "type": "string",
+          "enum": ["adj-i", "adj-ix", "adj-na"]
+        },
+        "jlpt_level": { "$ref": "#/$defs/JLPTLevel" }
+      },
+      "additionalProperties": false
+    },
+    "AdverbRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "openjlpt_id",
+        "jmdict_id",
+        "word",
+        "reading",
+        "romaji",
+        "meanings",
+        "role",
+        "conj_class",
+        "jlpt_level"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+:adv(#[a-z0-9_-]+)?$"
+        },
+        "openjlpt_id": { "type": "string", "minLength": 1 },
+        "jmdict_id": { "type": "integer", "minimum": 1 },
+        "word": { "type": "string", "minLength": 1 },
+        "reading": { "type": "string", "minLength": 1 },
+        "romaji": { "type": "string", "minLength": 1 },
+        "meanings": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "role": { "const": "Adverb" },
+        "conj_class": {
+          "type": "string",
+          "enum": ["adv", "adv-to"]
+        },
+        "jlpt_level": { "$ref": "#/$defs/JLPTLevel" }
+      },
+      "additionalProperties": false
+    },
+    "VocabRecord": {
+      "oneOf": [
+        { "$ref": "#/$defs/NounRecord" },
+        { "$ref": "#/$defs/VerbRecord" },
+        { "$ref": "#/$defs/AdjectiveRecord" },
+        { "$ref": "#/$defs/AdverbRecord" }
+      ]
+    }
+  }
+}
