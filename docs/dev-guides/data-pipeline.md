@@ -65,7 +65,8 @@ flowchart LR
     grammar/`"] --> ValPre
 
     subgraph proc["process/"]
-        Vocab["vocab.py"] --> ValPre["`validate/
+        Vocab["vocab.py"] --> Sem["semantic.py"]
+        Sem --> ValPre["`validate/
         validator.py
         (pre-check)`"]
         ValPre --> Pools["`vocab_
@@ -86,15 +87,16 @@ flowchart LR
 ```
 *Internal build stages coordinated by `process/build.py` with pre-check and post-check validation.*
 
-`build_dataset()` in `process/build.py` runs eight steps in strict order:
+`build_dataset()` in `process/build.py` runs nine steps in strict order:
 1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
-2. Check normalized vocabulary against supported conjugation classes ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-3. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-4. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and word filters through the standalone shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
-5. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
-6. Group compatible nested grammar forms into deduplicated grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), keeping only child forms at or below the enclosing template's maximum JLPT level (`N5 <= N4 <= N3 <= N2 <= N1`).
-7. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
-8. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+2. Tag nouns offline with Japanese WordNet (`omw-ja:1.4` + `oewn:2025`), expanding `spec/semantic-tags.yaml` implications and leaving animacy conflicts untagged ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py)).
+3. Check normalized vocabulary against `vocab.schema.json`, supported conjugation classes, and semantic closure invariants ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+4. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+5. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and semantic filters through the shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
+6. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
+7. Group compatible nested grammar forms into deduplicated grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), keeping only child forms at or below the enclosing template's maximum JLPT level (`N5 <= N4 <= N3 <= N2 <= N1`).
+8. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
+9. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 
 The orchestrator returns a `BuildArtifact`—a single validated package containing vocabulary, expanded grammar, raw templates, and version hashes. Passing this package to the Postgres loader or saving it locally as JSON lets validation and loading run as separate commands.
 

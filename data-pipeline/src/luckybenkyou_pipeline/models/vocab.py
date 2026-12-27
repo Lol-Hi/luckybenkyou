@@ -41,6 +41,7 @@ class NounRecord(BaseVocabRecord):
     role: Literal["Noun"] = "Noun"
     conj_class: str = "n"
     noun_subtypes: list[NounSubtype]
+    semantic_tags: list[str] = Field(default_factory=list)
 
 
 class AdjectiveRecord(BaseVocabRecord):

@@ -132,3 +132,34 @@ def test_expand_deduplicates_overlapping_forms_and_vary_for_unique_form_ids() ->
     forms = expand_templates([tmpl], [], spec)
     form_ids = [f.id for f in forms]
     assert len(form_ids) == len(set(form_ids)) == 2
+
+
+def test_expand_preserves_sorted_semantic_tags_in_pools_and_explicit_result() -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    tmpl = GrammarTemplate.model_validate(
+        {
+            "id": "sem-np",
+            "written": "N1",
+            "jlpt_level": "N5",
+            "topics": ["test"],
+            "description": "ExplicitResult with semantic_tags and no valid_subtypes.",
+            "slots": [
+                {
+                    "id": "n1",
+                    "role": "Noun",
+                    "valid_subtypes": ["n"],
+                    "semantic_tags": ["place", "food"],
+                    "form": "bare",
+                }
+            ],
+            "result": {
+                "role": "Noun",
+                "form": "bare",
+                "semantic_tags": ["person"],
+            },
+        }
+    )
+    forms = expand_templates([tmpl], [], spec)
+    assert len(forms) == 1
+    assert forms[0].slots[0].vocab_pool_id == "noun[n,semantic_tags=food|place]"
+    assert forms[0].result.constraints == {"semantic_tags": ["person"]}

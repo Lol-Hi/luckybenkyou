@@ -10,7 +10,8 @@ from typing import Annotated, Any
 import typer
 from pydantic import TypeAdapter
 
-from luckybenkyou_pipeline.fetch.openjlpt import DEFAULT_REF, fetch_openjlpt
+from luckybenkyou_pipeline.fetch.openjlpt import DEFAULT_REF, FetchResult, fetch_openjlpt
+from luckybenkyou_pipeline.fetch.wordnet import WordNetProvenance, ensure_wn_ja
 from luckybenkyou_pipeline.load.postgres import (
     compute_diff_markdown,
     load_to_staging,
@@ -20,7 +21,12 @@ from luckybenkyou_pipeline.load.postgres import (
 from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.build import BuildArtifact, build_dataset
-from luckybenkyou_pipeline.spec import default_spec_dir, load_spec
+from luckybenkyou_pipeline.process.semantic import (
+    MissingWordNetError,
+    SemanticLookup,
+    WnJaLookup,
+)
+from luckybenkyou_pipeline.spec import LoadedSpec, default_spec_dir, load_spec
 from luckybenkyou_pipeline.validate.validator import (
     load_and_validate_templates,
     validate_filled_output,
@@ -134,7 +140,45 @@ def _load_artifact_from_disk(
         openjlpt_ref=str(manifest.get("openjlpt_ref", "unknown")),
         templates_hash=str(manifest.get("templates_hash", "")),
         spec_hash=str(manifest.get("spec_hash", spec.spec_hash)),
+        semantic=manifest.get("semantic"),
     )
+
+
+def _fetch_all_sources(
+    levels: list[str],
+    data_dir: Path,
+    ref: str,
+    *,
+    include_wordnet: bool = True,
+) -> tuple[FetchResult, WordNetProvenance | None]:
+    """Fetch OpenJLPT vocabulary and (unless skipped) pinned WordNet lexicons."""
+    result = fetch_openjlpt(levels=levels, data_dir=data_dir, ref=ref)
+    wn_prov: WordNetProvenance | None = None
+    if include_wordnet:
+        wn_prov = ensure_wn_ja(data_dir)
+        meta_path = data_dir / "raw" / "metadata.json"
+        if meta_path.is_file():
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta["wordnet"] = {
+                "wn_ja_lexicon": wn_prov.wn_ja_lexicon,
+                "oewn_lexicon": wn_prov.oewn_lexicon,
+                "wn_package_version": wn_prov.wn_package_version,
+            }
+            meta_path.write_text(
+                json.dumps(meta, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+    return result, wn_prov
+
+
+def _build_default_tagger(data_dir: Path, spec: LoadedSpec) -> SemanticLookup:
+    """Construct the default WN-JA tagger or raise a CLI-friendly error if missing."""
+    try:
+        return WnJaLookup(wn_dir=data_dir / "wn", spec=spec)
+    except MissingWordNetError as exc:
+        raise typer.BadParameter(
+            f"{exc}; run `pipeline fetch` first or pass --skip-semantic"
+        ) from exc
 
 
 @app.command("fetch")
@@ -145,12 +189,22 @@ def cmd_fetch(
     ] = None,
     ref: Annotated[str, typer.Option("--ref", help="OpenJLPT git ref")] = DEFAULT_REF,
 ) -> None:
-    """Fetch OpenJLPT vocabulary JSON and commit metadata."""
+    """Fetch OpenJLPT vocabulary JSON, commit metadata, and WordNet lexicons."""
     resolved_data = data_dir or _default_data_dir()
-    result = fetch_openjlpt(levels=_parse_levels(levels), data_dir=resolved_data, ref=ref)
+    result, wn_prov = _fetch_all_sources(
+        levels=_parse_levels(levels),
+        data_dir=resolved_data,
+        ref=ref,
+        include_wordnet=True,
+    )
+    wn_msg = (
+        f" + WordNet ({wn_prov.wn_ja_lexicon}, {wn_prov.oewn_lexicon})"
+        if wn_prov is not None
+        else ""
+    )
     typer.echo(
         f"Fetched {', '.join(result.levels)} "
-        f"(openjlpt_ref={result.openjlpt_ref}) into {resolved_data / 'raw'}"
+        f"(openjlpt_ref={result.openjlpt_ref}) into {resolved_data / 'raw'}{wn_msg}"
     )
 
 
@@ -166,6 +220,10 @@ def cmd_build(
     spec_dir: Annotated[
         Path | None, typer.Option("--spec-dir", help="Shared spec directory")
     ] = None,
+    skip_semantic: Annotated[
+        bool,
+        typer.Option("--skip-semantic", help="Skip offline WN-JA semantic tagging"),
+    ] = False,
 ) -> None:
     """Normalize vocab, expand templates, compute pools/candidates/siblings, and validate."""
     parsed_levels = _parse_levels(levels)
@@ -175,20 +233,34 @@ def cmd_build(
 
     spec = load_spec(resolved_spec)
     raw_entries, openjlpt_ref = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
+    if skip_semantic:
+        typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
+        tagger: SemanticLookup | None = None
+    else:
+        tagger = _build_default_tagger(resolved_data, spec)
+
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
         templates_dir=resolved_templates,
         spec=spec,
         levels=parsed_levels,
         openjlpt_ref=openjlpt_ref,
+        tagger=tagger,
     )
     _write_build_outputs(artifact, resolved_data)
-    summary = artifact.manifest()["summary"]
+    manifest = artifact.manifest()
+    summary = manifest["summary"]
     typer.echo(
         f"Built dataset: {summary['vocab_count']} vocab, {summary['template_count']} templates, "
         f"{summary['form_count']} forms, {summary['vocab_pool_count']} vocab pools, "
         f"{summary['grammar_pool_count']} grammar pools"
     )
+    if "semantic" in manifest and "report" in manifest["semantic"]:
+        rep = manifest["semantic"]["report"]
+        typer.echo(
+            f"Semantic tagging: {rep['tagged_nouns']}/{rep['total_nouns']} nouns tagged "
+            f"(unmatched={rep['unmatched_nouns']}, conflicts={rep['conflict_nouns']})"
+        )
 
 
 @app.command("validate")
@@ -335,6 +407,10 @@ def cmd_all(
     promote: Annotated[
         bool, typer.Option("--promote", help="Promote loaded staging version to live")
     ] = False,
+    skip_semantic: Annotated[
+        bool,
+        typer.Option("--skip-semantic", help="Skip WordNet fetch and offline semantic tagging"),
+    ] = False,
 ) -> None:
     """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
     resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
@@ -346,15 +422,26 @@ def cmd_all(
     resolved_data = data_dir or _default_data_dir()
     resolved_spec = spec_dir or default_spec_dir()
 
-    fetch_result = fetch_openjlpt(levels=parsed_levels, data_dir=resolved_data, ref=ref)
+    fetch_result, _ = _fetch_all_sources(
+        levels=parsed_levels,
+        data_dir=resolved_data,
+        ref=ref,
+        include_wordnet=not skip_semantic,
+    )
     spec = load_spec(resolved_spec)
     raw_entries, _ = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
+    if skip_semantic:
+        typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
+        tagger: SemanticLookup | None = None
+    else:
+        tagger = _build_default_tagger(resolved_data, spec)
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
         templates_dir=resolved_templates,
         spec=spec,
         levels=parsed_levels,
         openjlpt_ref=fetch_result.openjlpt_ref,
+        tagger=tagger,
     )
     _write_build_outputs(artifact, resolved_data)
 

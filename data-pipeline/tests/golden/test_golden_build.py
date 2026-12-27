@@ -24,3 +24,36 @@ def test_golden_build_matches_checked_in_snapshot() -> None:
     actual_dict = artifact.filled.model_dump(exclude_none=True)
     expected_dict = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
     assert actual_dict == expected_dict
+
+
+def test_semantic_build_narrows_vocab_and_grammar_pools_deterministically() -> None:
+    from luckybenkyou_pipeline.process.semantic import FixtureLookup
+
+    spec = load_spec(REPO_ROOT / "spec")
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    tagger = FixtureLookup(
+        {
+            "家": ["place"],
+            "先生": ["person"],
+            "青": ["abstract"],
+        }
+    )
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=PIPELINE_ROOT / "tests/fixtures/templates-semantic",
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="fixture-semantic-v1",
+        tagger=tagger,
+    )
+    vocab_pools = artifact.filled.vocab_pools
+    assert vocab_pools["noun[n,semantic_tags=place]"].vocab_ids == ["9f074820b1:noun"]
+    assert vocab_pools["noun[n,semantic_tags=person]"].vocab_ids == ["sensei0001:noun"]
+    # animate pool includes 先生 (person -> animate) and excludes 家 (place) and 青 (abstract)
+    assert vocab_pools["noun[n,semantic_tags=animate]"].vocab_ids == ["sensei0001:noun"]
+    # person-no-person result (person) satisfies outer animate slot via taxonomy entailment
+    assert "noun[n,semantic_tags=animate]@bare@N5" in artifact.filled.grammar_pools
+    assert (
+        "person-no-person#n1=bare|n2=bare"
+        in artifact.filled.grammar_pools["noun[n,semantic_tags=animate]@bare@N5"].form_ids
+    )

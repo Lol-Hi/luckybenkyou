@@ -13,6 +13,7 @@ from luckybenkyou_pipeline.load.postgres import (
     prune_retired_versions,
 )
 from luckybenkyou_pipeline.process.build import build_dataset
+from luckybenkyou_pipeline.process.semantic import FixtureLookup
 from luckybenkyou_pipeline.spec import load_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -40,6 +41,7 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
         spec=spec,
         levels=["N5"],
         openjlpt_ref="integration-fixture-v1",
+        tagger=FixtureLookup({"青": ["abstract"], "先生": ["person"]}),
     )
 
     test_version = "it-test-v1"
@@ -70,10 +72,12 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
 
         with psycopg.connect(db_url) as conn:
             row = conn.execute(
-                "SELECT status, openjlpt_ref FROM content.dataset_versions WHERE id = %s",
+                "SELECT status, openjlpt_ref, summary FROM content.dataset_versions WHERE id = %s",
                 (test_version,),
             ).fetchone()
-            assert row == ("staging", "integration-fixture-v1")
+            assert row is not None
+            assert (row[0], row[1]) == ("staging", "integration-fixture-v1")
+            assert row[2]["semantic"]["source"] == "fixture"
 
             vocab_count = conn.execute(
                 "SELECT count(*) FROM content.vocab WHERE dataset_version = %s",
@@ -158,6 +162,13 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 (test_version,),
             ).fetchone()
             assert linked_slots is not None and linked_slots[0] > 0
+
+            tagged_row = conn.execute(
+                "SELECT semantic_tags FROM content.vocab "
+                "WHERE dataset_version = %s AND word = '先生'",
+                (test_version,),
+            ).fetchone()
+            assert tagged_row == (["animate", "person"],)
     finally:
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute(

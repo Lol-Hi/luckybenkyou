@@ -25,6 +25,7 @@ def populate_grammar_pools(
     forms: list[ExpandedGrammarForm],
     vocab_pools: dict[str, VocabCandidatePool],
     template_levels: Mapping[str, str],
+    tag_closures: Mapping[str, frozenset[str]] | None = None,
 ) -> tuple[list[ExpandedGrammarForm], dict[str, GrammarCandidatePool]]:
     """Build deduplicated grammar candidate pools and link inflectable slots.
 
@@ -32,6 +33,8 @@ def populate_grammar_pools(
         forms: Expanded grammar forms prior to nested candidate linking.
         vocab_pools: Vocabulary candidate pools keyed by ``vocab_pool_id``.
         template_levels: Mapping from ``template_id`` to JLPT level.
+        tag_closures: Optional semantic implication closures for ``all_of``
+            nested result matching.
 
     Returns:
         Tuple of ``(updated_forms, grammar_pools)`` where each inflectable slot
@@ -74,7 +77,12 @@ def populate_grammar_pools(
                             (slot.role, slot.bundle_id), []
                         )
                         if jlpt_at_most(cand_level, outer_level)
-                        and matches_constraints(cand_traits, slot.role, slot_constraints)
+                        and matches_constraints(
+                            cand_traits,
+                            slot.role,
+                            slot_constraints,
+                            tag_closures=tag_closures,
+                        )
                     )
                     match_cache[gp_id] = matching
                     if matching:

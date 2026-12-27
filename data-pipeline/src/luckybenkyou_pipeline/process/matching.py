@@ -39,6 +39,7 @@ class GrammaticalTraits:
     Attributes:
         role: Target inflectable grammatical role.
         noun_subtypes: Noun subtypes (e.g. ``n``, ``pn``).
+        semantic_tags: Semantic tags (closed on vocab, raw on expanded results).
         transitivities: Verb transitivity tags (``vt``, ``vi``).
         adj_classes: Adjective conjugation classes (e.g. ``adj-i``, ``adj-na``).
         match_mode: ``any_of`` for vocabulary records (existential overlap) or
@@ -47,6 +48,7 @@ class GrammaticalTraits:
 
     role: InflectableRole
     noun_subtypes: frozenset[str] = frozenset()
+    semantic_tags: frozenset[str] = frozenset()
     transitivities: frozenset[str] = frozenset()
     adj_classes: frozenset[str] = frozenset()
     match_mode: Literal["any_of", "all_of"] = "any_of"
@@ -78,6 +80,7 @@ def traits_from_vocab(vocab: VocabRecord) -> GrammaticalTraits:
         return GrammaticalTraits(
             role="Noun",
             noun_subtypes=frozenset(vocab.noun_subtypes),
+            semantic_tags=frozenset(vocab.semantic_tags),
             match_mode="any_of",
         )
     if isinstance(vocab, VerbRecord):
@@ -113,7 +116,14 @@ def traits_from_result(result: ExpandedResult) -> GrammaticalTraits:
     if result.role == "Noun":
         raw_subtypes = constraints.get("valid_subtypes")
         subtypes = frozenset(raw_subtypes) if raw_subtypes is not None else frozenset({"n"})
-        return GrammaticalTraits(role="Noun", noun_subtypes=subtypes, match_mode="all_of")
+        raw_sem = constraints.get("semantic_tags")
+        sem_tags = frozenset(raw_sem) if raw_sem is not None else frozenset()
+        return GrammaticalTraits(
+            role="Noun",
+            noun_subtypes=subtypes,
+            semantic_tags=sem_tags,
+            match_mode="all_of",
+        )
 
     if result.role == "Verb":
         tr = constraints.get("transitivity")
@@ -148,14 +158,18 @@ def matches_constraints(
     traits: GrammaticalTraits,
     role: InflectableRole,
     constraints: Mapping[str, Any],
+    *,
+    tag_closures: Mapping[str, frozenset[str]] | None = None,
 ) -> bool:
     """Return whether normalized ``traits`` satisfy a slot's ``role`` and ``constraints``.
 
     Args:
         traits: Normalized grammatical traits of a vocab item or candidate form.
         role: Required grammatical role of the target slot.
-        constraints: Slot constraint dictionary (``valid_subtypes``, ``transitivity``,
-            ``adj_classes``).
+        constraints: Slot constraint dictionary (``valid_subtypes``, ``semantic_tags``,
+            ``transitivity``, ``adj_classes``).
+        tag_closures: Optional transitive closure map used for ``all_of`` semantic
+            entailment on nested grammar results.
 
     Returns:
         ``True`` if ``traits`` satisfy ``role`` and all active constraints.
@@ -165,11 +179,29 @@ def matches_constraints(
 
     if role == "Noun":
         allowed_subtypes = constraints.get("valid_subtypes")
-        if allowed_subtypes is None:
-            return True
-        return _matches_trait_set(
+        if allowed_subtypes is not None and not _matches_trait_set(
             traits.noun_subtypes, frozenset(allowed_subtypes), traits.match_mode
-        )
+        ):
+            return False
+
+        allowed_sem = constraints.get("semantic_tags")
+        if allowed_sem is not None:
+            allowed_sem_set = frozenset(allowed_sem)
+            if traits.match_mode == "any_of":
+                # Fail closed: untagged nouns (empty semantic_tags) never match a tagged slot.
+                return bool(traits.semantic_tags & allowed_sem_set)
+            # For nested grammar results (all_of), use taxonomy entailment so a
+            # `person` result satisfies an outer `animate` slot without breaking exact matches.
+            if not traits.semantic_tags:
+                return False
+            return all(
+                bool(
+                    (tag_closures.get(tag, frozenset({tag})) if tag_closures else frozenset({tag}))
+                    & allowed_sem_set
+                )
+                for tag in traits.semantic_tags
+            )
+        return True
 
     if role == "Verb":
         slot_tr = constraints.get("transitivity", "any")

@@ -16,11 +16,13 @@ from luckybenkyou_pipeline.models.filled import (
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.expand import expand_templates
 from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
+from luckybenkyou_pipeline.process.semantic import SemanticLookup, tag_nouns
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
 from luckybenkyou_pipeline.process.vocab import normalize_vocab
 from luckybenkyou_pipeline.process.vocab_pools import build_vocab_pools
 from luckybenkyou_pipeline.spec import LoadedSpec
 from luckybenkyou_pipeline.validate.validator import (
+    ValidationIssueError,
     load_and_validate_templates,
     validate_filled_output,
     validate_vocab,
@@ -46,6 +48,7 @@ class BuildArtifact:
     openjlpt_ref: str
     templates_hash: str
     spec_hash: str
+    semantic: dict[str, Any] | None = None
 
     def manifest(self) -> dict[str, Any]:
         """Build a JSON-serializable manifest summarizing hashes and entity counts.
@@ -53,7 +56,7 @@ class BuildArtifact:
         Returns:
             Dictionary containing provenance hashes and summary counts.
         """
-        return {
+        payload: dict[str, Any] = {
             "openjlpt_ref": self.openjlpt_ref,
             "templates_hash": self.templates_hash,
             "spec_hash": self.spec_hash,
@@ -65,6 +68,9 @@ class BuildArtifact:
                 "grammar_pool_count": len(self.filled.grammar_pools),
             },
         }
+        if self.semantic is not None:
+            payload["semantic"] = self.semantic
+        return payload
 
 
 def compute_templates_hash(raw_templates: dict[str, dict[str, Any]]) -> str:
@@ -90,6 +96,7 @@ def build_dataset(
     spec: LoadedSpec,
     levels: Sequence[str],
     openjlpt_ref: str = "unknown",
+    tagger: SemanticLookup | None = None,
 ) -> BuildArtifact:
     """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate.
 
@@ -99,11 +106,16 @@ def build_dataset(
         spec: Loaded contract bundle from ``spec/``.
         levels: JLPT levels to include in the built dataset.
         openjlpt_ref: OpenJLPT commit SHA or ref string for provenance.
+        tagger: Optional offline semantic tagger applied to normalized nouns.
 
     Returns:
         Validated :class:`BuildArtifact` ready for disk serialization or staging load.
     """
     vocab = normalize_vocab(raw_vocab_entries)
+    semantic_meta: dict[str, Any] | None = None
+    if tagger is not None:
+        vocab, report = tag_nouns(vocab, tagger, spec)
+        semantic_meta = {**tagger.provenance(), "report": report.summary()}
     validate_vocab(vocab, spec)
 
     templates, raw_templates = load_and_validate_templates(
@@ -112,10 +124,18 @@ def build_dataset(
         levels=levels,
     )
 
-    vocab_pools = build_vocab_pools(templates, vocab)
+    try:
+        vocab_pools = build_vocab_pools(templates, vocab)
+    except ValueError as exc:
+        raise ValidationIssueError(str(exc)) from exc
     forms = expand_templates(templates, vocab, spec)
     template_levels = {t.id: t.jlpt_level for t in templates}
-    forms, grammar_pools = populate_grammar_pools(forms, vocab_pools, template_levels)
+    forms, grammar_pools = populate_grammar_pools(
+        forms,
+        vocab_pools,
+        template_levels,
+        tag_closures=spec.semantic_closures,
+    )
     forms = populate_excluded_distractors(forms)
 
     template_meta = [
@@ -145,4 +165,5 @@ def build_dataset(
         openjlpt_ref=openjlpt_ref,
         templates_hash=compute_templates_hash(raw_templates),
         spec_hash=spec.spec_hash,
+        semantic=semantic_meta,
     )

@@ -268,6 +268,8 @@ def vocab_pool_spec_for_slot(
     """
     if isinstance(slot, NounSlot):
         constraints: dict[str, Any] = {"valid_subtypes": sorted(slot.valid_subtypes)}
+        if slot.semantic_tags:
+            constraints["semantic_tags"] = sorted(slot.semantic_tags)
     elif isinstance(slot, VerbSlot):
         constraints = {"transitivity": slot.transitivity}
     elif isinstance(slot, AdjectiveSlot) and slot.adj_classes:
@@ -483,8 +485,13 @@ def _resolve_grammar_result_metadata(
     bundle = resolve_alias_expr(spec, res.role, res.form)
     bid = compute_bundle_id(spec, bundle)
     constraints: dict[str, Any] | None = None
-    if res.role == "Noun" and res.valid_subtypes:
-        constraints = {"valid_subtypes": sorted(res.valid_subtypes)}
+    if res.role == "Noun":
+        noun_constraints: dict[str, Any] = {}
+        if res.valid_subtypes:
+            noun_constraints["valid_subtypes"] = sorted(res.valid_subtypes)
+        if res.semantic_tags:
+            noun_constraints["semantic_tags"] = sorted(res.semantic_tags)
+        constraints = noun_constraints or None
     elif res.role == "Verb" and res.transitivity:
         constraints = {"transitivity": res.transitivity}
     elif res.role == "Adjective" and res.adj_classes:

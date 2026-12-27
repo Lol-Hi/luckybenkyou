@@ -22,16 +22,21 @@ from luckybenkyou_pipeline.models.template import (
     FixedSurfaceSlot,
     FollowResult,
     GrammarTemplate,
+    NounSlot,
     ParticleSlot,
     TemplateSlot,
 )
-from luckybenkyou_pipeline.models.vocab import VocabRecord
+from luckybenkyou_pipeline.models.vocab import NounRecord, VocabRecord
 from luckybenkyou_pipeline.process.expand import (
     compute_bundle_id,
     expand_templates,
     resolve_alias_expr,
 )
-from luckybenkyou_pipeline.process.matching import jlpt_at_most
+from luckybenkyou_pipeline.process.matching import (
+    jlpt_at_most,
+    matches_constraints,
+    traits_from_result,
+)
 from luckybenkyou_pipeline.spec import LoadedSpec
 
 
@@ -40,16 +45,26 @@ class ValidationIssueError(ValueError):
 
 
 def validate_vocab(vocab: Sequence[VocabRecord], spec: LoadedSpec) -> None:
-    """Validate that all normalized vocab records use supported conjugation classes.
+    """Validate normalized vocab records against vocab.schema.json, conj classes, and tags.
 
     Args:
         vocab: Normalized vocabulary records to check.
-        spec: Loaded contract bundle containing ``supported_classes``.
+        spec: Loaded contract bundle containing ``supported_classes`` and semantic taxonomy.
 
     Raises:
-        ValidationIssueError: If a duplicate vocab ID or unsupported
-            ``conj_class`` is found.
+        ValidationIssueError: If JSON Schema validation, ID uniqueness, conjugation class,
+            or semantic tag closure/animacy invariants fail.
     """
+    try:
+        jsonschema.validate(
+            instance=[record.model_dump() for record in vocab],
+            schema=spec.schemas["vocab"],
+        )
+    except jsonschema.ValidationError as exc:
+        raise ValidationIssueError(
+            f"Vocab JSON schema validation failed: {exc.message}"
+        ) from exc
+
     seen_ids: set[str] = set()
     for record in vocab:
         if record.id in seen_ids:
@@ -59,6 +74,26 @@ def validate_vocab(vocab: Sequence[VocabRecord], spec: LoadedSpec) -> None:
             raise ValidationIssueError(
                 f"Vocab {record.id!r} uses unsupported conj_class {record.conj_class!r}"
             )
+        if isinstance(record, NounRecord) and record.semantic_tags:
+            tag_set = set(record.semantic_tags)
+            unknown = tag_set - spec.semantic_tags
+            if unknown:
+                raise ValidationIssueError(
+                    f"Vocab {record.id!r} has unknown semantic_tags: {sorted(unknown)}"
+                )
+            for tag in tag_set:
+                missing_implied = spec.semantic_closures[tag] - tag_set
+                if missing_implied:
+                    raise ValidationIssueError(
+                        f"Vocab {record.id!r} semantic_tags missing implied tag(s) "
+                        f"{sorted(missing_implied)} for {tag!r}"
+                    )
+            animacy = tag_set & spec.animacy_tags
+            if len(animacy) != 1:
+                raise ValidationIssueError(
+                    f"Vocab {record.id!r} tagged noun must have exactly 1 animacy tag, "
+                    f"got {sorted(animacy)}"
+                )
 
 
 def _validate_template_slots(
@@ -72,6 +107,14 @@ def _validate_template_slots(
                 f"Duplicate slot id {slot.id!r} in template {tmpl.id!r}"
             )
         slot_map[slot.id] = slot
+
+        if isinstance(slot, NounSlot) and slot.semantic_tags:
+            unknown_tags = set(slot.semantic_tags) - spec.semantic_tags
+            if unknown_tags:
+                raise ValidationIssueError(
+                    f"Template {tmpl.id!r} slot {slot.id!r} has unknown semantic_tags: "
+                    f"{sorted(unknown_tags)}"
+                )
 
         if isinstance(slot, FixedLexemeSlot):
             conj_class = (
@@ -104,6 +147,13 @@ def _validate_template_result(
                 f"Template {tmpl.id!r} cannot follow non-inflectable slot {res.follows!r}"
             )
     elif isinstance(res, ExplicitResult):
+        if res.semantic_tags:
+            unknown_tags = set(res.semantic_tags) - spec.semantic_tags
+            if unknown_tags:
+                raise ValidationIssueError(
+                    f"Template {tmpl.id!r} explicit result has unknown semantic_tags: "
+                    f"{sorted(unknown_tags)}"
+                )
         try:
             resolve_alias_expr(spec, res.role, res.form)
         except ValueError as exc:
@@ -238,14 +288,17 @@ def _validate_vocab_pools(
     vocab_pools: dict[str, VocabCandidatePool],
     vocab_ids: set[str] | None,
 ) -> None:
-    if vocab_ids is None:
-        return
     for vpool in vocab_pools.values():
-        missing = set(vpool.vocab_ids) - vocab_ids
-        if missing:
+        if "semantic_tags" in vpool.constraints and not vpool.vocab_ids:
             raise ValidationIssueError(
-                f"Vocab pool {vpool.id!r} references unknown vocab_ids: {sorted(missing)[:5]}"
+                f"Semantic vocab pool {vpool.id!r} matched 0 vocabulary records"
             )
+        if vocab_ids is not None:
+            missing = set(vpool.vocab_ids) - vocab_ids
+            if missing:
+                raise ValidationIssueError(
+                    f"Vocab pool {vpool.id!r} references unknown vocab_ids: {sorted(missing)[:5]}"
+                )
 
 
 def _validate_grammar_pools(
@@ -288,6 +341,15 @@ def _validate_grammar_pools(
                 raise ValidationIssueError(
                     f"Grammar pool {gp.id!r} member {fid!r} level {cand_level} "
                     f"exceeds max_jlpt_level {gp.max_jlpt_level}"
+                )
+            if not matches_constraints(
+                traits_from_result(cand.result),
+                gp.role,
+                gp.constraints,
+                tag_closures=spec.semantic_closures,
+            ):
+                raise ValidationIssueError(
+                    f"Grammar pool {gp.id!r} member {fid!r} violates pool constraints"
                 )
 
 

@@ -13,6 +13,8 @@ LuckyBenkyou relies on open linguistic datasets, open-source agent skills, and o
   - **JMdict & KANJIDIC2** — Compiled by the **Electronic Dictionary Research and Development Group (EDRDG)** ([edrdg.org](https://www.edrdg.org/)), licensed under **CC BY-SA 4.0** in conformance with the [EDRDG licence](https://www.edrdg.org/edrdg/licence.html).
   - **Jonathan Waller's JLPT Resources** ([tanos.co.uk/jlpt](https://www.tanos.co.uk/jlpt/)) — Community-standard N5–N1 level assignments and glosses, licensed under **CC BY**.
   - **Tatoeba** ([tatoeba.org](https://tatoeba.org)) — Example sentences, licensed under **[CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/)**.
+- **Japanese WordNet (`omw-ja` 1.4)** ([compling.hss.ntu.edu.sg/wnja](https://compling.hss.ntu.edu.sg/wnja/)) — Developed by the **National Institute of Information and Communications Technology (NICT)**, used offline by `data-pipeline/` under the [WordNet License](https://wordnet.princeton.edu/license-and-commercial-use).
+- **Open English Wordnet (`oewn` 2025)** ([en-word.net](https://en-word.net/)) — Used offline by `data-pipeline/` for interlingual hypernym traversal, licensed under **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**.
 
 **Compliance notes for LuckyBenkyou:**
 - Any redistributed derivative vocabulary dataset generated from OpenJLPT must carry the **CC BY-SA 4.0** license and this attribution.

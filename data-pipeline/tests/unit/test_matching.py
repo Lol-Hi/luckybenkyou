@@ -194,3 +194,105 @@ def test_format_constraint_key_and_grammar_pool_id_extensible() -> None:
         grammar_pool_id("Noun", {"valid_subtypes": ["n", "pn"]}, "bare", "N5")
         == "noun[n|pn]@bare@N5"
     )
+    assert (
+        grammar_pool_id("Noun", {"valid_subtypes": ["n"], "semantic_tags": ["food"]}, "bare", "N5")
+        == "noun[n,semantic_tags=food]@bare@N5"
+    )
+
+
+def test_matches_constraints_semantic_tags_vocab_and_results() -> None:
+    closures = {
+        "animate": frozenset({"animate"}),
+        "inanimate": frozenset({"inanimate"}),
+        "person": frozenset({"person", "animate"}),
+        "food": frozenset({"food"}),
+    }
+
+    tagged_noun = traits_from_vocab(
+        NounRecord(
+            id="n1:noun",
+            openjlpt_id="n1",
+            jmdict_id=1,
+            word="先生",
+            reading="せんせい",
+            romaji="sensei",
+            meanings=["teacher"],
+            conj_class="n",
+            jlpt_level="N5",
+            noun_subtypes=["n"],
+            semantic_tags=["animate", "person"],
+        )
+    )
+    untagged_noun = traits_from_vocab(_noun_vocab(["n"]))
+
+    # any_of vocab matching, fail-closed on untagged
+    assert matches_constraints(tagged_noun, "Noun", {"semantic_tags": ["person"]}) is True
+    assert matches_constraints(tagged_noun, "Noun", {"semantic_tags": ["food"]}) is False
+    assert matches_constraints(untagged_noun, "Noun", {"semantic_tags": ["animate"]}) is False
+
+    # C4 regression: semantic_tags still enforced when valid_subtypes is omitted
+    assert matches_constraints(untagged_noun, "Noun", {"semantic_tags": ["food"]}) is False
+    assert matches_constraints(tagged_noun, "Noun", {"semantic_tags": ["animate"]}) is True
+
+    # all_of result matching with taxonomy entailment + C5 fail-closed on untagged result
+    person_res = traits_from_result(
+        ExpandedResult(
+            role="Noun",
+            features=FeatureBundle(shape="bare"),
+            bundle_id="bare",
+            constraints={"valid_subtypes": ["n"], "semantic_tags": ["person"]},
+        )
+    )
+    animate_res = traits_from_result(
+        ExpandedResult(
+            role="Noun",
+            features=FeatureBundle(shape="bare"),
+            bundle_id="bare",
+            constraints={"valid_subtypes": ["n"], "semantic_tags": ["animate"]},
+        )
+    )
+    untagged_res = traits_from_result(
+        ExpandedResult(
+            role="Noun",
+            features=FeatureBundle(shape="bare"),
+            bundle_id="bare",
+            constraints={"valid_subtypes": ["n"]},
+        )
+    )
+
+    assert (
+        matches_constraints(
+            person_res,
+            "Noun",
+            {"valid_subtypes": ["n"], "semantic_tags": ["animate"]},
+            tag_closures=closures,
+        )
+        is True
+    )
+    assert (
+        matches_constraints(
+            person_res,
+            "Noun",
+            {"valid_subtypes": ["n"], "semantic_tags": ["person"]},
+            tag_closures=closures,
+        )
+        is True
+    )
+    assert (
+        matches_constraints(
+            animate_res,
+            "Noun",
+            {"valid_subtypes": ["n"], "semantic_tags": ["person"]},
+            tag_closures=closures,
+        )
+        is False
+    )
+    assert (
+        matches_constraints(
+            untagged_res,
+            "Noun",
+            {"valid_subtypes": ["n"], "semantic_tags": ["animate"]},
+            tag_closures=closures,
+        )
+        is False
+    )

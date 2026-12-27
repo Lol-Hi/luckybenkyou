@@ -26,7 +26,34 @@ def test_load_spec_reads_forms_rules_and_schemas() -> None:
     assert "bare" in spec.forms["aliases"]
     assert "grammar-template" in spec.schemas
     assert "filled-grammar" in spec.schemas
+    assert "vocab" in spec.schemas
+    assert "animate" in spec.animacy_tags
+    assert "inanimate" in spec.animacy_tags
+    assert "animate" in spec.semantic_closures["person"]
+    assert "inanimate" in spec.semantic_closures["footwear"]
     assert len(spec.spec_hash) == 64
+
+
+def test_vocab_pydantic_models_match_vocab_schema_fields() -> None:
+    from luckybenkyou_pipeline.models.vocab import (
+        AdjectiveRecord,
+        AdverbRecord,
+        NounRecord,
+        VerbRecord,
+    )
+
+    spec = load_spec(SPEC_DIR)
+    defs = spec.schemas["vocab"]["$defs"]
+    model_by_def = {
+        "NounRecord": NounRecord,
+        "VerbRecord": VerbRecord,
+        "AdjectiveRecord": AdjectiveRecord,
+        "AdverbRecord": AdverbRecord,
+    }
+    for def_name, model_cls in model_by_def.items():
+        schema_fields = set(defs[def_name]["properties"].keys())
+        pydantic_fields = set(model_cls.model_fields.keys())
+        assert pydantic_fields == schema_fields, f"Field drift in {def_name}"
 
 
 def test_template_model_rejects_both_form_and_forms() -> None:

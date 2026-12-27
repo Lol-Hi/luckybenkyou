@@ -43,6 +43,10 @@ def build_vocab_pools(
             for vid, traits in vocab_traits
             if matches_constraints(traits, spec.role, spec.constraints)
         )
+        if "semantic_tags" in spec.constraints and not matching_ids:
+            raise ValueError(
+                f"Semantic vocab pool {vpool_id!r} matched 0 vocabulary records"
+            )
         vocab_pools[vpool_id] = VocabCandidatePool(
             id=vpool_id,
             role=spec.role,
