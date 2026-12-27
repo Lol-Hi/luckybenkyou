@@ -27,12 +27,12 @@ func buildN5ToN1RawData() RawData {
 	verbClasses := []string{"v1", "v5u", "v5k", "v5s", "v5t", "v5m", "v5r"}
 	adjClasses := []string{"adj-i", "adj-na"}
 
-	vocab := make([]store.ContentVocab, vocabCount)
+	vocab := make([]store.ListVocabByVersionRow, vocabCount)
 	for i := range vocabCount {
 		lv := levels[i%len(levels)]
 		switch i % 4 {
 		case 0:
-			vocab[i] = store.ContentVocab{
+			vocab[i] = store.ListVocabByVersionRow{
 				DatasetVersion: version,
 				ID:             fmt.Sprintf("v-%04d:noun", i),
 				Word:           "名詞",
@@ -42,7 +42,7 @@ func buildN5ToN1RawData() RawData {
 				JlptLevel:      lv,
 			}
 		case 1:
-			vocab[i] = store.ContentVocab{
+			vocab[i] = store.ListVocabByVersionRow{
 				DatasetVersion: version,
 				ID:             fmt.Sprintf("v-%04d:verb", i),
 				Word:           "動詞",
@@ -52,7 +52,7 @@ func buildN5ToN1RawData() RawData {
 				JlptLevel:      lv,
 			}
 		case 2:
-			vocab[i] = store.ContentVocab{
+			vocab[i] = store.ListVocabByVersionRow{
 				DatasetVersion: version,
 				ID:             fmt.Sprintf("v-%04d:adj", i),
 				Word:           "形容",
@@ -62,7 +62,7 @@ func buildN5ToN1RawData() RawData {
 				JlptLevel:      lv,
 			}
 		default:
-			vocab[i] = store.ContentVocab{
+			vocab[i] = store.ListVocabByVersionRow{
 				DatasetVersion: version,
 				ID:             fmt.Sprintf("v-%04d:adv", i),
 				Word:           "副詞",

@@ -29,7 +29,7 @@ const (
 // RawData bundles the rows fetched for one dataset version before snapshot indexing and validation.
 type RawData struct {
 	Version            store.ContentDatasetVersion
-	Vocab              []store.ContentVocab
+	Vocab              []store.ListVocabByVersionRow
 	Templates          []store.ContentGrammarTemplate
 	Forms              []store.ContentGrammarForm
 	VocabPools         []store.ContentVocabCandidatePool
@@ -238,7 +238,7 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 }
 
 // indexVocab maps database vocab rows by ID into immutable [Vocab] entries.
-func indexVocab(rows []store.ContentVocab) map[string]Vocab {
+func indexVocab(rows []store.ListVocabByVersionRow) map[string]Vocab {
 	vocabByID := make(map[string]Vocab, len(rows))
 	for _, row := range rows {
 		vocabByID[row.ID] = Vocab{

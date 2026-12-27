@@ -14,7 +14,7 @@ func testSnapshot(t *testing.T) *content.Snapshot {
 	t.Helper()
 	raw := content.RawData{
 		Version: store.ContentDatasetVersion{ID: "seed-v1", Status: "live"},
-		Vocab: []store.ContentVocab{
+		Vocab: []store.ListVocabByVersionRow{
 			{DatasetVersion: "seed-v1", ID: "ebec658463:noun", Word: "青", Reading: "あお", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
 			{DatasetVersion: "seed-v1", ID: "2dacb910b2:noun", Word: "赤", Reading: "あか", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
 			{DatasetVersion: "seed-v1", ID: "d727a76b22:noun", Word: "あれ", Reading: "あれ", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},

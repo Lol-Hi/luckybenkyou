@@ -7,6 +7,8 @@ package store
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getLiveDatasetVersion = `-- name: GetLiveDatasetVersion :one
@@ -275,15 +277,32 @@ WHERE dataset_version = $1
 ORDER BY id ASC
 `
 
-func (q *Queries) ListVocabByVersion(ctx context.Context, datasetVersion string) ([]ContentVocab, error) {
+type ListVocabByVersionRow struct {
+	DatasetVersion string      `json:"dataset_version"`
+	ID             string      `json:"id"`
+	OpenjlptID     string      `json:"openjlpt_id"`
+	JmdictID       int32       `json:"jmdict_id"`
+	Word           string      `json:"word"`
+	Reading        string      `json:"reading"`
+	Romaji         string      `json:"romaji"`
+	Meanings       []string    `json:"meanings"`
+	Role           string      `json:"role"`
+	ConjClass      string      `json:"conj_class"`
+	JlptLevel      string      `json:"jlpt_level"`
+	NounSubtypes   []string    `json:"noun_subtypes"`
+	IsTransitive   pgtype.Bool `json:"is_transitive"`
+	IsIntransitive pgtype.Bool `json:"is_intransitive"`
+}
+
+func (q *Queries) ListVocabByVersion(ctx context.Context, datasetVersion string) ([]ListVocabByVersionRow, error) {
 	rows, err := q.db.Query(ctx, listVocabByVersion, datasetVersion)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ContentVocab{}
+	items := []ListVocabByVersionRow{}
 	for rows.Next() {
-		var i ContentVocab
+		var i ListVocabByVersionRow
 		if err := rows.Scan(
 			&i.DatasetVersion,
 			&i.ID,

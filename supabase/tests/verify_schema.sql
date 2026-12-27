@@ -61,6 +61,13 @@ BEGIN
     END IF;
   END LOOP;
 
+  SELECT count(*) INTO v_count
+  FROM content.vocab
+  WHERE semantic_tags <> '{}'::text[];
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Expected seeded content.vocab.semantic_tags to default to empty array, found % non-empty rows', v_count;
+  END IF;
+
   BEGIN
     INSERT INTO content.vocab (
       dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level
@@ -130,6 +137,7 @@ DECLARE
   v_test_promoted_at timestamptz;
   v_live_count integer;
   v_pruned integer;
+  v_tags text[];
 BEGIN
   SET LOCAL ROLE pipeline_writer;
 
@@ -150,6 +158,37 @@ BEGIN
   ) VALUES (
     'test-v2', 'ebec658463:noun', 'ebec658463', 1381380, '青', 'あお', 'ao', ARRAY['blue'], 'Noun', 'n', 'N5', ARRAY['n']
   );
+
+  SELECT semantic_tags INTO v_tags
+  FROM content.vocab
+  WHERE dataset_version = 'test-v2' AND id = 'ebec658463:noun';
+  IF v_tags <> '{}'::text[] THEN
+    RAISE EXCEPTION 'Expected default semantic_tags {} on test-v2 row, got %', v_tags;
+  END IF;
+
+  INSERT INTO content.vocab (
+    dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level, noun_subtypes, semantic_tags
+  ) VALUES (
+    'test-v2', 'tagged-test:noun', 'tagged-test', 1381381, '机', 'つくえ', 'tsukue', ARRAY['desk'], 'Noun', 'n', 'N5', ARRAY['n'], ARRAY['inanimate', 'object']
+  );
+
+  SELECT semantic_tags INTO v_tags
+  FROM content.vocab
+  WHERE dataset_version = 'test-v2' AND id = 'tagged-test:noun';
+  IF v_tags <> ARRAY['inanimate', 'object'] THEN
+    RAISE EXCEPTION 'Expected semantic_tags {inanimate,object} on tagged-test:noun, got %', v_tags;
+  END IF;
+
+  BEGIN
+    INSERT INTO content.vocab (
+      dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level, noun_subtypes, semantic_tags
+    ) VALUES (
+      'test-v2', 'null-tags-test:noun', 'null-tags-test', 1381382, '本', 'ほん', 'hon', ARRAY['book'], 'Noun', 'n', 'N5', ARRAY['n'], NULL
+    );
+    RAISE EXCEPTION 'Expected not_null_violation when inserting NULL semantic_tags';
+  EXCEPTION WHEN not_null_violation THEN
+    NULL;
+  END;
 
   -- Promote staging -> live atomically
   PERFORM content.promote_dataset_version('test-v2');
@@ -202,6 +241,31 @@ BEGIN
     OR EXISTS (SELECT 1 FROM content.grammar_candidate_pools WHERE dataset_version = 'seed-v1')
     OR EXISTS (SELECT 1 FROM content.grammar_pool_members WHERE dataset_version = 'seed-v1') THEN
     RAISE EXCEPTION 'Expected cascade delete to clear new pool tables for seed-v1';
+  END IF;
+
+  RESET ROLE;
+END
+$$;
+
+-- 6. Verify backend_reader can read back both default and non-empty semantic_tags on promoted live dataset
+DO $$
+DECLARE
+  v_tags text[];
+BEGIN
+  SET LOCAL ROLE backend_reader;
+
+  SELECT semantic_tags INTO v_tags
+  FROM content.vocab
+  WHERE dataset_version = 'test-v2' AND id = 'ebec658463:noun';
+  IF v_tags <> '{}'::text[] THEN
+    RAISE EXCEPTION 'backend_reader expected {} on ebec658463:noun, got %', v_tags;
+  END IF;
+
+  SELECT semantic_tags INTO v_tags
+  FROM content.vocab
+  WHERE dataset_version = 'test-v2' AND id = 'tagged-test:noun';
+  IF v_tags <> ARRAY['inanimate', 'object'] THEN
+    RAISE EXCEPTION 'backend_reader expected {inanimate,object} on tagged-test:noun, got %', v_tags;
   END IF;
 
   RESET ROLE;

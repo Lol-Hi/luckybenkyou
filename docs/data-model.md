@@ -42,6 +42,7 @@ erDiagram
         text role
         text conj_class
         text jlpt_level
+        text[] semantic_tags
     }
     grammar_templates {
         text dataset_version PK
@@ -104,7 +105,7 @@ Every child table includes `dataset_version` in its primary key and composite fo
 | Table | Purpose | Why Key Fields Exist |
 |---|---|---|
 | `dataset_versions` | Version registry & atomic promotion | Provenance hashes (`openjlpt_ref`, `templates_hash`, `spec_hash`) and `summary` support pre-promotion audits, while `created_at` and `promoted_at` order rollback and pruning history. |
-| `vocab` | Normalized OpenJLPT entries | Stores `reading`, `romaji`, and `meanings` for display and grading, while `noun_subtypes` and transitivity flags preserve linguistic constraints without re-parsing raw OpenJLPT tags. |
+| `vocab` | Normalized OpenJLPT entries | Stores `reading`, `romaji`, and `meanings` for display and grading, while `noun_subtypes`, `semantic_tags`, and transitivity flags preserve linguistic constraints without re-parsing raw OpenJLPT tags. |
 | `grammar_templates` | Raw template metadata | Keeps display metadata (`written`, `description`) and the original `source` JSON so expanded forms stay traceable to their authored template. |
 | `grammar_forms` | Expanded form variants | Captures resolved output grammar (`result_head_slot`, `result_features`) so nesting logic knows how the whole pattern behaves inside another slot. |
 | `vocab_candidate_pools` | Shared vocab pools | Records the `constraints` JSON that generated the pool so vocab pool membership remains self-describing and auditable. |
