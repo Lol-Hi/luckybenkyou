@@ -82,10 +82,12 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Add deterministic `semantic_overrides.json` (with `op: "split"`) for WN-JA conflicts and missing N5 nouns.
+- Split nouns with conflicting animacy (for example, `魚` as animal vs food) into separate sense entries.
+- Add temporary deterministic `semantic_overrides.json` for nouns missing from WN-JA or needing manual overrides.
 - Add cross-slot verb collocation filtering and `allow_nesting` guardrails before rewriting N5 templates.
 
 ### Later
+- Add adjective-noun attribute pairing using WN-JA adjective `attribute` relations.
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
-- Evaluate `omw-ja:2.0`, `ja-ginza`, and adjective-noun attribute pairing for N4–N1 coverage.
+- Evaluate `omw-ja:2.0` and `ja-ginza` to improve N4–N1 lexical coverage and reduce overrides.
 - Support additional syllabi such as Minna no Nihongo and Genki.
