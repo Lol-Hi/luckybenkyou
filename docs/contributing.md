@@ -6,6 +6,8 @@
 
 ### Maintainers & Agents (Branch → PR)
 
+AI agents must follow the full planning, implementation, documentation, verification, and review workflow in [`AGENTS.md`](../AGENTS.md#5-stage-increment-lifecycle).
+
 1. **Sync `main`:**
    ```sh
    git fetch origin

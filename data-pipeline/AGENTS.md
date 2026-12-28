@@ -31,9 +31,11 @@ uv run pipeline fetch|build|validate|load|diff|promote|all --levels N5
 
 ## Skills Guidance
 
+Load these automatically in [Stage 2](../AGENTS.md#stage-2-implement):
+
 - **Coding standards:** [`coding-standards`](../.agents/skills/coding-standards/SKILL.md) with Python idioms in [`references/python.md`](../.agents/skills/coding-standards/references/python.md).
 - **Code documentation:** [`code-documentation`](../.agents/skills/code-documentation/SKILL.md) with Python docstring rules in [`references/python.md`](../.agents/skills/code-documentation/references/python.md).
-- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for slot expansion, pool building, matching, sibling detection, and loader logic.
+- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) (plus [`writing-good-tests.md`](.agents/skills/test-driven-development/writing-good-tests.md)) — use Red-Green-Refactor for production logic and bug fixes (excluding generated code, config, and behavior-preserving refactors already covered by green tests).
 - **Recommended tooling skill (optional):** `astral-sh/agent-plugins` (`uv` and `ruff` skills **only**).
   - **Skip `ty`:** This component standardizes on `pyright`.
   - **Anti-overlap warning:** Do **not** stack `trailofbits/skills` (`modern-python`) alongside `astral-sh/agent-plugins`, as both govern `uv`/`ruff` with conflicting formatting/scaffolding opinions.
@@ -51,5 +53,5 @@ Before completing any pipeline feature or refactor:
 ## Documentation
 
 - Read [`README.md`](README.md#roadmap) and [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Follow [Stage 3: Document](../AGENTS.md#stage-3-document) (`doc-gardening`, `doc-fidelity`, `writing-clearly-and-concisely`, and `mermaid-diagrams`) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `README.md#roadmap` or a stale reference in docs.
