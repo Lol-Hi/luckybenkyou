@@ -64,7 +64,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## High-Level Architecture
 
 - [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT & WordNet fetchers, WN-JA semantic tagger, expander, pool builders, validator, and loader.
-- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Version-controlled OEWN synset-to-semantic-tag anchor mapping.
+- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet concept anchors to LuckyBenkyou semantic tags.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
@@ -73,7 +73,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Main Features
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
-- Tags nouns offline with Japanese WordNet (`omw-ja:1.4` + `oewn:2025`) and validates against `spec/semantic-tags.yaml`.
+- Tags nouns offline using Japanese WordNet and validates tags against `spec/`.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
 - Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
