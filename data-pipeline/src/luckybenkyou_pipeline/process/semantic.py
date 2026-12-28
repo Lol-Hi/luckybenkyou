@@ -22,13 +22,8 @@ from luckybenkyou_pipeline.fetch.wordnet import (
 )
 from luckybenkyou_pipeline.models.vocab import NounRecord, VocabRecord
 from luckybenkyou_pipeline.process.semantic_overrides import (
-    AddOverride,
     LoadedSemanticOverrides,
-    RemoveOverride,
     SemanticOverride,
-    SetOverride,
-    SplitOverride,
-    format_override_key,
 )
 from luckybenkyou_pipeline.spec import LoadedSpec
 
@@ -301,70 +296,15 @@ def _match_overrides(
             hits = by_wr.get((ov.word, ov.reading), [])
             if len(hits) > 1:
                 raise ValueError(
-                    f"Semantic override {format_override_key(ov)} matches {len(hits)} nouns; "
+                    f"Semantic override {ov.key_label()} matches {len(hits)} nouns; "
                     "specify jmdict_id to disambiguate"
                 )
         if not hits:
-            unmatched.append(format_override_key(ov))
+            unmatched.append(ov.key_label())
             continue
         for hit in hits:
             matched_by_id[hit.id] = ov
     return matched_by_id, tuple(unmatched)
-
-
-def _apply_override(
-    record: NounRecord,
-    raw_tags: frozenset[str],
-    override: SemanticOverride,
-    spec: LoadedSpec,
-) -> list[NounRecord]:
-    """Apply one validated override rule to a NounRecord and enforce single animacy."""
-    label = f"{record.id!r} ({format_override_key(override)})"
-    if isinstance(override, SplitOverride):
-        split_records: list[NounRecord] = []
-        for sense in override.senses:
-            closed = _close_tag_set(sense.tags, spec)
-            animacy = closed & spec.animacy_tags
-            if len(animacy) != 1:
-                raise ValueError(
-                    f"Split override {label} sense {sense.sense!r} must resolve to "
-                    f"exactly 1 animacy tag, got {sorted(animacy)}"
-                )
-            meanings = (
-                list(sense.meanings) if sense.meanings is not None else list(record.meanings)
-            )
-            split_records.append(
-                record.model_copy(
-                    update={
-                        "id": f"{record.id}#{sense.sense}",
-                        "meanings": meanings,
-                        "semantic_tags": sorted(closed),
-                    }
-                )
-            )
-        return split_records
-
-    if isinstance(override, SetOverride):
-        candidate_tags: frozenset[str] = frozenset(override.tags)
-    elif isinstance(override, AddOverride):
-        candidate_tags = raw_tags | frozenset(override.tags)
-    else:
-        assert isinstance(override, RemoveOverride)
-        remove_set = frozenset(override.tags)
-        # Drop any raw tag whose closure intersects remove_set so removing a parent
-        # like 'animate' also removes 'person' before re-computing closure.
-        candidate_tags = frozenset(
-            t for t in raw_tags if not (spec.semantic_closures[t] & remove_set)
-        )
-
-    closed = _close_tag_set(candidate_tags, spec)
-    animacy = closed & spec.animacy_tags
-    if len(animacy) != 1:
-        raise ValueError(
-            f"Override {label} (op={override.op!r}) must resolve to exactly 1 animacy tag, "
-            f"got {sorted(animacy)}"
-        )
-    return [record.model_copy(update={"semantic_tags": sorted(closed)})]
 
 
 def tag_nouns(
@@ -418,9 +358,9 @@ def tag_nouns(
         override = matched_overrides.get(record.id)
         if override is not None:
             overridden_nouns += 1
-            if isinstance(override, SplitOverride):
+            if override.is_split:
                 split_nouns += 1
-            emitted = _apply_override(record, raw_tags, override, spec)
+            emitted = override.apply(record, raw_tags, spec)
             total_nouns += len(emitted)
             tagged_nouns += len(emitted)
             updated.extend(emitted)
