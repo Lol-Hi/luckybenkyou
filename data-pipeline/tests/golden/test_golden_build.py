@@ -51,9 +51,14 @@ def test_semantic_build_narrows_vocab_and_grammar_pools_deterministically() -> N
     assert vocab_pools["noun[n,semantic_tags=person]"].vocab_ids == ["sensei0001:noun"]
     # animate pool includes 先生 (person -> animate) and excludes 家 (place) and 青 (abstract)
     assert vocab_pools["noun[n,semantic_tags=animate]"].vocab_ids == ["sensei0001:noun"]
-    # person-no-person result (person) satisfies outer animate slot via taxonomy entailment
-    assert "noun[n,semantic_tags=animate]@bare@N5" in artifact.filled.grammar_pools
+    # place-no-person result (person) satisfies outer animate slot via taxonomy entailment
+    animate_gp_id = "noun[n,semantic_tags=animate]@bare@N5"
+    assert animate_gp_id in artifact.filled.grammar_pools
     assert (
-        "person-no-person#n1=bare|n2=bare"
-        in artifact.filled.grammar_pools["noun[n,semantic_tags=animate]@bare@N5"].form_ids
+        "place-no-person#n1=bare|n2=bare"
+        in artifact.filled.grammar_pools[animate_gp_id].form_ids
     )
+    animate_form = next(
+        f for f in artifact.filled.forms if f.template_id == "animate-ga-iru"
+    )
+    assert animate_form.slots[0].grammar_pool_id == animate_gp_id

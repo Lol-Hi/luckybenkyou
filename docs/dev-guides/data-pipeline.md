@@ -6,8 +6,8 @@ The `data-pipeline/` (`luckybenkyou_pipeline`) package fetches OpenJLPT vocabula
 
 ```mermaid
 flowchart LR
-    OpenJLPT["OpenJLPT"] --> Fetch["`fetch/
-    openjlpt.py`"]
+    OpenJLPT["OpenJLPT"] --> Fetch["fetch/"]
+    WNJA["WN-JA + OEWN"] --> Fetch
     SpecDir["spec/"] --> Spec["spec.py"]
     Tpl["`templates/
     grammar/`"] --> Build["`process/
@@ -25,11 +25,11 @@ flowchart LR
     Load --> DB[("`supabase/
     content.*`")]
 ```
-*End-to-end pipeline flow from OpenJLPT fetch and spec loading through build processing to Postgres.*
+*End-to-end pipeline flow from OpenJLPT and WordNet fetch and spec loading through build processing to Postgres.*
 
 This guide follows execution order from contract loading and vocabulary fetching through build processing and Postgres loading, matching the diagram above. The CLI in [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) exposes eight subcommands (`fetch`, `build`, `validate`, `load`, `diff`, `promote`, `prune`, `all`) across four packages:
-- **Fetch (`fetch/`):** Downloads raw OpenJLPT vocabulary files and records the upstream dictionary snapshot version.
-- **Process (`process/`):** Normalizes vocabulary, builds shared word pools, expands grammar templates, links nested candidates, and detects sibling particle distractors.
+- **Fetch (`fetch/`):** Downloads raw OpenJLPT vocabulary files, pins upstream snapshot metadata, and caches pinned Japanese and Open English WordNet lexicons.
+- **Process (`process/`):** Normalizes vocabulary, tags nouns offline via WN-JA, builds shared word pools, expands grammar templates, links nested candidates, and detects sibling particle distractors.
 - **Validate (`validate/`):** Checks vocabulary, templates, and built output against `spec/` contracts.
 - **Load (`load/`):** Writes versioned staging rows to `supabase/` `content.*`, diffs against `live`, promotes, and prunes retired versions.
 
@@ -43,13 +43,14 @@ This guide follows execution order from contract loading and vocabulary fetching
 The `spec/` directory is the single source of truth shared across the pipeline, the Go backend, and the frontend clients. `load_spec()` reads those contract files into a `LoadedSpec` bundle and computes a combined SHA-256 `spec_hash` for version tracking. It provides form rules, supported conjugation classes, and JSON validation schemas; see [`spec/README.md`](../../spec/README.md) for the full contract layout.
 
 ### Fetch Stage
-**Purpose:** Downloads raw OpenJLPT vocabulary files and pins the upstream snapshot version so built datasets stay traceable.
+**Purpose:** Downloads raw OpenJLPT vocabulary files, caches pinned WordNet lexicons, and pins upstream snapshot versions so built datasets stay traceable.
 
-**Key files:** [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py)
+**Key files:** [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py), [`fetch/wordnet.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/wordnet.py)
 
 1. Resolves the requested OpenJLPT branch or tag to an exact GitHub commit hash.
 2. Downloads each requested JLPT level file from jsDelivr and saves it under `data/raw/`.
 3. Falls back to the CDN ETag if GitHub resolution fails, then writes the resolved version to `metadata.json` so every build traces back to an exact dictionary snapshot.
+4. Calls `ensure_wn_ja()` to download pinned `omw-ja:1.4` and `oewn:2025` lexicons into `data/wn/` (rebuilding on SQLite schema mismatch) and records WordNet provenance in `data/raw/metadata.json`.
 
 ### Build & Processing Stage
 **Purpose:** Transforms raw vocabulary and hand-authored templates into validated, candidate-linked datasets ready for Postgres.
