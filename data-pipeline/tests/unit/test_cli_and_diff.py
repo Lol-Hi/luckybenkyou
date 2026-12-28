@@ -93,6 +93,7 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
             str(tmp_path / "data"),
             "--spec-dir",
             str(REPO_ROOT / "spec"),
+            "--skip-semantic",
         ],
     )
     assert build_res.exit_code == 0, build_res.output
@@ -129,3 +130,68 @@ def test_cli_all_promote_without_db_url_fails_fast(monkeypatch: pytest.MonkeyPat
     plain_output = re.sub(r"\x1b\[[0-9;]*m", "", res.output)
     assert res.exit_code != 0
     assert "--promote requires --db-url or PIPELINE_DB_URL" in plain_output
+
+
+def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from luckybenkyou_pipeline.process.semantic import FixtureLookup
+
+    raw_dir = tmp_path / "data" / "raw"
+    raw_dir.mkdir(parents=True)
+    raw_dir.joinpath("n5.json").write_text(
+        FIXTURE_PATH.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    raw_dir.joinpath("metadata.json").write_text(
+        json.dumps({"openjlpt_ref": "fixture-sha", "levels": ["N5"]}),
+        encoding="utf-8",
+    )
+
+    runner = CliRunner()
+    fail_res = runner.invoke(
+        app,
+        [
+            "build",
+            "--levels",
+            "N5",
+            "--templates-dir",
+            str(PIPELINE_ROOT / "templates/grammar"),
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--spec-dir",
+            str(REPO_ROOT / "spec"),
+        ],
+    )
+    assert fail_res.exit_code != 0
+    assert "run `pipeline fetch` first" in re.sub(r"\x1b\[[0-9;]*m", "", fail_res.output)
+
+    monkeypatch.setattr(
+        cli_module,
+        "_build_default_tagger",
+        lambda data_dir, spec: FixtureLookup({"青": ["inanimate"], "犬": ["animate"]}),
+    )
+    ok_res = runner.invoke(
+        app,
+        [
+            "build",
+            "--levels",
+            "N5",
+            "--templates-dir",
+            str(PIPELINE_ROOT / "templates/grammar"),
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--spec-dir",
+            str(REPO_ROOT / "spec"),
+        ],
+    )
+    assert ok_res.exit_code == 0, ok_res.output
+    loaded = cli_module._load_artifact_from_disk(
+        tmp_path / "data",
+        PIPELINE_ROOT / "templates/grammar",
+        REPO_ROOT / "spec",
+    )
+    assert loaded.semantic is not None
+    assert loaded.semantic["source"] == "fixture"
+    assert loaded.semantic["report"]["tagged_nouns"] >= 1

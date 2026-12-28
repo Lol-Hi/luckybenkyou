@@ -129,3 +129,43 @@ def test_validator_rejects_bad_grammar_pool_references() -> None:
     bad_level["grammar_pools"]["noun[n|pn]@bare@N5"]["max_jlpt_level"] = "N4"
     with pytest.raises(ValidationIssueError, match="JLPT level"):
         validate_filled_output(bad_level, spec)
+
+
+def test_validate_vocab_rejects_unclosed_or_conflicting_semantic_tags() -> None:
+    from luckybenkyou_pipeline.models.vocab import NounRecord
+
+    spec = load_spec(REPO_ROOT / "spec")
+    unclosed = NounRecord(
+        id="n1:noun",
+        openjlpt_id="n1",
+        jmdict_id=1,
+        word="先生",
+        reading="せんせい",
+        romaji="sensei",
+        meanings=["teacher"],
+        conj_class="n",
+        jlpt_level="N5",
+        noun_subtypes=["n"],
+        semantic_tags=["person"],  # missing implied "animate"
+    )
+    with pytest.raises(ValidationIssueError, match="missing implied"):
+        validate_vocab([unclosed], spec)
+
+    conflict = unclosed.model_copy(update={"semantic_tags": ["animate", "inanimate"]})
+    with pytest.raises(ValidationIssueError, match="exactly 1 animacy tag"):
+        validate_vocab([conflict], spec)
+
+
+def test_validator_rejects_empty_semantic_vocab_pool_without_vocab_arg() -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    sample = json.loads(
+        (REPO_ROOT / "spec/examples/filled-grammar-sample.json").read_text(encoding="utf-8")
+    )
+    sample["vocab_pools"]["noun[n,semantic_tags=food]"] = {
+        "id": "noun[n,semantic_tags=food]",
+        "role": "Noun",
+        "constraints": {"valid_subtypes": ["n"], "semantic_tags": ["food"]},
+        "vocab_ids": [],
+    }
+    with pytest.raises(ValidationIssueError, match="matched 0 vocabulary records"):
+        validate_filled_output(sample, spec)

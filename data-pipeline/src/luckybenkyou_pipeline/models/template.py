@@ -48,6 +48,7 @@ class NounSlot(_FormSpecMixin):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: Literal["Noun"] = "Noun"
     valid_subtypes: list[NounSubtype] = Field(min_length=1)
+    semantic_tags: list[str] | None = Field(default=None, min_length=1)
     quiz: list[Literal["form"]] | None = None
 
 
@@ -168,6 +169,13 @@ class ExplicitResult(BaseModel):
     valid_subtypes: list[NounSubtype] | None = Field(default=None, min_length=1)
     transitivity: Transitivity | None = None
     adj_classes: list[AdjClass] | None = Field(default=None, min_length=1)
+    semantic_tags: list[str] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_semantic_tags_role(self) -> ExplicitResult:
+        if self.semantic_tags is not None and self.role != "Noun":
+            raise ValueError("ExplicitResult.semantic_tags is only allowed when role == 'Noun'")
+        return self
 
 
 class GrammarTemplate(BaseModel):

@@ -1,0 +1,78 @@
+[
+  {
+    "id": "place-ni-iku",
+    "written": "N1(place)にいく",
+    "jlpt_level": "N5",
+    "topics": ["particles"],
+    "description": "Place noun paired with directional particle に.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["place"],
+        "form": "bare"
+      },
+      { "id": "ni", "role": "Particle", "surface": "に", "reading": "に" },
+      { "id": "iku", "role": "Fixed", "surface": "行く", "reading": "いく" }
+    ],
+    "result": {
+      "role": "Verb",
+      "form": "plain",
+      "transitivity": "vi"
+    }
+  },
+  {
+    "id": "place-no-person",
+    "written": "N1(place)のN2(person)",
+    "jlpt_level": "N5",
+    "topics": ["particles", "noun-modification"],
+    "description": "Place-modified person noun phrase.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["place"],
+        "form": "bare"
+      },
+      { "id": "no", "role": "Particle", "surface": "の", "reading": "の" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "form": "bare"
+      }
+    ],
+    "result": {
+      "role": "Noun",
+      "form": "bare",
+      "valid_subtypes": ["n"],
+      "semantic_tags": ["person"]
+    }
+  },
+  {
+    "id": "animate-ga-iru",
+    "written": "N1(animate)がいる",
+    "jlpt_level": "N5",
+    "topics": ["particles", "existence"],
+    "description": "Animate noun paired with existence verb いる.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["animate"],
+        "form": "bare"
+      },
+      { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
+      { "id": "iru", "role": "Fixed", "surface": "いる", "reading": "いる" }
+    ],
+    "result": {
+      "role": "Verb",
+      "form": "plain",
+      "transitivity": "vi"
+    }
+  }
+]

@@ -6,8 +6,8 @@ The `data-pipeline/` (`luckybenkyou_pipeline`) package fetches OpenJLPT vocabula
 
 ```mermaid
 flowchart LR
-    OpenJLPT["OpenJLPT"] --> Fetch["`fetch/
-    openjlpt.py`"]
+    OpenJLPT["OpenJLPT"] --> Fetch["fetch/"]
+    WNJA["WN-JA + OEWN"] --> Fetch
     SpecDir["spec/"] --> Spec["spec.py"]
     Tpl["`templates/
     grammar/`"] --> Build["`process/
@@ -25,11 +25,11 @@ flowchart LR
     Load --> DB[("`supabase/
     content.*`")]
 ```
-*End-to-end pipeline flow from OpenJLPT fetch and spec loading through build processing to Postgres.*
+*End-to-end pipeline flow from dictionary fetching and contract loading through build processing to Postgres.*
 
 This guide follows execution order from contract loading and vocabulary fetching through build processing and Postgres loading, matching the diagram above. The CLI in [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) exposes eight subcommands (`fetch`, `build`, `validate`, `load`, `diff`, `promote`, `prune`, `all`) across four packages:
-- **Fetch (`fetch/`):** Downloads raw OpenJLPT vocabulary files and records the upstream dictionary snapshot version.
-- **Process (`process/`):** Normalizes vocabulary, builds shared word pools, expands grammar templates, links nested candidates, and detects sibling particle distractors.
+- **Fetch (`fetch/`):** Downloads OpenJLPT vocabulary and WordNet dictionaries locally and records their upstream versions.
+- **Process (`process/`):** Normalizes vocabulary, assigns semantic tags to nouns, builds shared word pools, expands grammar templates, links nested candidates, and detects sibling particle distractors.
 - **Validate (`validate/`):** Checks vocabulary, templates, and built output against `spec/` contracts.
 - **Load (`load/`):** Writes versioned staging rows to `supabase/` `content.*`, diffs against `live`, promotes, and prunes retired versions.
 
@@ -43,13 +43,14 @@ This guide follows execution order from contract loading and vocabulary fetching
 The `spec/` directory is the single source of truth shared across the pipeline, the Go backend, and the frontend clients. `load_spec()` reads those contract files into a `LoadedSpec` bundle and computes a combined SHA-256 `spec_hash` for version tracking. It provides form rules, supported conjugation classes, and JSON validation schemas; see [`spec/README.md`](../../spec/README.md) for the full contract layout.
 
 ### Fetch Stage
-**Purpose:** Downloads raw OpenJLPT vocabulary files and pins the upstream snapshot version so built datasets stay traceable.
+**Purpose:** Downloads OpenJLPT vocabulary and WordNet dictionaries locally and records their upstream versions so built datasets stay traceable.
 
-**Key files:** [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py)
+**Key files:** [`fetch/openjlpt.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/openjlpt.py), [`fetch/wordnet.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/wordnet.py)
 
 1. Resolves the requested OpenJLPT branch or tag to an exact GitHub commit hash.
 2. Downloads each requested JLPT level file from jsDelivr and saves it under `data/raw/`.
 3. Falls back to the CDN ETag if GitHub resolution fails, then writes the resolved version to `metadata.json` so every build traces back to an exact dictionary snapshot.
+4. Downloads the pinned Japanese and English WordNet dictionaries into `data/wn/` and records their versions in `metadata.json` so offline noun tagging is repeatable.
 
 ### Build & Processing Stage
 **Purpose:** Transforms raw vocabulary and hand-authored templates into validated, candidate-linked datasets ready for Postgres.
@@ -58,19 +59,20 @@ The `spec/` directory is the single source of truth shared across the pipeline, 
 
 ```mermaid
 flowchart LR
-    Spec["spec.py"] --> ValPre
-    Spec --> Expand
-    Spec --> ValPost
-    Tpl["`templates/
-    grammar/`"] --> ValPre
+    subgraph proc_vocab["process/"]
+        Vocab["vocab.py"] --> Sem["semantic.py"]
+    end
 
-    subgraph proc["process/"]
-        Vocab["vocab.py"] --> ValPre["`validate/
-        validator.py
-        (pre-check)`"]
-        ValPre --> Pools["`vocab_
+    Tpl["`templates/
+    grammar/`"] --> ValPre["`validate/
+    validator.py
+    (pre-check)`"]
+    Sem --> ValPre
+
+    subgraph proc_build["process/"]
+        Pools["`vocab_
         pools.py`"]
-        ValPre --> Expand["expand.py"]
+        Expand["expand.py"]
         Match["matching.py"] -.-> Pools
         Match -.-> Expand
         Match -.-> Cand["`grammar_
@@ -78,23 +80,28 @@ flowchart LR
         Pools --> Cand
         Expand --> Cand
         Cand --> Sib["siblings.py"]
-        Pools --> ValPost["`validate/
-        validator.py
-        (post-check)`"]
-        Sib --> ValPost
     end
-```
-*Internal build stages coordinated by `process/build.py` with pre-check and post-check validation.*
 
-`build_dataset()` in `process/build.py` runs eight steps in strict order:
+    proc_vocab -.-> proc_build
+    ValPre --> Pools
+    ValPre --> Expand
+    Pools --> ValPost["`validate/
+    validator.py
+    (post-check)`"]
+    Sib --> ValPost
+```
+*Internal build stages coordinated by `process/build.py`, split around pre-check validation and ending in post-check validation.*
+
+`build_dataset()` in `process/build.py` runs nine steps in strict order:
 1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
-2. Check normalized vocabulary against supported conjugation classes ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-3. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-4. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and word filters through the standalone shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
-5. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
-6. Group compatible nested grammar forms into deduplicated grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), keeping only child forms at or below the enclosing template's maximum JLPT level (`N5 <= N4 <= N3 <= N2 <= N1`).
-7. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
-8. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+2. Assign semantic tags to nouns offline using Japanese WordNet, adding implied parent tags and leaving ambiguous nouns untagged ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py)).
+3. Check normalized vocabulary against `spec/` vocabulary schemas, supported conjugation classes, and semantic tag rules ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+4. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+5. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and semantic filters through the shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
+6. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
+7. Group compatible nested grammar forms into deduplicated grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), keeping only child forms at or below the enclosing template's maximum JLPT level (`N5 <= N4 <= N3 <= N2 <= N1`).
+8. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
+9. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 
 The orchestrator returns a `BuildArtifact`—a single validated package containing vocabulary, expanded grammar, raw templates, and version hashes. Passing this package to the Postgres loader or saving it locally as JSON lets validation and loading run as separate commands.
 
@@ -451,3 +458,4 @@ For exact run commands, see [Testing & Verification in README.md](../../data-pip
 | `DP-07` | Load staging rows via pipelined `INSERT`, diff, and promote atomically ([diagram](#postgres-loader)) | [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py) | WP3, #6 |
 | `DP-08` | Prune old retired dataset versions after promotion | [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py), [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) | #16 |
 | `DP-09` | Unify POS slot matching and pool nested grammar candidates by JLPT level | [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), [`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py) | #43 |
+| `DP-10` | Fetch WordNet dictionaries and tag nouns semantically offline | [`fetch/wordnet.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/wordnet.py), [`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py) | #63 |

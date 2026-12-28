@@ -20,8 +20,8 @@ _INSERT_VOCAB_SQL: LiteralString = """
     INSERT INTO content.vocab (
         dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji,
         meanings, role, conj_class, jlpt_level, noun_subtypes,
-        is_transitive, is_intransitive
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        is_transitive, is_intransitive, semantic_tags
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
 """
 
 _INSERT_TEMPLATES_SQL: LiteralString = """
@@ -158,6 +158,7 @@ def _build_vocab_rows(target_version: str, artifact: BuildArtifact) -> list[tupl
             list(v.noun_subtypes) if isinstance(v, NounRecord) else None,
             v.is_transitive if isinstance(v, VerbRecord) else None,
             v.is_intransitive if isinstance(v, VerbRecord) else None,
+            list(v.semantic_tags) if isinstance(v, NounRecord) else [],
         )
         for v in artifact.vocab
     ]
@@ -281,7 +282,9 @@ def _replace_staging_version(
             (target_version,),
         )
 
-    summary = artifact.manifest()["summary"]
+    summary = dict(artifact.manifest()["summary"])
+    if artifact.semantic is not None:
+        summary["semantic"] = artifact.semantic
     cur.execute(
         """
         INSERT INTO content.dataset_versions (

@@ -17,11 +17,12 @@ uv sync
 Run commands with `uv run pipeline ...` (DB commands accept `--db-url` or `PIPELINE_DB_URL`):
 
 ```bash
-# 1. Fetch OpenJLPT JSON + commit SHA metadata into data/raw/
+# 1. Fetch OpenJLPT JSON, metadata, and pinned WordNet lexicons into data/
 uv run pipeline fetch --levels N5
 
-# 2. Normalize vocab, expand templates, compute pools/candidates/siblings, validate
+# 2. Normalize vocab, tag nouns via WN-JA, expand templates, compute pools/siblings, validate
 uv run pipeline build --levels N5
+# (Or pass --skip-semantic for offline non-semantic runs without WordNet)
 
 # 3. Validate templates and built artifacts against spec/
 uv run pipeline validate
@@ -62,7 +63,8 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 ## High-Level Architecture
 
-- [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT fetcher, template expander, pool/candidate builders, validator, and Postgres loader.
+- [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT & WordNet fetchers, WN-JA semantic tagger, expander, pool builders, validator, and loader.
+- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet concept anchors to LuckyBenkyou semantic tags.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
@@ -71,6 +73,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Main Features
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
+- Tags nouns offline using Japanese WordNet and validates tags against `spec/`.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
 - Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
@@ -79,8 +82,12 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Add semantic tagging with `ginza` and `ja_ginza` examples so generated sentences make logical sense.
+- Split nouns with conflicting animacy (for example, `魚` as animal vs food) into separate sense entries.
+- Add temporary deterministic `semantic_overrides.json` for nouns missing from WN-JA or needing manual overrides.
+- Add cross-slot verb collocation filtering and `allow_nesting` guardrails before rewriting N5 templates.
 
 ### Later
+- Add adjective-noun attribute pairing using WN-JA adjective `attribute` relations.
 - Expand grammar templates to cover JLPT N4 through N1 and beyond.
+- Evaluate `omw-ja:2.0` and `ja-ginza` to improve N4–N1 lexical coverage and reduce overrides.
 - Support additional syllabi such as Minna no Nihongo and Genki.

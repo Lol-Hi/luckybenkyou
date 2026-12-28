@@ -28,6 +28,12 @@ jobs:
         working-directory: data-pipeline
         run: uv sync --frozen --no-dev
 
+      - name: Cache WordNet lexicons
+        uses: actions/cache@v4
+        with:
+          path: data-pipeline/data/wn
+          key: ${{ runner.os }}-wn-omw-ja-1.4-oewn-2025-${{ hashFiles('data-pipeline/uv.lock') }}
+
       - name: Compute run metadata
         id: meta
         run: |
