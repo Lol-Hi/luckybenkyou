@@ -21,19 +21,19 @@ Do not duplicate those rules here.
 |---|---|---|
 | Data pipeline | `data-pipeline/` | `supabase/` |
 | Backend | `backend/` (incl. `internal/conjugation/`) | — |
-| Frontend | `apps/` | `apps/web/`, `apps/mobile/`, `packages/api-client/`, `packages/quiz-core/` |
+| Frontend | `apps/` | `apps/web/`, `apps/mobile/`, `packages/api-client/`, `packages/quiz-core/`, `packages/sketch-kit/` |
 | Contracts | — | `spec/` |
 
 Shared root docs: `README.md`, `docs/dev-guide.md`, `docs/data-model.md`, `docs/deployment.md`.
 
 ## Proportional Scope
 
-- **Normal increment:** Inspect `git diff --stat main..HEAD` and update only affected component docs and shared docs.
+- **Normal increment:** Inspect `git diff --stat main` and update only affected component docs and shared docs.
 - **Large or cross-cutting increment (or on request):** Run the **Full-Repo Audit Mode** (steps 4–6 across all docs).
 
 ## Increment Workflow (7 Steps)
 
-1. **Scope:** Run `git diff --stat main..HEAD` and map changed paths to components and shared docs.
+1. **Scope:** Run `git diff --stat main` and map changed paths to components and shared docs.
 2. **Features:** Remove finished bullets from `README.md` `## Roadmap`. Add a row (`DP-XX`, `BE-XX`, or `FE-XX`) to `docs/dev-guides/<component>.md`. Update the README main features list (3–5 bullets) if primary.
 3. **Explain:** Read [`writing-clearly-and-concisely`](../writing-clearly-and-concisely/SKILL.md), trace orchestrator code per `doc-fidelity`, and update affected guides and diagrams. Focus prose on roles and interactions rather than styling tokens or symbol lists.
 4. **Prune:** Search docs for renamed or removed paths, symbols, commands, env vars, or endpoints. Fix or delete every stale match.

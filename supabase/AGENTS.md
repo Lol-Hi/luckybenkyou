@@ -15,6 +15,8 @@
 
 ## Skills Guidance
 
+Load these automatically in [Stage 2](../AGENTS.md#stage-2-implement):
+
 - **Use already-installed Antigravity plugin:** **Supabase** (`supabase` and `supabase-postgres-best-practices` skills, plus Supabase MCP tools).
 - **Do not** download duplicate Postgres/Supabase skill packs or apply strict code-TDD (`test-driven-development`) to SQL migrations; verify instead via `supabase db reset`, role-permission assertions, and atomic promotion tests (`supabase/tests/verify_schema.sql`).
 
@@ -27,5 +29,5 @@ Before finishing any schema or migration change:
 ## Documentation
 
 - Read [`README.md`](README.md), [`docs/data-model.md`](../docs/data-model.md), and [`docs/dev-guides/data-pipeline.md`](../docs/dev-guides/data-pipeline.md) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Follow [Stage 3: Document](../AGENTS.md#stage-3-document) (`doc-gardening`, `doc-fidelity`, `writing-clearly-and-concisely`, and `mermaid-diagrams`) before finishing and verify with `just docs-check`.
 - Never leave a stale schema, role, or command reference in docs.

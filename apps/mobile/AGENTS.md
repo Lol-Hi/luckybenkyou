@@ -28,6 +28,8 @@ pnpm --filter @luckybenkyou/mobile run knip
 
 ## Skills Guidance
 
+Load these automatically in [Stage 2](../../AGENTS.md#stage-2-implement):
+
 - **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md) (Expo Router route files keep `export default`).
 - **Code documentation:** [`code-documentation`](../../.agents/skills/code-documentation/SKILL.md) with TSDoc/JSDoc rules in [`references/typescript.md`](../../.agents/skills/code-documentation/references/typescript.md).
 - **UX writing & usability:** [`ux-writing-and-heuristics`](../../.agents/skills/ux-writing-and-heuristics/SKILL.md) with [`references/patterns.md`](../../.agents/skills/ux-writing-and-heuristics/references/patterns.md) (the Expo plugin keeps precedence on native platform mechanics).
@@ -46,7 +48,7 @@ Before completing any mobile feature or refactor:
 ## Documentation
 
 - Read [`README.md`](README.md), [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md), and [`apps/README.md#roadmap`](../README.md#roadmap) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) alongside [`.agents/skills/writing-clearly-and-concisely/SKILL.md`](../../.agents/skills/writing-clearly-and-concisely/SKILL.md) before finishing and verify with `just docs-check`.
+- Follow [Stage 3: Document](../../AGENTS.md#stage-3-document) (`doc-gardening`, `doc-fidelity`, `writing-clearly-and-concisely`, and `mermaid-diagrams`) before finishing and verify with `just docs-check`.
 - Never leave a finished item in the frontend roadmap or a stale screen/command reference in docs.
 
 ## PR Screenshots

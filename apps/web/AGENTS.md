@@ -7,7 +7,6 @@
   - E2E tests (Playwright) must run deterministically against MSW mocks derived from OpenAPI examples.
   - Include the OpenJLPT / EDRDG attribution line from [`docs/acknowledgements.md`](../../docs/acknowledgements.md) in the app's About/Credits view or footer.
   - `pnpm lint` enforces JSDoc on exported symbols via `eslint-plugin-jsdoc` (`publicOnly: true`, `no-types`).
-  - Update this file and `apps/web/README.md` with exact `pnpm` commands during WP6.
 
 ## Commands
 
@@ -18,6 +17,8 @@
 - Playwright E2E (auto-starts Vite on `127.0.0.1:4173` with `VITE_USE_MOCKS=true`): `pnpm --filter @luckybenkyou/web test:e2e`
 
 ## Skills Guidance
+
+Load these automatically in [Stage 2](../../AGENTS.md#stage-2-implement):
 
 - **Coding standards:** [`coding-standards`](../../.agents/skills/coding-standards/SKILL.md) with TypeScript idioms in [`references/typescript.md`](../../.agents/skills/coding-standards/references/typescript.md).
 - **Code documentation:** [`code-documentation`](../../.agents/skills/code-documentation/SKILL.md) with TSDoc/JSDoc rules in [`references/typescript.md`](../../.agents/skills/code-documentation/references/typescript.md).
@@ -43,7 +44,7 @@ Before completing any web feature or refactor:
 ## Documentation
 
 - Read [`README.md`](README.md), [`apps/README.md#roadmap`](../README.md#roadmap), and [`docs/dev-guides/apps.md`](../../docs/dev-guides/apps.md) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../../.agents/skills/doc-gardening/SKILL.md) alongside [`.agents/skills/writing-clearly-and-concisely/SKILL.md`](../../.agents/skills/writing-clearly-and-concisely/SKILL.md) before finishing and verify with `just docs-check`.
+- Follow [Stage 3: Document](../../AGENTS.md#stage-3-document) (`doc-gardening`, `doc-fidelity`, `writing-clearly-and-concisely`, and `mermaid-diagrams`) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `apps/README.md#roadmap` or a stale reference in docs.
 
 ## PR Screenshots

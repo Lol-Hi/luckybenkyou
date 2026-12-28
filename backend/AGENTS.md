@@ -6,7 +6,6 @@
   - Never hand-edit generated files (`internal/api/gen/server.gen.go`, `internal/conjugation/rules_gen.go`, `internal/store/`). Always regenerate via `go generate` / `sqlc` / `oapi-codegen`.
   - Conjugation engine must pass 100% of `spec/conjugation/golden/*.csv`.
   - Reject snapshots containing feature bundles or conjugation classes unsupported by the compiled engine.
-  - Update this file and `backend/README.md` with exact `go test` / `go vet` / `sqlc` / `oapi-codegen` / `deadcode` commands in WP4/WP5.
 
 ## Exact Commands (macOS `/opt/homebrew/bin/go`)
 
@@ -29,9 +28,11 @@ Run from `backend/`:
 
 ## Skills Guidance
 
+Load these automatically in [Stage 2](../AGENTS.md#stage-2-implement):
+
 - **Coding standards:** [`coding-standards`](../.agents/skills/coding-standards/SKILL.md) with Go idioms in [`references/go.md`](../.agents/skills/coding-standards/references/go.md).
 - **Code documentation:** [`code-documentation`](../.agents/skills/code-documentation/SKILL.md) with GoDoc rules in [`references/go.md`](../.agents/skills/code-documentation/references/go.md) (excluding generated files).
-- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) — use Red-Green-Refactor for conjugation rules, generator, blanker, store, and HTTP handler tests.
+- **Scoped skill installed:** [`test-driven-development`](.agents/skills/test-driven-development/SKILL.md) (plus [`writing-good-tests.md`](.agents/skills/test-driven-development/writing-good-tests.md)) — use Red-Green-Refactor for production logic and bug fixes (excluding generated code, config, and behavior-preserving refactors already covered by green tests).
 
 ## Dead-Code Purge Plan
 
@@ -46,5 +47,5 @@ Before completing any backend feature or refactor:
 ## Documentation
 
 - Read [`README.md`](README.md#roadmap) and [`docs/dev-guides/backend.md`](../docs/dev-guides/backend.md) before starting work.
-- Run [`.agents/skills/doc-gardening/SKILL.md`](../.agents/skills/doc-gardening/SKILL.md) before finishing and verify with `just docs-check`.
+- Follow [Stage 3: Document](../AGENTS.md#stage-3-document) (`doc-gardening`, `doc-fidelity`, `writing-clearly-and-concisely`, and `mermaid-diagrams`) before finishing and verify with `just docs-check`.
 - Never leave a finished item in `README.md#roadmap` or a stale reference in docs.

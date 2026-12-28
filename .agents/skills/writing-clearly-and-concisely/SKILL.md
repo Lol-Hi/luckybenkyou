@@ -44,6 +44,7 @@ Use this skill whenever writing or editing prose for humans. Every rule below ai
 ### Plain Vocabulary
 - **Use everyday English:** Replace dense words with simple terms, and describe files by what they provide instead of dumping paths.
 - **Explain domain terms:** Define unavoidable codebase terms (such as `lexeme`, `snapshot`, `MSW`, or `PCG`) in plain English on first use.
+- **Use descriptive names:** Write plain names in human-facing text instead of internal tags like `WP3` or stage numbers.
 
 | Avoid | Prefer |
 |---|---|
