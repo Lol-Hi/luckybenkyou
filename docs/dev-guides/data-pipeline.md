@@ -59,20 +59,16 @@ The `spec/` directory is the single source of truth shared across the pipeline, 
 
 ```mermaid
 flowchart LR
-    Spec["spec.py"] --> ValPre
-    Spec --> Expand
-    Spec --> ValPost
     Tpl["`templates/
-    grammar/`"] --> ValPre
+    grammar/`"] --> ValPre["`validate/
+    validator.py
+    (pre-check)`"]
 
     subgraph proc["process/"]
         Vocab["vocab.py"] --> Sem["semantic.py"]
-        Sem --> ValPre["`validate/
-        validator.py
-        (pre-check)`"]
-        ValPre --> Pools["`vocab_
+        Pools["`vocab_
         pools.py`"]
-        ValPre --> Expand["expand.py"]
+        Expand["expand.py"]
         Match["matching.py"] -.-> Pools
         Match -.-> Expand
         Match -.-> Cand["`grammar_
@@ -80,11 +76,15 @@ flowchart LR
         Pools --> Cand
         Expand --> Cand
         Cand --> Sib["siblings.py"]
-        Pools --> ValPost["`validate/
-        validator.py
-        (post-check)`"]
-        Sib --> ValPost
     end
+
+    Sem --> ValPre
+    ValPre --> Pools
+    ValPre --> Expand
+    Pools --> ValPost["`validate/
+    validator.py
+    (post-check)`"]
+    Sib --> ValPost
 ```
 *Internal build stages coordinated by `process/build.py` with pre-check and post-check validation.*
 
