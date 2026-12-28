@@ -172,6 +172,20 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
         "_build_default_tagger",
         lambda data_dir, spec: FixtureLookup({"青": ["inanimate"], "犬": ["animate"]}),
     )
+    overrides_path = tmp_path / "overrides.json"
+    overrides_path.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "overrides": [
+                    {"word": "家", "reading": "いえ", "op": "set", "tags": ["place"]},
+                    {"word": "未登録", "reading": "みとうろく", "op": "set", "tags": ["object"]},
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     ok_res = runner.invoke(
         app,
         [
@@ -184,9 +198,12 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
             str(tmp_path / "data"),
             "--spec-dir",
             str(REPO_ROOT / "spec"),
+            "--overrides-path",
+            str(overrides_path),
         ],
     )
     assert ok_res.exit_code == 0, ok_res.output
+    assert "WARNING: 1 unmatched semantic override(s)" in ok_res.output
     loaded = cli_module._load_artifact_from_disk(
         tmp_path / "data",
         PIPELINE_ROOT / "templates/grammar",
@@ -194,4 +211,35 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     )
     assert loaded.semantic is not None
     assert loaded.semantic["source"] == "fixture"
+    assert loaded.semantic["override_count"] == 2
+    assert len(loaded.semantic["overrides_sha256"]) == 64
     assert loaded.semantic["report"]["tagged_nouns"] >= 1
+    assert loaded.semantic["report"]["overridden_nouns"] == 1
+    assert loaded.semantic["report"]["unmatched_overrides"] == 1
+
+    bad_overrides = tmp_path / "bad_overrides.json"
+    bad_overrides.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "overrides": [{"word": "パン", "reading": "パン", "op": "set", "tags": ["food"]}],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    bad_val = runner.invoke(
+        app,
+        [
+            "validate",
+            "--templates-dir",
+            str(PIPELINE_ROOT / "templates/grammar"),
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--spec-dir",
+            str(REPO_ROOT / "spec"),
+            "--overrides-path",
+            str(bad_overrides),
+        ],
+    )
+    assert bad_val.exit_code != 0

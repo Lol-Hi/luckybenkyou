@@ -21,6 +21,15 @@ from luckybenkyou_pipeline.fetch.wordnet import (
     wn_data_dir,
 )
 from luckybenkyou_pipeline.models.vocab import NounRecord, VocabRecord
+from luckybenkyou_pipeline.process.semantic_overrides import (
+    AddOverride,
+    LoadedSemanticOverrides,
+    RemoveOverride,
+    SemanticOverride,
+    SetOverride,
+    SplitOverride,
+    format_override_key,
+)
 from luckybenkyou_pipeline.spec import LoadedSpec
 
 _STOPWORDS = frozenset({"the", "and", "for", "with", "that", "this", "from", "one"})
@@ -231,16 +240,22 @@ class TaggingReport:
     """Summary of offline noun semantic tagging outcomes.
 
     Attributes:
-        total_nouns: Total ``NounRecord`` count evaluated.
-        tagged_nouns: Count of nouns assigned valid closed semantic tags.
+        total_nouns: Total output ``NounRecord`` count evaluated (including split senses).
+        tagged_nouns: Count of output nouns assigned valid closed semantic tags.
         unmatched_nouns: Noun IDs with zero animacy tags after closure.
         conflict_nouns: Noun IDs left untagged due to conflicting animacy tags.
+        overridden_nouns: Input nouns matched by a semantic override rule.
+        split_nouns: Input nouns expanded into multiple sense-scoped records.
+        unmatched_overrides: Formatted override keys matching zero nouns in this build.
     """
 
     total_nouns: int
     tagged_nouns: int
     unmatched_nouns: tuple[str, ...]
     conflict_nouns: tuple[str, ...]
+    overridden_nouns: int = 0
+    split_nouns: int = 0
+    unmatched_overrides: tuple[str, ...] = ()
 
     def summary(self) -> dict[str, int]:
         """Return compact numeric counts for manifest and dataset_versions.summary."""
@@ -249,33 +264,141 @@ class TaggingReport:
             "tagged_nouns": self.tagged_nouns,
             "unmatched_nouns": len(self.unmatched_nouns),
             "conflict_nouns": len(self.conflict_nouns),
+            "overridden_nouns": self.overridden_nouns,
+            "split_nouns": self.split_nouns,
+            "unmatched_overrides": len(self.unmatched_overrides),
         }
+
+
+def _close_tag_set(raw_tags: Sequence[str] | frozenset[str], spec: LoadedSpec) -> set[str]:
+    closed: set[str] = set()
+    for tag in raw_tags:
+        closed.update(spec.semantic_closures[tag])
+    return closed
+
+
+def _match_overrides(
+    vocab: Sequence[VocabRecord],
+    overrides: LoadedSemanticOverrides | None,
+) -> tuple[dict[str, SemanticOverride], tuple[str, ...]]:
+    """Index overrides to matching NounRecord IDs and collect unmatched keys."""
+    if overrides is None or not overrides.overrides:
+        return {}, ()
+
+    nouns = [r for r in vocab if isinstance(r, NounRecord)]
+    by_wr: dict[tuple[str, str], list[NounRecord]] = {}
+    by_wr_jmdict: dict[tuple[str, str, int], list[NounRecord]] = {}
+    for noun in nouns:
+        by_wr.setdefault((noun.word, noun.reading), []).append(noun)
+        by_wr_jmdict.setdefault((noun.word, noun.reading, noun.jmdict_id), []).append(noun)
+
+    matched_by_id: dict[str, SemanticOverride] = {}
+    unmatched: list[str] = []
+    for ov in overrides.overrides:
+        if ov.jmdict_id is not None:
+            hits = by_wr_jmdict.get((ov.word, ov.reading, ov.jmdict_id), [])
+        else:
+            hits = by_wr.get((ov.word, ov.reading), [])
+            if len(hits) > 1:
+                raise ValueError(
+                    f"Semantic override {format_override_key(ov)} matches {len(hits)} nouns; "
+                    "specify jmdict_id to disambiguate"
+                )
+        if not hits:
+            unmatched.append(format_override_key(ov))
+            continue
+        for hit in hits:
+            matched_by_id[hit.id] = ov
+    return matched_by_id, tuple(unmatched)
+
+
+def _apply_override(
+    record: NounRecord,
+    raw_tags: frozenset[str],
+    override: SemanticOverride,
+    spec: LoadedSpec,
+) -> list[NounRecord]:
+    """Apply one validated override rule to a NounRecord and enforce single animacy."""
+    label = f"{record.id!r} ({format_override_key(override)})"
+    if isinstance(override, SplitOverride):
+        split_records: list[NounRecord] = []
+        for sense in override.senses:
+            closed = _close_tag_set(sense.tags, spec)
+            animacy = closed & spec.animacy_tags
+            if len(animacy) != 1:
+                raise ValueError(
+                    f"Split override {label} sense {sense.sense!r} must resolve to "
+                    f"exactly 1 animacy tag, got {sorted(animacy)}"
+                )
+            meanings = (
+                list(sense.meanings) if sense.meanings is not None else list(record.meanings)
+            )
+            split_records.append(
+                record.model_copy(
+                    update={
+                        "id": f"{record.id}#{sense.sense}",
+                        "meanings": meanings,
+                        "semantic_tags": sorted(closed),
+                    }
+                )
+            )
+        return split_records
+
+    if isinstance(override, SetOverride):
+        candidate_tags: frozenset[str] = frozenset(override.tags)
+    elif isinstance(override, AddOverride):
+        candidate_tags = raw_tags | frozenset(override.tags)
+    else:
+        assert isinstance(override, RemoveOverride)
+        remove_set = frozenset(override.tags)
+        # Drop any raw tag whose closure intersects remove_set so removing a parent
+        # like 'animate' also removes 'person' before re-computing closure.
+        candidate_tags = frozenset(
+            t for t in raw_tags if not (spec.semantic_closures[t] & remove_set)
+        )
+
+    closed = _close_tag_set(candidate_tags, spec)
+    animacy = closed & spec.animacy_tags
+    if len(animacy) != 1:
+        raise ValueError(
+            f"Override {label} (op={override.op!r}) must resolve to exactly 1 animacy tag, "
+            f"got {sorted(animacy)}"
+        )
+    return [record.model_copy(update={"semantic_tags": sorted(closed)})]
 
 
 def tag_nouns(
     vocab: Sequence[VocabRecord],
     lookup: SemanticLookup,
     spec: LoadedSpec,
+    overrides: LoadedSemanticOverrides | None = None,
 ) -> tuple[list[VocabRecord], TaggingReport]:
-    """Tag all ``NounRecord`` entries using ``lookup`` and ``spec`` implication closures.
+    """Tag all ``NounRecord`` entries using ``lookup``, ``overrides``, and ``spec`` closures.
 
-    Nouns whose transitive closure contains zero or multiple animacy tags are
-    left untagged (``semantic_tags=[]``, fail-closed) and recorded in the report.
+    Nouns without a matching override whose transitive closure contains zero or
+    multiple animacy tags are left untagged (``semantic_tags=[]``, fail-closed)
+    and recorded in the report. Matching overrides are authoritative and fail
+    loudly if they produce zero or multiple animacy tags.
 
     Args:
         vocab: Normalized vocabulary records.
         lookup: Offline semantic tag lookup provider.
         spec: Loaded contract bundle containing ``semantic_tags`` and closures.
+        overrides: Optional validated semantic overrides and sense splits.
 
     Returns:
         Tuple of ``(updated_vocab, TaggingReport)``.
 
     Raises:
-        ValueError: If ``lookup`` returns any tag not defined in ``spec.semantic_tags``.
+        ValueError: If ``lookup`` returns unknown tags, an override without
+            ``jmdict_id`` is ambiguous, or an override violates single-animacy rules.
     """
+    matched_overrides, unmatched_overrides = _match_overrides(vocab, overrides)
     updated: list[VocabRecord] = []
     total_nouns = 0
     tagged_nouns = 0
+    overridden_nouns = 0
+    split_nouns = 0
     unmatched: list[str] = []
     conflicts: list[str] = []
 
@@ -284,7 +407,6 @@ def tag_nouns(
             updated.append(record)
             continue
 
-        total_nouns += 1
         raw_tags = lookup.lookup(record.word, record.reading, record.meanings)
         unknown = raw_tags - spec.semantic_tags
         if unknown:
@@ -293,10 +415,19 @@ def tag_nouns(
                 f"{sorted(unknown)}"
             )
 
-        closed: set[str] = set()
-        for tag in raw_tags:
-            closed.update(spec.semantic_closures[tag])
+        override = matched_overrides.get(record.id)
+        if override is not None:
+            overridden_nouns += 1
+            if isinstance(override, SplitOverride):
+                split_nouns += 1
+            emitted = _apply_override(record, raw_tags, override, spec)
+            total_nouns += len(emitted)
+            tagged_nouns += len(emitted)
+            updated.extend(emitted)
+            continue
 
+        total_nouns += 1
+        closed = _close_tag_set(raw_tags, spec)
         animacy = closed & spec.animacy_tags
         if len(animacy) == 1:
             tagged_nouns += 1
@@ -313,5 +444,8 @@ def tag_nouns(
         tagged_nouns=tagged_nouns,
         unmatched_nouns=tuple(unmatched),
         conflict_nouns=tuple(conflicts),
+        overridden_nouns=overridden_nouns,
+        split_nouns=split_nouns,
+        unmatched_overrides=unmatched_overrides,
     )
     return updated, report

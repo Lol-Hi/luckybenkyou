@@ -26,6 +26,11 @@ from luckybenkyou_pipeline.process.semantic import (
     SemanticLookup,
     WnJaLookup,
 )
+from luckybenkyou_pipeline.process.semantic_overrides import (
+    LoadedSemanticOverrides,
+    default_overrides_path,
+    load_semantic_overrides,
+)
 from luckybenkyou_pipeline.spec import LoadedSpec, default_spec_dir, load_spec
 from luckybenkyou_pipeline.validate.validator import (
     load_and_validate_templates,
@@ -181,6 +186,44 @@ def _build_default_tagger(data_dir: Path, spec: LoadedSpec) -> SemanticLookup:
         ) from exc
 
 
+def _load_overrides_or_fail(
+    overrides_path: Path | None,
+    spec: LoadedSpec,
+) -> LoadedSemanticOverrides:
+    """Load semantic overrides from disk or raise a CLI-friendly validation error."""
+    resolved = overrides_path or default_overrides_path()
+    try:
+        return load_semantic_overrides(resolved, spec)
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(f"Invalid semantic overrides at {resolved}: {exc}") from exc
+
+
+def _echo_semantic_summary(artifact: BuildArtifact) -> None:
+    """Print semantic tagging counts and emit any unmatched override warnings."""
+    manifest = artifact.manifest()
+    if "semantic" in manifest and "report" in manifest["semantic"]:
+        rep = manifest["semantic"]["report"]
+        typer.echo(
+            f"Semantic tagging: {rep['tagged_nouns']}/{rep['total_nouns']} nouns tagged "
+            f"(overridden={rep.get('overridden_nouns', 0)}, "
+            f"split={rep.get('split_nouns', 0)}, "
+            f"unmatched={rep['unmatched_nouns']}, conflicts={rep['conflict_nouns']})"
+        )
+    report = artifact.tagging_report
+    if report is not None and report.unmatched_overrides:
+        preview = ", ".join(report.unmatched_overrides[:10])
+        suffix = (
+            f" (+{len(report.unmatched_overrides) - 10} more)"
+            if len(report.unmatched_overrides) > 10
+            else ""
+        )
+        typer.echo(
+            f"WARNING: {len(report.unmatched_overrides)} unmatched semantic override(s): "
+            f"{preview}{suffix}",
+            err=True,
+        )
+
+
 @app.command("fetch")
 def cmd_fetch(
     levels: Annotated[str, typer.Option("--levels", help="Comma-separated JLPT levels")] = "N5",
@@ -224,6 +267,10 @@ def cmd_build(
         bool,
         typer.Option("--skip-semantic", help="Skip offline WN-JA semantic tagging"),
     ] = False,
+    overrides_path: Annotated[
+        Path | None,
+        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+    ] = None,
 ) -> None:
     """Normalize vocab, expand templates, compute pools/candidates/siblings, and validate."""
     parsed_levels = _parse_levels(levels)
@@ -236,8 +283,10 @@ def cmd_build(
     if skip_semantic:
         typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
         tagger: SemanticLookup | None = None
+        overrides: LoadedSemanticOverrides | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
+        overrides = _load_overrides_or_fail(overrides_path, spec)
 
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
@@ -246,6 +295,7 @@ def cmd_build(
         levels=parsed_levels,
         openjlpt_ref=openjlpt_ref,
         tagger=tagger,
+        overrides=overrides,
     )
     _write_build_outputs(artifact, resolved_data)
     manifest = artifact.manifest()
@@ -255,12 +305,7 @@ def cmd_build(
         f"{summary['form_count']} forms, {summary['vocab_pool_count']} vocab pools, "
         f"{summary['grammar_pool_count']} grammar pools"
     )
-    if "semantic" in manifest and "report" in manifest["semantic"]:
-        rep = manifest["semantic"]["report"]
-        typer.echo(
-            f"Semantic tagging: {rep['tagged_nouns']}/{rep['total_nouns']} nouns tagged "
-            f"(unmatched={rep['unmatched_nouns']}, conflicts={rep['conflict_nouns']})"
-        )
+    _echo_semantic_summary(artifact)
 
 
 @app.command("validate")
@@ -274,6 +319,10 @@ def cmd_validate(
     spec_dir: Annotated[
         Path | None, typer.Option("--spec-dir", help="Shared spec directory")
     ] = None,
+    overrides_path: Annotated[
+        Path | None,
+        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+    ] = None,
 ) -> None:
     """Validate all templates and built artifacts (if present) against spec/."""
     resolved_templates = templates_dir or _default_templates_dir()
@@ -281,6 +330,7 @@ def cmd_validate(
     resolved_spec = spec_dir or default_spec_dir()
 
     spec = load_spec(resolved_spec)
+    _load_overrides_or_fail(overrides_path, spec)
     templates, _ = load_and_validate_templates(resolved_templates, spec)
 
     vocab_records: list[VocabRecord] | None = None
@@ -411,6 +461,10 @@ def cmd_all(
         bool,
         typer.Option("--skip-semantic", help="Skip WordNet fetch and offline semantic tagging"),
     ] = False,
+    overrides_path: Annotated[
+        Path | None,
+        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+    ] = None,
 ) -> None:
     """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
     resolved_db = db_url or os.environ.get("PIPELINE_DB_URL")
@@ -433,8 +487,10 @@ def cmd_all(
     if skip_semantic:
         typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
         tagger: SemanticLookup | None = None
+        overrides: LoadedSemanticOverrides | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
+        overrides = _load_overrides_or_fail(overrides_path, spec)
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
         templates_dir=resolved_templates,
@@ -442,8 +498,10 @@ def cmd_all(
         levels=parsed_levels,
         openjlpt_ref=fetch_result.openjlpt_ref,
         tagger=tagger,
+        overrides=overrides,
     )
     _write_build_outputs(artifact, resolved_data)
+    _echo_semantic_summary(artifact)
 
     if resolved_db:
         loaded_id = load_to_staging(resolved_db, artifact, version_id=version_id)

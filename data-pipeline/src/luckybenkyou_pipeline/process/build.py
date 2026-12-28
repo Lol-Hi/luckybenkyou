@@ -16,7 +16,8 @@ from luckybenkyou_pipeline.models.filled import (
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.expand import expand_templates
 from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
-from luckybenkyou_pipeline.process.semantic import SemanticLookup, tag_nouns
+from luckybenkyou_pipeline.process.semantic import SemanticLookup, TaggingReport, tag_nouns
+from luckybenkyou_pipeline.process.semantic_overrides import LoadedSemanticOverrides
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
 from luckybenkyou_pipeline.process.vocab import normalize_vocab
 from luckybenkyou_pipeline.process.vocab_pools import build_vocab_pools
@@ -49,6 +50,7 @@ class BuildArtifact:
     templates_hash: str
     spec_hash: str
     semantic: dict[str, Any] | None = None
+    tagging_report: TaggingReport | None = None
 
     def manifest(self) -> dict[str, Any]:
         """Build a JSON-serializable manifest summarizing hashes and entity counts.
@@ -97,6 +99,7 @@ def build_dataset(
     levels: Sequence[str],
     openjlpt_ref: str = "unknown",
     tagger: SemanticLookup | None = None,
+    overrides: LoadedSemanticOverrides | None = None,
 ) -> BuildArtifact:
     """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate.
 
@@ -107,15 +110,26 @@ def build_dataset(
         levels: JLPT levels to include in the built dataset.
         openjlpt_ref: OpenJLPT commit SHA or ref string for provenance.
         tagger: Optional offline semantic tagger applied to normalized nouns.
+        overrides: Optional validated semantic overrides and sense splits.
 
     Returns:
         Validated :class:`BuildArtifact` ready for disk serialization or staging load.
+
+    Raises:
+        ValueError: If ``overrides`` is provided when ``tagger`` is ``None``.
     """
+    if overrides is not None and tagger is None:
+        raise ValueError("overrides cannot be applied when tagger is None")
+
     vocab = normalize_vocab(raw_vocab_entries)
     semantic_meta: dict[str, Any] | None = None
+    tagging_report: TaggingReport | None = None
     if tagger is not None:
-        vocab, report = tag_nouns(vocab, tagger, spec)
-        semantic_meta = {**tagger.provenance(), "report": report.summary()}
+        vocab, tagging_report = tag_nouns(vocab, tagger, spec, overrides=overrides)
+        semantic_meta = {**tagger.provenance(), "report": tagging_report.summary()}
+        if overrides is not None:
+            semantic_meta["overrides_sha256"] = overrides.sha256
+            semantic_meta["override_count"] = len(overrides.overrides)
     validate_vocab(vocab, spec)
 
     templates, raw_templates = load_and_validate_templates(
@@ -166,4 +180,5 @@ def build_dataset(
         templates_hash=compute_templates_hash(raw_templates),
         spec_hash=spec.spec_hash,
         semantic=semantic_meta,
+        tagging_report=tagging_report,
     )

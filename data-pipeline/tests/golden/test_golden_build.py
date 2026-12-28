@@ -62,3 +62,99 @@ def test_semantic_build_narrows_vocab_and_grammar_pools_deterministically() -> N
         f for f in artifact.filled.forms if f.template_id == "animate-ga-iru"
     )
     assert animate_form.slots[0].grammar_pool_id == animate_gp_id
+
+
+
+def test_split_override_separates_dual_animacy_noun_pools(tmp_path: Path) -> None:
+    from luckybenkyou_pipeline.process.semantic import FixtureLookup
+    from luckybenkyou_pipeline.process.semantic_overrides import (
+        SplitOverride,
+        SplitSense,
+        overrides_from_models,
+    )
+
+    spec = load_spec(REPO_ROOT / "spec")
+    templates_dir = tmp_path / "templates"
+    templates_dir.mkdir()
+    base_templates = json.loads(
+        (PIPELINE_ROOT / "tests/fixtures/templates-semantic/core.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    base_templates.append(
+        {
+            "id": "food-wo-taberu",
+            "written": "N1(food)をたべる",
+            "jlpt_level": "N5",
+            "topics": ["particles"],
+            "description": "Eat food",
+            "slots": [
+                {
+                    "id": "n1",
+                    "role": "Noun",
+                    "valid_subtypes": ["n"],
+                    "form": "bare",
+                    "semantic_tags": ["food"],
+                },
+                {"id": "p1", "role": "Particle", "surface": "を"},
+                {"id": "v1", "role": "Fixed", "lexeme": "食べる:v1", "form": "plain"},
+            ],
+            "result": {"follows": "v1"},
+        }
+    )
+    (templates_dir / "core.json").write_text(
+        json.dumps(base_templates, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8")) + [
+        {
+            "id": "fish000001",
+            "jmdict_id": 1578010,
+            "word": "魚",
+            "reading": "さかな",
+            "romaji": "sakana",
+            "meanings": ["fish"],
+            "pos": ["n"],
+            "level": "N5",
+        }
+    ]
+    tagger = FixtureLookup(
+        {
+            "家": ["place"],
+            "先生": ["person"],
+            "魚": ["animate", "food", "inanimate"],
+        }
+    )
+    overrides = overrides_from_models(
+        [
+            SplitOverride(
+                word="魚",
+                reading="さかな",
+                op="split",
+                senses=[
+                    SplitSense(sense="animal", tags=["animate"], meanings=["fish (living animal)"]),
+                    SplitSense(sense="food", tags=["food", "inanimate"], meanings=["fish (food)"]),
+                ],
+            )
+        ],
+        spec,
+    )
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=templates_dir,
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="fixture-split-v1",
+        tagger=tagger,
+        overrides=overrides,
+    )
+
+    vocab_pools = artifact.filled.vocab_pools
+    assert "fish000001:noun#animal" in vocab_pools["noun[n,semantic_tags=animate]"].vocab_ids
+    assert "fish000001:noun#food" not in vocab_pools["noun[n,semantic_tags=animate]"].vocab_ids
+    assert "fish000001:noun#food" in vocab_pools["noun[n,semantic_tags=food]"].vocab_ids
+    assert "fish000001:noun#animal" not in vocab_pools["noun[n,semantic_tags=food]"].vocab_ids
+    assert artifact.semantic is not None
+    assert artifact.semantic["overrides_sha256"] == overrides.sha256
+    assert artifact.semantic["report"]["split_nouns"] == 1

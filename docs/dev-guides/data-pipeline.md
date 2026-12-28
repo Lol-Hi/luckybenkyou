@@ -61,6 +61,8 @@ The `spec/` directory is the single source of truth shared across the pipeline, 
 flowchart LR
     subgraph proc_vocab["process/"]
         Vocab["vocab.py"] --> Sem["semantic.py"]
+        Over["`semantic_
+        overrides.py`"] -.-> Sem
     end
 
     Tpl["`templates/
@@ -94,7 +96,7 @@ flowchart LR
 
 `build_dataset()` in `process/build.py` runs nine steps in strict order:
 1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
-2. Assign semantic tags to nouns offline using Japanese WordNet, adding implied parent tags and leaving ambiguous nouns untagged ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py)).
+2. Assign semantic tags to nouns offline using Japanese WordNet and temporary overrides, splitting dual-animacy nouns into separate senses and leaving remaining ambiguous nouns untagged ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py), [`process/semantic_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic_overrides.py)).
 3. Check normalized vocabulary against `spec/` vocabulary schemas, supported conjugation classes, and semantic tag rules ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 4. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 5. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and semantic filters through the shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
@@ -459,3 +461,4 @@ For exact run commands, see [Testing & Verification in README.md](../../data-pip
 | `DP-08` | Prune old retired dataset versions after promotion | [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py), [`cli.py`](../../data-pipeline/src/luckybenkyou_pipeline/cli.py) | #16 |
 | `DP-09` | Unify POS slot matching and pool nested grammar candidates by JLPT level | [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), [`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py) | #43 |
 | `DP-10` | Fetch WordNet dictionaries and tag nouns semantically offline | [`fetch/wordnet.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/wordnet.py), [`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py) | #63 |
+| `DP-11` | Apply temporary semantic overrides and split dual-animacy nouns | [`process/semantic_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic_overrides.py), [`config/semantic_overrides.json`](../../data-pipeline/config/semantic_overrides.json) | #64 |
