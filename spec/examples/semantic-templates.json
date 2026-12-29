@@ -36,6 +36,7 @@
         "role": "Noun",
         "valid_subtypes": ["n"],
         "semantic_tags": ["footwear"],
+        "allow_nesting": false,
         "form": "bare"
       },
       { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },

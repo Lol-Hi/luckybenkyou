@@ -158,3 +158,47 @@ def test_split_override_separates_dual_animacy_noun_pools(tmp_path: Path) -> Non
     assert artifact.semantic is not None
     assert artifact.semantic["overrides_sha256"] == overrides.sha256
     assert artifact.semantic["report"]["split_nouns"] == 1
+
+
+
+def test_build_dataset_honors_allow_nesting_false_on_inflectable_slot(tmp_path: Path) -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    templates_dir = tmp_path / "templates"
+    templates_dir.mkdir()
+    templates_payload = [
+        {
+            "id": "n1-no-n2",
+            "written": "N1のN2",
+            "jlpt_level": "N5",
+            "topics": ["particles"],
+            "description": "Possession",
+            "slots": [
+                {
+                    "id": "n1",
+                    "role": "Noun",
+                    "valid_subtypes": ["n"],
+                    "form": "bare",
+                    "allow_nesting": False,
+                },
+                {"id": "no", "role": "Particle", "surface": "の"},
+                {"id": "n2", "role": "Noun", "valid_subtypes": ["n"], "form": "bare"},
+            ],
+            "result": {"follows": "n2"},
+        }
+    ]
+    (templates_dir / "core.json").write_text(
+        json.dumps(templates_payload, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=templates_dir,
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="fixture-no-nest-v1",
+    )
+    form = artifact.filled.forms[0]
+    assert form.slots[0].grammar_pool_id is None
+    assert form.slots[2].grammar_pool_id == "noun[n]@bare@N5"

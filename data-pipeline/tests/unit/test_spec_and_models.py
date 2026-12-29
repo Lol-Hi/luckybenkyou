@@ -130,3 +130,57 @@ def test_filled_output_models_roundtrip_spec_example() -> None:
     assert isinstance(output.grammar_pools["noun[n|pn]@bare@N5"], GrammarCandidatePool)
     assert isinstance(output.forms[0], ExpandedGrammarForm)
     assert isinstance(output.forms[0].slots[0], ExpandedSlot)
+
+
+
+def test_allow_nesting_defaults_true_on_inflectable_and_is_forbidden_on_non_inflectable() -> None:
+    tmpl = GrammarTemplate.model_validate(
+        {
+            "id": "allow-nesting-test",
+            "written": "N1をV1",
+            "jlpt_level": "N5",
+            "topics": ["test"],
+            "description": "Default and explicit allow_nesting checks.",
+            "slots": [
+                {"id": "n1", "role": "Noun", "valid_subtypes": ["n"], "form": "bare"},
+                {
+                    "id": "v1",
+                    "role": "Verb",
+                    "transitivity": "vt",
+                    "form": "plain",
+                    "allow_nesting": False,
+                },
+                {"id": "a1", "role": "Adjective", "form": "plain", "allow_nesting": False},
+                {"id": "d1", "role": "Adverb", "form": "plain"},
+            ],
+            "result": {"follows": "v1"},
+        }
+    )
+    assert tmpl.slots[0].allow_nesting is True  # type: ignore[union-attr]
+    assert tmpl.slots[1].allow_nesting is False  # type: ignore[union-attr]
+    assert tmpl.slots[2].allow_nesting is False  # type: ignore[union-attr]
+    assert tmpl.slots[3].allow_nesting is True  # type: ignore[union-attr]
+
+    for bad_slot in (
+        {"id": "p1", "role": "Particle", "surface": "を", "allow_nesting": False},
+        {"id": "f1", "role": "Fixed", "surface": "ほう", "allow_nesting": False},
+        {
+            "id": "f2",
+            "role": "Fixed",
+            "lexeme": "いい:adj-ix",
+            "form": "plain",
+            "allow_nesting": False,
+        },
+    ):
+        with pytest.raises(ValidationError):
+            GrammarTemplate.model_validate(
+                {
+                    "id": "bad-allow-nesting",
+                    "written": "x",
+                    "jlpt_level": "N5",
+                    "topics": ["test"],
+                    "description": "Non-inflectable slot must reject allow_nesting.",
+                    "slots": [bad_slot],
+                    "result": {"role": "Noun", "form": "bare"},
+                }
+            )

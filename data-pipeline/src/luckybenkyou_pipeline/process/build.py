@@ -13,6 +13,12 @@ from luckybenkyou_pipeline.models.filled import (
     FilledGrammarOutput,
     TemplateMetadata,
 )
+from luckybenkyou_pipeline.models.template import (
+    AdjectiveSlot,
+    AdverbSlot,
+    NounSlot,
+    VerbSlot,
+)
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.expand import expand_templates
 from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
@@ -144,11 +150,18 @@ def build_dataset(
         raise ValidationIssueError(str(exc)) from exc
     forms = expand_templates(templates, vocab, spec)
     template_levels = {t.id: t.jlpt_level for t in templates}
+    no_nesting_slots = {
+        (t.id, s.id)
+        for t in templates
+        for s in t.slots
+        if isinstance(s, (NounSlot, VerbSlot, AdjectiveSlot, AdverbSlot)) and not s.allow_nesting
+    }
     forms, grammar_pools = populate_grammar_pools(
         forms,
         vocab_pools,
         template_levels,
         tag_closures=spec.semantic_closures,
+        no_nesting_slots=no_nesting_slots,
     )
     forms = populate_excluded_distractors(forms)
 

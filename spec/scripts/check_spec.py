@@ -335,6 +335,8 @@ def check_templates_example(
                 if role in ("Noun", "Verb", "Adjective", "Adverb"):
                     if ("form" in slot) == ("forms" in slot):
                         fail(f"Slot {tid}.{sid} must set exactly one of form or forms")
+                    if "allow_nesting" in slot and not isinstance(slot["allow_nesting"], bool):
+                        fail(f"Slot {tid}.{sid} allow_nesting must be boolean")
                     if role == "Noun" and "semantic_tags" in slot:
                         _check_semantic_tags_list(
                             slot["semantic_tags"],
@@ -346,9 +348,13 @@ def check_templates_example(
                     if not bundles:
                         fail(f"Slot {tid}.{sid} expanded to zero bundles")
                 elif role == "Particle":
+                    if "allow_nesting" in slot:
+                        fail(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
                     if "surface" not in slot:
                         fail(f"Particle slot {tid}.{sid} missing surface")
                 elif role == "Fixed":
+                    if "allow_nesting" in slot:
+                        fail(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
                     if "surface" in slot and "lexeme" in slot:
                         fail(f"Fixed slot {tid}.{sid} cannot have both surface and lexeme")
                     if "lexeme" in slot:

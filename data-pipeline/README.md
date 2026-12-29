@@ -83,7 +83,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Add cross-slot verb collocation filtering and `allow_nesting` guardrails before rewriting N5 templates.
+- Add cross-slot verb collocation filtering before rewriting N5 templates.
 
 ### Later
 - Add adjective-noun attribute pairing using WN-JA adjective `attribute` relations.
