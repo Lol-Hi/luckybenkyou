@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/lol-hi/luckybenkyou/backend/internal/api/gen"
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
+	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 	"github.com/lol-hi/luckybenkyou/backend/internal/store"
 )
 
@@ -137,7 +138,9 @@ func validateOpenAPIResponseBody(t *testing.T, reqInput *openapi3filter.RequestV
 
 func newTestRouter(snap *content.Snapshot) http.Handler {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := NewServer(&staticSnapshotProvider{snap: snap}, 1, logger)
+	srv := NewServer(&staticSnapshotProvider{snap: snap}, generator.NestingPolicy{
+		Default: generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1},
+	}, logger)
 	return NewRouter(srv, Options{
 		AllowedOrigins: []string{"http://localhost:5173"},
 		Logger:         logger,
@@ -432,4 +435,78 @@ func TestCORSPatternMatching(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCreateQuizHonorsNestingPolicy(t *testing.T) {
+	oapiRouter := loadOpenAPIRouter(t)
+	raw := content.RawData{
+		Version: store.ContentDatasetVersion{ID: "nest-v1", Status: "live"},
+		Vocab: []store.ListVocabByVersionRow{
+			{DatasetVersion: "nest-v1", ID: "n1", Word: "青", Reading: "あお", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
+		},
+		Templates: []store.ContentGrammarTemplate{
+			{DatasetVersion: "nest-v1", ID: "parent", Written: "N1の", JlptLevel: "N5", Topics: []string{"only-parent"}, Description: "Parent"},
+			{DatasetVersion: "nest-v1", ID: "child", Written: "N1と", JlptLevel: "N5", Topics: []string{"only-child"}, Description: "Child"},
+		},
+		Forms: []store.ContentGrammarForm{
+			{DatasetVersion: "nest-v1", ID: "parent#1", TemplateID: "parent", Written: "N1の", ResultRole: "Noun", ResultHeadSlot: pgtype.Text{String: "n1", Valid: true}},
+			{DatasetVersion: "nest-v1", ID: "child#1", TemplateID: "child", Written: "N1と", ResultRole: "Noun", ResultHeadSlot: pgtype.Text{String: "n1", Valid: true}},
+		},
+		VocabPools: []store.ContentVocabCandidatePool{
+			{DatasetVersion: "nest-v1", ID: "noun[n]", Role: "Noun"},
+		},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: "nest-v1", VocabPoolID: "noun[n]", VocabID: "n1"},
+		},
+		GrammarPools: []store.ContentGrammarCandidatePool{
+			{DatasetVersion: "nest-v1", ID: "gp-child", Role: "Noun", BundleID: "bare", MaxJlptLevel: "N5"},
+		},
+		GrammarPoolMembers: []store.ContentGrammarPoolMember{
+			{DatasetVersion: "nest-v1", GrammarPoolID: "gp-child", CandidateFormID: "child#1"},
+		},
+		Slots: []store.ContentGrammarSlot{
+			{DatasetVersion: "nest-v1", FormID: "parent#1", Position: 0, SlotID: "n1", Role: "Noun", GrammarPoolID: pgtype.Text{String: "gp-child", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "nest-v1", FormID: "parent#1", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
+			{DatasetVersion: "nest-v1", FormID: "child#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "nest-v1", FormID: "child#1", Position: 1, SlotID: "to", Role: "Particle", Surface: pgtype.Text{String: "と", Valid: true}, Reading: pgtype.Text{String: "と", Valid: true}, QuizTypes: []string{"particle"}},
+		},
+	}
+	snap, err := content.BuildSnapshot(raw)
+	if err != nil {
+		t.Fatalf("BuildSnapshot failed: %v", err)
+	}
+
+	makeHandler := func(maxNested int) http.Handler {
+		logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+		srv := NewServer(&staticSnapshotProvider{snap: snap}, generator.NestingPolicy{
+			Default: generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: maxNested},
+		}, logger)
+		return NewRouter(srv, Options{Logger: logger})
+	}
+
+	payload := `{"level":"N5","topics":["only-parent"],"quiz_types":["particle"],"count":1,"seed":7}`
+
+	// MaxNestedSlots=0 disables nesting, so parent#1 (mandatory grammar-only slot) is unfillable -> 404.
+	req0 := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
+	req0.Header.Set("Content-Type", "application/json")
+	rec0 := httptest.NewRecorder()
+	makeHandler(0).ServeHTTP(rec0, req0)
+	if rec0.Code != http.StatusNotFound {
+		t.Fatalf("MaxNestedSlots=0 status = %d, want 404; body = %s", rec0.Code, rec0.Body.String())
+	}
+	req0Check := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
+	req0Check.Header.Set("Content-Type", "application/json")
+	validateOpenAPIExchange(t, oapiRouter, req0Check, rec0)
+
+	// MaxNestedSlots=1 allows parent#1 to expand child#1 -> 200.
+	req1 := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
+	req1.Header.Set("Content-Type", "application/json")
+	rec1 := httptest.NewRecorder()
+	makeHandler(1).ServeHTTP(rec1, req1)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("MaxNestedSlots=1 status = %d, want 200; body = %s", rec1.Code, rec1.Body.String())
+	}
+	req1Check := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
+	req1Check.Header.Set("Content-Type", "application/json")
+	validateOpenAPIExchange(t, oapiRouter, req1Check, rec1)
 }

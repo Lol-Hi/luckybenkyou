@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/lol-hi/luckybenkyou/backend/internal/api/gen"
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
+	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 )
 
 func TestPostgresIntegrationSeedV1(t *testing.T) {
@@ -55,7 +56,9 @@ func TestPostgresIntegrationSeedV1(t *testing.T) {
 		t.Fatal("expected non-empty GrammarPools in seed-v1 snapshot")
 	}
 
-	router := NewRouter(NewServer(mgr, 1, logger), Options{
+	router := NewRouter(NewServer(mgr, generator.NestingPolicy{
+		Default: generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1},
+	}, logger), Options{
 		AllowedOrigins: []string{"http://localhost:5173"},
 		Logger:         logger,
 	})

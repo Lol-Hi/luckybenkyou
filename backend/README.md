@@ -38,6 +38,7 @@ go run ./cmd/api
 | `DB_MAX_CONNS` | `0` (`2` in `cmd/lambda`) | Maximum Postgres pool connections |
 | `RELOAD_INTERVAL` | `30s` | Snapshot polling interval (`cmd/api`) or lazy refresh TTL (`cmd/lambda`) |
 | `MAX_DEPTH` | `1` | Maximum recursive nested grammar form expansion depth |
+| `MAX_NESTED_SLOTS` | `1` | Maximum nested grammar clauses expanded per quiz item (`0` disables nesting) |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated origins (supports single-label `*` host wildcards) |
 | `LOG_LEVEL` | `info` | `slog` level (`debug`, `info`, `warn`, `error`) |
 

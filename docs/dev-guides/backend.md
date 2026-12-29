@@ -219,9 +219,10 @@ sequenceDiagram
 
 The generator uses a repeatable seeded `PCG` (Permuted Congruential Generator) so the same dataset and seed always produce the exact same quiz for testing and review.
 
-1. **Filter fillable forms up front:** Keep forms matching the requested level, topics, and quiz types that can be filled within `MAX_DEPTH` so sampling never picks an unfillable pattern.
-2. **Sample deterministically:** Seed `PCG` from the request seed to pick the requested count and derive independent per-item seeds.
-3. **Fill slots recursively:** Copy particles as-is, conjugate vocabulary or fixed words, or occasionally nest another compatible grammar clause up to `MAX_DEPTH` for natural variety without infinite nesting.
+1. **Resolve level limits:** `NestingPolicy.ForLevel` supplies the item's `MAX_DEPTH` and `MAX_NESTED_SLOTS` bounds so per-level scaling plugs into one place.
+2. **Filter fillable forms up front:** Keep forms matching the requested level, topics, and quiz types whose minimum nested cost fits within both bounds.
+3. **Sample deterministically:** Seed `PCG` from the request seed to pick the requested count and derive independent per-item seeds.
+4. **Fill slots with cycle and budget guardrails:** Block active ancestor templates to prevent loops, and reserve budget for later mandatory slots so earlier expansions never starve them.
 
 #### Conjugation Engine
 **Purpose:** Compiles YAML conjugation specs into Go lookup tables at build time and inflects words with furigana alignment at request time.
@@ -343,3 +344,4 @@ For exact run commands, see [Testing & Verification in README.md](../../backend/
 | `BE-06` | Run local HTTP server (`cmd/api`) with background polling ([diagram](#startup--snapshot-reload-lifecycle)) | [`cmd/api/main.go`](../../backend/cmd/api/main.go) | WP5 |
 | `BE-07` | Run AWS Lambda entrypoint (`cmd/lambda`) with lazy snapshot refresh ([diagram](#local-vs-serverless-entrypoints)) | [`cmd/lambda/main.go`](../../backend/cmd/lambda/main.go) | #3 |
 | `BE-08` | Load symmetric `VocabPool` and `GrammarPool` tables with cached `(vocabPoolID, bundleID)` validation | [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go) | #44 |
+| `BE-09` | Enforce per-item nesting budget (`MAX_NESTED_SLOTS`), ancestor-template cycle blocking, and `NestingPolicy` | [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/config/config.go`](../../backend/internal/config/config.go), [`internal/api/server.go`](../../backend/internal/api/server.go) | #46 |

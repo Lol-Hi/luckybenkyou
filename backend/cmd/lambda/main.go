@@ -14,6 +14,7 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/api"
 	"github.com/lol-hi/luckybenkyou/backend/internal/config"
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
+	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 )
 
 const (
@@ -87,7 +88,13 @@ func main() {
 	}
 	cancelInit()
 
-	srv := api.NewServer(mgr, cfg.MaxDepth, logger)
+	nestingPolicy := generator.NestingPolicy{
+		Default: generator.NestingLimits{
+			MaxDepth:       cfg.MaxDepth,
+			MaxNestedSlots: cfg.MaxNestedSlots,
+		},
+	}
+	srv := api.NewServer(mgr, nestingPolicy, logger)
 	router := api.NewRouter(srv, api.Options{
 		AllowedOrigins: cfg.CORSAllowedOrigins,
 		Logger:         logger,
