@@ -35,21 +35,21 @@ type Options struct {
 
 // Server implements [gen.StrictServerInterface] backed by a [SnapshotProvider].
 type Server struct {
-	snapshots SnapshotProvider
-	maxDepth  int
-	logger    *slog.Logger
+	snapshots     SnapshotProvider
+	nestingPolicy generator.NestingPolicy
+	logger        *slog.Logger
 }
 
-// NewServer creates a [Server] with the given [SnapshotProvider], recursion depth bound, and logger.
+// NewServer creates a [Server] with the given [SnapshotProvider], nesting policy, and logger.
 // It falls back to slog.Default when logger is nil.
-func NewServer(snapshots SnapshotProvider, maxDepth int, logger *slog.Logger) *Server {
+func NewServer(snapshots SnapshotProvider, nestingPolicy generator.NestingPolicy, logger *slog.Logger) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &Server{
-		snapshots: snapshots,
-		maxDepth:  maxDepth,
-		logger:    logger,
+		snapshots:     snapshots,
+		nestingPolicy: nestingPolicy,
+		logger:        logger,
 	}
 }
 
@@ -183,7 +183,7 @@ func (s *Server) CreateQuiz(ctx context.Context, request gen.CreateQuizRequestOb
 		QuizTypes: params.quizTypes,
 		Count:     params.count,
 		Seed:      params.seed,
-	}, s.maxDepth)
+	}, s.nestingPolicy.ForLevel(params.level))
 	if err != nil {
 		if errors.Is(err, generator.ErrNoMatchingForms) {
 			return gen.CreateQuiz404ApplicationProblemPlusJSONResponse{

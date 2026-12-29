@@ -14,6 +14,7 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/api"
 	"github.com/lol-hi/luckybenkyou/backend/internal/config"
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
+	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 )
 
 type stubSnapshotLoader struct {
@@ -70,7 +71,7 @@ func TestNewPoolConfig(t *testing.T) {
 func TestLambdaAdapterHealthAndCORS(t *testing.T) {
 	loader := &stubSnapshotLoader{version: "v20261217"}
 	mgr := content.NewManager(loader, nil)
-	srv := api.NewServer(mgr, 1, nil)
+	srv := api.NewServer(mgr, generator.NestingPolicy{Default: generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1}}, nil)
 	router := api.NewRouter(srv, api.Options{
 		AllowedOrigins: []string{"https://luckybenkyou.vercel.app"},
 	})
@@ -156,7 +157,7 @@ func TestLambdaAdapterHealthAndCORS(t *testing.T) {
 func TestLambdaAdapterReturns503WhenSnapshotUnavailable(t *testing.T) {
 	loader := &stubSnapshotLoader{err: errors.New("db unavailable")}
 	mgr := content.NewManager(loader, nil)
-	srv := api.NewServer(mgr, 1, nil)
+	srv := api.NewServer(mgr, generator.NestingPolicy{Default: generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1}}, nil)
 	router := api.NewRouter(srv, api.Options{})
 	adapter := httpadapter.NewV2(withLazyReload(mgr, 30*time.Second, nil, router))
 

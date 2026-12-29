@@ -89,7 +89,7 @@ func TestBlank(t *testing.T) {
 
 	t.Run("particle respects excluded distractors and unique choices", func(t *testing.T) {
 		for seed := int64(1); seed <= 100; seed++ {
-			filled, err := generator.FillForm(snap, particleForm, seed, 1)
+			filled, err := generator.FillForm(snap, particleForm, seed, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
 			if err != nil {
 				t.Fatalf("FillForm failed: %v", err)
 			}
@@ -147,7 +147,7 @@ func TestBlank(t *testing.T) {
 
 	t.Run("form populates hint and unique choices", func(t *testing.T) {
 		for seed := int64(1); seed <= 50; seed++ {
-			filled, err := generator.FillForm(snap, verbForm, seed, 1)
+			filled, err := generator.FillForm(snap, verbForm, seed, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
 			if err != nil {
 				t.Fatalf("FillForm failed: %v", err)
 			}
@@ -189,7 +189,7 @@ func TestBlank(t *testing.T) {
 	})
 
 	t.Run("typed mode omits choices and is deterministic", func(t *testing.T) {
-		filled, err := generator.FillForm(snap, verbForm, 42, 1)
+		filled, err := generator.FillForm(snap, verbForm, 42, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
 		if err != nil {
 			t.Fatalf("FillForm failed: %v", err)
 		}
@@ -220,7 +220,7 @@ func TestBlank(t *testing.T) {
 	})
 
 	t.Run("error and validation paths", func(t *testing.T) {
-		filled, err := generator.FillForm(snap, particleForm, 1, 1)
+		filled, err := generator.FillForm(snap, particleForm, 1, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
 		if err != nil {
 			t.Fatalf("FillForm failed: %v", err)
 		}

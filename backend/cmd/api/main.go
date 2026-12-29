@@ -15,6 +15,7 @@ import (
 	"github.com/lol-hi/luckybenkyou/backend/internal/api"
 	"github.com/lol-hi/luckybenkyou/backend/internal/config"
 	"github.com/lol-hi/luckybenkyou/backend/internal/content"
+	"github.com/lol-hi/luckybenkyou/backend/internal/generator"
 )
 
 const (
@@ -63,7 +64,13 @@ func main() {
 
 	pollDone := mgr.StartPolling(rootCtx, cfg.ReloadInterval)
 
-	srv := api.NewServer(mgr, cfg.MaxDepth, logger)
+	nestingPolicy := generator.NestingPolicy{
+		Default: generator.NestingLimits{
+			MaxDepth:       cfg.MaxDepth,
+			MaxNestedSlots: cfg.MaxNestedSlots,
+		},
+	}
+	srv := api.NewServer(mgr, nestingPolicy, logger)
 	router := api.NewRouter(srv, api.Options{
 		AllowedOrigins: cfg.CORSAllowedOrigins,
 		Logger:         logger,
@@ -80,7 +87,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("starting HTTP server", "addr", httpServer.Addr, "max_depth", cfg.MaxDepth)
+		logger.Info("starting HTTP server", "addr", httpServer.Addr, "max_depth", cfg.MaxDepth, "max_nested_slots", cfg.MaxNestedSlots)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}

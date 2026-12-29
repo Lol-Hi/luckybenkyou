@@ -35,6 +35,9 @@ func TestLoadFromLookupDefaults(t *testing.T) {
 	if cfg.MaxDepth != 1 {
 		t.Errorf("MaxDepth = %d, want 1", cfg.MaxDepth)
 	}
+	if cfg.MaxNestedSlots != 1 {
+		t.Errorf("MaxNestedSlots = %d, want 1", cfg.MaxNestedSlots)
+	}
 	if len(cfg.CORSAllowedOrigins) != 1 || cfg.CORSAllowedOrigins[0] != "http://localhost:5173" {
 		t.Errorf("CORSAllowedOrigins = %v, want [http://localhost:5173]", cfg.CORSAllowedOrigins)
 	}
@@ -51,6 +54,7 @@ func TestLoadFromOverrides(t *testing.T) {
 		"DB_MAX_CONNS":         "2",
 		"RELOAD_INTERVAL":      "45s",
 		"MAX_DEPTH":            "3",
+		"MAX_NESTED_SLOTS":     "2",
 		"CORS_ALLOWED_ORIGINS": "http://localhost:5173, https://app.example.com",
 		"LOG_LEVEL":            "debug",
 	}
@@ -76,11 +80,35 @@ func TestLoadFromOverrides(t *testing.T) {
 	if cfg.MaxDepth != 3 {
 		t.Errorf("MaxDepth = %d, want 3", cfg.MaxDepth)
 	}
+	if cfg.MaxNestedSlots != 2 {
+		t.Errorf("MaxNestedSlots = %d, want 2", cfg.MaxNestedSlots)
+	}
 	if len(cfg.CORSAllowedOrigins) != 2 || cfg.CORSAllowedOrigins[1] != "https://app.example.com" {
 		t.Errorf("CORSAllowedOrigins = %v, want 2 origins", cfg.CORSAllowedOrigins)
 	}
 	if cfg.LogLevel != slog.LevelDebug {
 		t.Errorf("LogLevel = %v, want DEBUG", cfg.LogLevel)
+	}
+}
+
+func TestLoadFromZeroNestingBounds(t *testing.T) {
+	env := map[string]string{
+		"BACKEND_DB_URL":   "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+		"MAX_DEPTH":        "0",
+		"MAX_NESTED_SLOTS": "0",
+	}
+	cfg, err := LoadFrom(func(k string) (string, bool) {
+		v, ok := env[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatalf("LoadFrom returned unexpected error: %v", err)
+	}
+	if cfg.MaxDepth != 0 {
+		t.Errorf("MaxDepth = %d, want 0", cfg.MaxDepth)
+	}
+	if cfg.MaxNestedSlots != 0 {
+		t.Errorf("MaxNestedSlots = %d, want 0", cfg.MaxNestedSlots)
 	}
 }
 
@@ -108,6 +136,18 @@ func TestLoadFromValidationErrors(t *testing.T) {
 		{
 			name: "negative MAX_DEPTH",
 			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "MAX_DEPTH": "-1"},
+		},
+		{
+			name: "non-numeric MAX_DEPTH",
+			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "MAX_DEPTH": "abc"},
+		},
+		{
+			name: "negative MAX_NESTED_SLOTS",
+			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "MAX_NESTED_SLOTS": "-1"},
+		},
+		{
+			name: "non-numeric MAX_NESTED_SLOTS",
+			env:  map[string]string{"BACKEND_DB_URL": "postgres://x", "MAX_NESTED_SLOTS": "abc"},
 		},
 		{
 			name: "invalid LOG_LEVEL",

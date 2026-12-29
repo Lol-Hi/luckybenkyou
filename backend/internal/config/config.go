@@ -15,6 +15,7 @@ const (
 	defaultPort               = "8080"
 	defaultReloadInterval     = 30 * time.Second
 	defaultMaxDepth           = 1
+	defaultMaxNestedSlots     = 1
 	defaultCORSAllowedOrigins = "http://localhost:5173"
 	defaultLogLevel           = "info"
 )
@@ -27,6 +28,7 @@ type Config struct {
 	DBMaxConns         int32
 	ReloadInterval     time.Duration
 	MaxDepth           int
+	MaxNestedSlots     int
 	CORSAllowedOrigins []string
 	LogLevel           slog.Level
 }
@@ -75,13 +77,14 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		reloadInterval = d
 	}
 
-	maxDepth := defaultMaxDepth
-	if v, ok := lookup("MAX_DEPTH"); ok && strings.TrimSpace(v) != "" {
-		n, err := strconv.Atoi(strings.TrimSpace(v))
-		if err != nil || n < 0 {
-			return Config{}, fmt.Errorf("invalid MAX_DEPTH %q", v)
-		}
-		maxDepth = n
+	maxDepth, err := parseNonNegativeInt(lookup, "MAX_DEPTH", defaultMaxDepth)
+	if err != nil {
+		return Config{}, err
+	}
+
+	maxNestedSlots, err := parseNonNegativeInt(lookup, "MAX_NESTED_SLOTS", defaultMaxNestedSlots)
+	if err != nil {
+		return Config{}, err
 	}
 
 	originsRaw := defaultCORSAllowedOrigins
@@ -106,9 +109,23 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		DBMaxConns:         dbMaxConns,
 		ReloadInterval:     reloadInterval,
 		MaxDepth:           maxDepth,
+		MaxNestedSlots:     maxNestedSlots,
 		CORSAllowedOrigins: origins,
 		LogLevel:           logLevel,
 	}, nil
+}
+
+// parseNonNegativeInt reads an optional integer env var, returning fallback when unset or blank.
+func parseNonNegativeInt(lookup func(string) (string, bool), key string, fallback int) (int, error) {
+	v, ok := lookup(key)
+	if !ok || strings.TrimSpace(v) == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n < 0 {
+		return 0, fmt.Errorf("invalid %s %q", key, v)
+	}
+	return n, nil
 }
 
 // parseOrigins splits a comma-separated CORS origin list into trimmed, non-empty patterns.
