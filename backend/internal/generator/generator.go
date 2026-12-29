@@ -75,6 +75,13 @@ const (
 	nestedFormChanceDenom        = 4
 )
 
+var inflectableRoles = []string{
+	content.RoleNoun,
+	content.RoleVerb,
+	content.RoleAdjective,
+	content.RoleAdverb,
+}
+
 // NewPCG constructs a deterministic math/rand/v2 PCG generator seeded from seed.
 func NewPCG(seed int64) *rand.Rand {
 	u := uint64(seed)
@@ -343,15 +350,6 @@ func isAncestorTemplate(ancestors []string, templateID string) bool {
 	return templateID != "" && slices.Contains(ancestors, templateID)
 }
 
-func isInflectableRole(role string) bool {
-	switch role {
-	case content.RoleNoun, content.RoleVerb, content.RoleAdjective, content.RoleAdverb:
-		return true
-	default:
-		return false
-	}
-}
-
 func slotHasVocabPool(snap *content.Snapshot, slot content.Slot) bool {
 	vpool := snap.VocabPools[slot.VocabPoolID]
 	return vpool != nil && len(vpool.VocabIDs) > 0
@@ -424,7 +422,7 @@ func minNestedCost(
 	}
 	total := 0
 	for _, slot := range form.Slots {
-		if !isInflectableRole(slot.Role) {
+		if !slices.Contains(inflectableRoles, slot.Role) {
 			continue
 		}
 		cost, ok := slotMinNestedCost(snap, slot, depth, maxDepth, ancestors, maxCost-total)
@@ -448,7 +446,7 @@ func computeSuffixMinCosts(
 	slotCosts := make([]int, len(form.Slots))
 	usedMin := 0
 	for i, slot := range form.Slots {
-		if !isInflectableRole(slot.Role) {
+		if !slices.Contains(inflectableRoles, slot.Role) {
 			continue
 		}
 		cost, ok := slotMinNestedCost(snap, slot, depth, maxDepth, ancestors, availableBudget-usedMin)
