@@ -113,3 +113,31 @@ def test_populate_excluded_distractors_detects_particle_siblings() -> None:
 
     wo_v1 = by_id["n1-wo-v1#n1=bare|v1=pred.nonpast.aff.plain.active"]
     assert wo_v1.slots[1].excluded_distractors == []
+
+
+
+def test_populate_grammar_pools_clears_no_nesting_slots_and_omits_orphaned_pools() -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    vocab = normalize_vocab(raw_vocab)
+    templates = _load_templates()
+
+    pools = build_vocab_pools(templates, vocab)
+    forms = expand_templates(templates, vocab, spec)
+    # Pre-populate n1 with a stale grammar_pool_id to prove no_nesting_slots clears it explicitly.
+    no_bare = next(f for f in forms if f.id == "n1-no-n2#n1=bare|n2=bare")
+    stale_slot = no_bare.slots[0].model_copy(update={"grammar_pool_id": "stale@pool@N5"})
+    no_bare_stale = no_bare.model_copy(update={"slots": [stale_slot, *no_bare.slots[1:]]})
+
+    template_levels = {t.id: t.jlpt_level for t in templates}
+    populated, grammar_pools = populate_grammar_pools(
+        [no_bare_stale],
+        pools,
+        template_levels,
+        no_nesting_slots={("n1-no-n2", "n1")},
+    )
+    assert populated[0].slots[0].grammar_pool_id is None
+    assert populated[0].slots[2].grammar_pool_id == "noun[n]@bare@N5"
+    # n1 was the only slot needing noun[n|pn]@bare@N5, so it must not be created as an orphan pool.
+    assert "noun[n|pn]@bare@N5" not in grammar_pools
+    assert "noun[n]@bare@N5" in grammar_pools

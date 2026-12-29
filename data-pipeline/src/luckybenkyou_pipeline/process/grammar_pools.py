@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import cast
 
 from luckybenkyou_pipeline.models.filled import (
@@ -26,6 +26,7 @@ def populate_grammar_pools(
     vocab_pools: dict[str, VocabCandidatePool],
     template_levels: Mapping[str, str],
     tag_closures: Mapping[str, frozenset[str]] | None = None,
+    no_nesting_slots: Collection[tuple[str, str]] | None = None,
 ) -> tuple[list[ExpandedGrammarForm], dict[str, GrammarCandidatePool]]:
     """Build deduplicated grammar candidate pools and link inflectable slots.
 
@@ -35,11 +36,14 @@ def populate_grammar_pools(
         template_levels: Mapping from ``template_id`` to JLPT level.
         tag_closures: Optional semantic implication closures for ``all_of``
             nested result matching.
+        no_nesting_slots: Optional ``(template_id, slot_id)`` pairs where
+            ``allow_nesting`` is disabled; those slots receive ``grammar_pool_id=None``
+            before any pool is created.
 
     Returns:
-        Tuple of ``(updated_forms, grammar_pools)`` where each inflectable slot
-        receives ``grammar_pool_id`` (``None`` when zero forms match), and
-        ``grammar_pools`` contains all non-empty pools.
+        Tuple of ``(updated_forms, grammar_pools)`` where each eligible inflectable
+        slot receives ``grammar_pool_id`` (``None`` when disallowed or zero forms
+        match), and ``grammar_pools`` contains all non-empty pools.
     """
     by_role_bundle: dict[
         tuple[str, str], list[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]
@@ -59,6 +63,9 @@ def populate_grammar_pools(
         outer_level = template_levels[form.template_id]
         new_slots: list[ExpandedSlot] = []
         for slot in form.slots:
+            if no_nesting_slots is not None and (form.template_id, slot.id) in no_nesting_slots:
+                new_slots.append(slot.model_copy(update={"grammar_pool_id": None}))
+                continue
             if slot.role in ("Noun", "Verb", "Adjective", "Adverb") and slot.bundle_id:
                 pool_key = slot.vocab_pool_id
                 slot_constraints = (

@@ -49,6 +49,7 @@ class NounSlot(_FormSpecMixin):
     role: Literal["Noun"] = "Noun"
     valid_subtypes: list[NounSubtype] = Field(min_length=1)
     semantic_tags: list[str] | None = Field(default=None, min_length=1)
+    allow_nesting: bool = True
     quiz: list[Literal["form"]] | None = None
 
 
@@ -60,6 +61,7 @@ class VerbSlot(_FormSpecMixin):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: Literal["Verb"] = "Verb"
     transitivity: Transitivity
+    allow_nesting: bool = True
     quiz: list[Literal["form"]] | None = None
 
 
@@ -71,6 +73,7 @@ class AdjectiveSlot(_FormSpecMixin):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: Literal["Adjective"] = "Adjective"
     adj_classes: list[AdjClass] | None = Field(default=None, min_length=1)
+    allow_nesting: bool = True
     quiz: list[Literal["form"]] | None = None
 
 
@@ -81,6 +84,7 @@ class AdverbSlot(_FormSpecMixin):
 
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     role: Literal["Adverb"] = "Adverb"
+    allow_nesting: bool = True
     quiz: list[Literal["form"]] | None = None
 
 

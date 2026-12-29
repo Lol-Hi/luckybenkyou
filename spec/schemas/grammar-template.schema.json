@@ -109,6 +109,11 @@
             "form": { "type": "string" },
             "forms": { "type": "array" },
             "vary": {},
+            "allow_nesting": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether nested grammar forms may fill this slot (default true)."
+            },
             "quiz": {
               "type": "array",
               "items": { "const": "form" },
@@ -135,6 +140,11 @@
             "form": { "type": "string" },
             "forms": { "type": "array" },
             "vary": {},
+            "allow_nesting": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether nested grammar forms may fill this slot (default true)."
+            },
             "quiz": {
               "type": "array",
               "items": { "const": "form" },
@@ -163,6 +173,11 @@
             "form": { "type": "string" },
             "forms": { "type": "array" },
             "vary": {},
+            "allow_nesting": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether nested grammar forms may fill this slot (default true)."
+            },
             "quiz": {
               "type": "array",
               "items": { "const": "form" },
@@ -185,6 +200,11 @@
             "form": { "type": "string" },
             "forms": { "type": "array" },
             "vary": {},
+            "allow_nesting": {
+              "type": "boolean",
+              "default": true,
+              "description": "Whether nested grammar forms may fill this slot (default true)."
+            },
             "quiz": {
               "type": "array",
               "items": { "const": "form" },
