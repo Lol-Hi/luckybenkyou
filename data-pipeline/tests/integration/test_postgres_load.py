@@ -14,6 +14,11 @@ from luckybenkyou_pipeline.load.postgres import (
 )
 from luckybenkyou_pipeline.process.build import build_dataset
 from luckybenkyou_pipeline.process.semantic import FixtureLookup
+from luckybenkyou_pipeline.process.semantic_overrides import (
+    SplitOverride,
+    SplitSense,
+    overrides_from_models,
+)
 from luckybenkyou_pipeline.spec import load_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -34,7 +39,32 @@ def _with_credentials(db_url: str, username: str, password: str) -> str:
 def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
     db_url = os.environ.get("PIPELINE_DB_URL", DEFAULT_DB_URL)
     spec = load_spec(REPO_ROOT / "spec")
-    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8")) + [
+        {
+            "id": "fish000001",
+            "jmdict_id": 1578010,
+            "word": "魚",
+            "reading": "さかな",
+            "romaji": "sakana",
+            "meanings": ["fish"],
+            "pos": ["n"],
+            "level": "N5",
+        }
+    ]
+    overrides = overrides_from_models(
+        [
+            SplitOverride(
+                word="魚",
+                reading="さかな",
+                op="split",
+                senses=[
+                    SplitSense(sense="animal", tags=["animate"], meanings=["fish (living animal)"]),
+                    SplitSense(sense="food", tags=["food", "inanimate"], meanings=["fish (food)"]),
+                ],
+            )
+        ],
+        spec,
+    )
     artifact = build_dataset(
         raw_vocab_entries=raw_vocab,
         templates_dir=PIPELINE_ROOT / "templates/grammar",
@@ -42,6 +72,7 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
         levels=["N5"],
         openjlpt_ref="integration-fixture-v1",
         tagger=FixtureLookup({"青": ["abstract"], "先生": ["person"]}),
+        overrides=overrides,
     )
 
     test_version = "it-test-v1"
@@ -78,6 +109,8 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
             assert row is not None
             assert (row[0], row[1]) == ("staging", "integration-fixture-v1")
             assert row[2]["semantic"]["source"] == "fixture"
+            assert row[2]["semantic"]["overrides_sha256"] == overrides.sha256
+            assert row[2]["semantic"]["report"]["split_nouns"] == 1
 
             vocab_count = conn.execute(
                 "SELECT count(*) FROM content.vocab WHERE dataset_version = %s",
@@ -169,6 +202,16 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 (test_version,),
             ).fetchone()
             assert tagged_row == (["animate", "person"],)
+
+            split_rows = conn.execute(
+                "SELECT id, semantic_tags FROM content.vocab "
+                "WHERE dataset_version = %s AND word = '魚' ORDER BY id",
+                (test_version,),
+            ).fetchall()
+            assert split_rows == [
+                ("fish000001:noun#animal", ["animate"]),
+                ("fish000001:noun#food", ["food", "inanimate"]),
+            ]
     finally:
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute(

@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "overrides": [
+    {
+      "word": "魚",
+      "reading": "さかな",
+      "op": "split",
+      "reason": "Dual-animacy noun: living animal (いる) vs food (食べる/ある)",
+      "senses": [
+        {
+          "sense": "animal",
+          "tags": ["animate"],
+          "meanings": ["fish (living animal)"]
+        },
+        {
+          "sense": "food",
+          "tags": ["food", "inanimate"],
+          "meanings": ["fish (food)"]
+        }
+      ]
+    },
+    {
+      "word": "スリッパ",
+      "reading": "スリッパ",
+      "op": "remove",
+      "tags": ["person"],
+      "reason": "WN-JA pulls 'a person who slips' sense of English 'slipper'"
+    },
+    {
+      "word": "バター",
+      "reading": "バター",
+      "op": "remove",
+      "tags": ["person"],
+      "reason": "WN-JA pulls 'a person who butts' sense of English 'butter'"
+    },
+    {
+      "word": "お母さん",
+      "reading": "おかあさん",
+      "op": "remove",
+      "tags": ["abstract"],
+      "reason": "Remove noisy non-person sense from WN-JA"
+    },
+    {
+      "word": "家族",
+      "reading": "かぞく",
+      "op": "remove",
+      "tags": ["abstract"],
+      "reason": "Treat family as animate/person group rather than abstract"
+    },
+    {
+      "word": "警官",
+      "reading": "けいかん",
+      "op": "remove",
+      "tags": ["abstract"],
+      "reason": "Remove noisy non-person sense from WN-JA"
+    },
+    {
+      "word": "人",
+      "reading": "ひと",
+      "op": "remove",
+      "tags": ["inanimate"],
+      "reason": "Remove noisy inanimate sense from WN-JA"
+    },
+    {
+      "word": "英語",
+      "reading": "えいご",
+      "op": "remove",
+      "tags": ["person"],
+      "reason": "WN-JA pulls nationality demonym person sense for 'English'"
+    },
+    {
+      "word": "頭",
+      "reading": "あたま",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Body part (inanimate) conflicted with 'leader/person' sense"
+    },
+    {
+      "word": "ポスト",
+      "reading": "ポスト",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Mailbox (inanimate) conflicted with 'position/person' sense"
+    },
+    {
+      "word": "後",
+      "reading": "あと",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Temporal 'afterwards' conflicted with animate sense"
+    },
+    {
+      "word": "後ろ",
+      "reading": "うしろ",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Spatial 'behind' conflicted with animate sense"
+    },
+    {
+      "word": "下",
+      "reading": "した",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Spatial 'below' conflicted with animate sense"
+    },
+    {
+      "word": "グラム",
+      "reading": "グラム",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Unit of mass conflicted with person name sense"
+    },
+    {
+      "word": "下手",
+      "reading": "へた",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Quality 'unskillful' conflicted with person sense"
+    },
+    {
+      "word": "方",
+      "reading": "かた",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "N5 standalone noun sense is polite person ('way of doing' is a verb-stem suffix)"
+    },
+    {
+      "word": "誰",
+      "reading": "だれ",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Interrogative pronoun for person misclassified as abstract by WN-JA"
+    },
+    {
+      "word": "大勢",
+      "reading": "おおぜい",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Group of people misclassified as abstract by WN-JA"
+    },
+    {
+      "word": "二人",
+      "reading": "ふたり",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Two people misclassified as abstract by WN-JA"
+    },
+    {
+      "word": "学校",
+      "reading": "がっこう",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "WN-JA matched school-term/abstract senses instead of place"
+    },
+    {
+      "word": "あなた",
+      "reading": "あなた",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Pronoun absent from WN-JA"
+    },
+    {
+      "word": "おばあさん",
+      "reading": "おばあさん",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Kana kinship noun absent from WN-JA"
+    },
+    {
+      "word": "おまわりさん",
+      "reading": "おまわりさん",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Polite kana noun absent from WN-JA"
+    },
+    {
+      "word": "どなた",
+      "reading": "どなた",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Pronoun absent from WN-JA"
+    },
+    {
+      "word": "一人",
+      "reading": "ひとり",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Person counter absent from WN-JA"
+    },
+    {
+      "word": "皆さん",
+      "reading": "みなさん",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Absent from WN-JA"
+    },
+    {
+      "word": "みんな",
+      "reading": "みんな",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Absent from WN-JA"
+    },
+    {
+      "word": "留学生",
+      "reading": "りゅうがくせい",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Compound person noun absent from WN-JA"
+    },
+    {
+      "word": "両親",
+      "reading": "りょうしん",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Absent from WN-JA"
+    },
+    {
+      "word": "私",
+      "reading": "わたくし",
+      "op": "set",
+      "tags": ["person"],
+      "reason": "Pronoun absent from WN-JA"
+    },
+    {
+      "word": "あそこ",
+      "reading": "あそこ",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Demonstrative place pronoun absent from WN-JA"
+    },
+    {
+      "word": "交番",
+      "reading": "こうばん",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Police box absent from WN-JA"
+    },
+    {
+      "word": "どこ",
+      "reading": "どこ",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Interrogative place pronoun absent from WN-JA"
+    },
+    {
+      "word": "隣",
+      "reading": "となり",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Spatial noun absent from WN-JA"
+    },
+    {
+      "word": "向こう",
+      "reading": "むこう",
+      "op": "set",
+      "tags": ["place"],
+      "reason": "Spatial noun absent from WN-JA"
+    },
+    {
+      "word": "あさって",
+      "reading": "あさって",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "いつ",
+      "reading": "いつ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Interrogative time pronoun absent from WN-JA"
+    },
+    {
+      "word": "五日",
+      "reading": "いつか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "一昨日",
+      "reading": "おととい",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "一昨年",
+      "reading": "おととし",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "去年",
+      "reading": "きょねん",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "今朝",
+      "reading": "けさ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "九日",
+      "reading": "ここのか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "今年",
+      "reading": "ことし",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "今月",
+      "reading": "こんげつ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "今週",
+      "reading": "こんしゅう",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "再来年",
+      "reading": "さらいねん",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "先月",
+      "reading": "せんげつ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "先週",
+      "reading": "せんしゅう",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "十日",
+      "reading": "とおか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "夏休み",
+      "reading": "なつやすみ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "二十日",
+      "reading": "はつか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "二日",
+      "reading": "ふつか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "毎朝",
+      "reading": "まいあさ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "毎月",
+      "reading": "まいげつ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "毎週",
+      "reading": "まいしゅう",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "毎日",
+      "reading": "まいにち",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "毎年",
+      "reading": "まいねん",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "毎晩",
+      "reading": "まいばん",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "三日",
+      "reading": "みっか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "昨夜",
+      "reading": "ゆうべ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "四日",
+      "reading": "よっか",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Calendar day absent from WN-JA"
+    },
+    {
+      "word": "来月",
+      "reading": "らいげつ",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "来週",
+      "reading": "らいしゅう",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "来年",
+      "reading": "らいねん",
+      "op": "set",
+      "tags": ["time"],
+      "reason": "Time noun absent from WN-JA"
+    },
+    {
+      "word": "お弁当",
+      "reading": "おべんとう",
+      "op": "set",
+      "tags": ["food", "inanimate"],
+      "reason": "Polite food noun absent from WN-JA"
+    },
+    {
+      "word": "しょうゆ",
+      "reading": "しょうゆ",
+      "op": "set",
+      "tags": ["food", "inanimate"],
+      "reason": "Kana food noun absent from WN-JA"
+    },
+    {
+      "word": "鶏肉",
+      "reading": "とりにく",
+      "op": "set",
+      "tags": ["food", "inanimate"],
+      "reason": "Food noun absent from WN-JA"
+    },
+    {
+      "word": "お風呂",
+      "reading": "おふろ",
+      "op": "set",
+      "tags": ["place", "object"],
+      "reason": "Polite bath noun absent from WN-JA"
+    },
+    {
+      "word": "ふろ",
+      "reading": "ふろ",
+      "op": "set",
+      "tags": ["place", "object"],
+      "reason": "Kana bath noun absent from WN-JA"
+    },
+    {
+      "word": "かぎ",
+      "reading": "かぎ",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Kana object noun absent from WN-JA"
+    },
+    {
+      "word": "かばん",
+      "reading": "かばん",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Kana object noun absent from WN-JA"
+    },
+    {
+      "word": "ズボン",
+      "reading": "ズボン",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Lower-body clothing object absent from WN-JA"
+    },
+    {
+      "word": "ちゃわん",
+      "reading": "ちゃわん",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Kana object noun absent from WN-JA"
+    },
+    {
+      "word": "ボールペン",
+      "reading": "ボールペン",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Loanword object absent from WN-JA"
+    },
+    {
+      "word": "ラジカセ",
+      "reading": "ラジカセ",
+      "op": "set",
+      "tags": ["object"],
+      "reason": "Loanword object absent from WN-JA"
+    },
+    {
+      "word": "漢字",
+      "reading": "かんじ",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Absent from WN-JA"
+    },
+    {
+      "word": "せっけん",
+      "reading": "せっけん",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "OpenJLPT meaning 'economy' absent from WN-JA"
+    },
+    {
+      "word": "たて",
+      "reading": "たて",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Dimension noun absent from WN-JA"
+    },
+    {
+      "word": "次",
+      "reading": "つぎ",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Order noun absent from WN-JA"
+    },
+    {
+      "word": "二十歳",
+      "reading": "はたち",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Age noun absent from WN-JA"
+    },
+    {
+      "word": "八",
+      "reading": "はち",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Number absent from WN-JA"
+    },
+    {
+      "word": "一つ",
+      "reading": "ひとつ",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Counter absent from WN-JA"
+    },
+    {
+      "word": "ほんとう",
+      "reading": "ほんとう",
+      "op": "set",
+      "tags": ["abstract"],
+      "reason": "Kana abstract noun absent from WN-JA"
+    },
+    {
+      "word": "これ",
+      "reading": "これ",
+      "op": "set",
+      "tags": ["inanimate"],
+      "reason": "Demonstrative inanimate pronoun absent from WN-JA"
+    },
+    {
+      "word": "どれ",
+      "reading": "どれ",
+      "op": "set",
+      "tags": ["inanimate"],
+      "reason": "Interrogative inanimate pronoun absent from WN-JA"
+    },
+    {
+      "word": "何",
+      "reading": "なん",
+      "op": "set",
+      "tags": ["inanimate"],
+      "reason": "Interrogative inanimate pronoun absent from WN-JA"
+    }
+  ]
+}

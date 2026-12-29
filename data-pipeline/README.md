@@ -65,6 +65,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 - [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT & WordNet fetchers, WN-JA semantic tagger, expander, pool builders, validator, and loader.
 - [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet concept anchors to LuckyBenkyou semantic tags.
+- [`config/semantic_overrides.json`](config/semantic_overrides.json): Temporary overrides and sense splits for nouns missing or conflicting in WordNet.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
@@ -73,7 +74,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Main Features
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
-- Tags nouns offline using Japanese WordNet and validates tags against `spec/`.
+- Tags nouns offline using Japanese WordNet, applies temporary overrides and sense splits, and validates against `spec/`.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
 - Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
@@ -82,8 +83,6 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Split nouns with conflicting animacy (for example, `魚` as animal vs food) into separate sense entries.
-- Add temporary deterministic `semantic_overrides.json` for nouns missing from WN-JA or needing manual overrides.
 - Add cross-slot verb collocation filtering and `allow_nesting` guardrails before rewriting N5 templates.
 
 ### Later
