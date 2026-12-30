@@ -13,12 +13,12 @@ from luckybenkyou_pipeline.load.postgres import (
     prune_retired_versions,
 )
 from luckybenkyou_pipeline.process.build import build_dataset
-from luckybenkyou_pipeline.process.semantic import FixtureLookup
-from luckybenkyou_pipeline.process.semantic_overrides import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
     SplitOverride,
     SplitSense,
     overrides_from_models,
 )
+from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
 from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 from luckybenkyou_pipeline.spec import load_spec
 
@@ -110,7 +110,7 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
             assert row is not None
             assert (row[0], row[1]) == ("staging", "integration-fixture-v1")
             assert row[2]["semantic"]["source"] == "fixture"
-            assert row[2]["semantic"]["overrides_sha256"] == overrides.sha256
+            assert row[2]["semantic"]["noun_overrides_sha256"] == overrides.sha256
             assert row[2]["semantic"]["report"]["split_nouns"] == 1
 
             vocab_count = conn.execute(

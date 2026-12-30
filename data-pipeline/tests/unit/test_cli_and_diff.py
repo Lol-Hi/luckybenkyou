@@ -136,7 +136,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from luckybenkyou_pipeline.process.semantic import FixtureLookup
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
     from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 
     raw_dir = tmp_path / "data" / "raw"
@@ -204,7 +204,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
             str(tmp_path / "data"),
             "--spec-dir",
             str(REPO_ROOT / "spec"),
-            "--overrides-path",
+            "--noun-overrides-path",
             str(overrides_path),
         ],
     )
@@ -217,8 +217,8 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     )
     assert loaded.semantic is not None
     assert loaded.semantic["source"] == "fixture"
-    assert loaded.semantic["override_count"] == 2
-    assert len(loaded.semantic["overrides_sha256"]) == 64
+    assert loaded.semantic["noun_override_count"] == 2
+    assert len(loaded.semantic["noun_overrides_sha256"]) == 64
     assert loaded.semantic["report"]["tagged_nouns"] >= 1
     assert loaded.semantic["report"]["overridden_nouns"] == 1
     assert loaded.semantic["report"]["unmatched_overrides"] == 1
@@ -244,7 +244,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
             str(tmp_path / "data"),
             "--spec-dir",
             str(REPO_ROOT / "spec"),
-            "--overrides-path",
+            "--noun-overrides-path",
             str(bad_overrides),
         ],
     )

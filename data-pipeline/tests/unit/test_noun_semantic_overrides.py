@@ -5,16 +5,16 @@ import pytest
 from pydantic import ValidationError
 
 from luckybenkyou_pipeline.models.vocab import NounRecord, VerbRecord
-from luckybenkyou_pipeline.process.semantic import FixtureLookup, tag_nouns
-from luckybenkyou_pipeline.process.semantic_overrides import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
     AddOverride,
     RemoveOverride,
     SetOverride,
     SplitOverride,
     SplitSense,
-    load_semantic_overrides,
+    load_noun_semantic_overrides,
     overrides_from_models,
 )
+from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup, tag_nouns
 from luckybenkyou_pipeline.spec import load_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -65,13 +65,13 @@ def test_load_semantic_overrides_valid_file_and_sha256(tmp_path: Path) -> None:
     raw_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
     path.write_bytes(raw_bytes)
 
-    loaded = load_semantic_overrides(path, spec)
+    loaded = load_noun_semantic_overrides(path, spec)
     assert len(loaded.overrides) == 4
     assert loaded.path == path
     assert len(loaded.sha256) == 64
 
     # Identical content produces identical hash
-    loaded_again = load_semantic_overrides(path, spec)
+    loaded_again = load_noun_semantic_overrides(path, spec)
     assert loaded_again.sha256 == loaded.sha256
 
 
@@ -120,7 +120,7 @@ def test_load_semantic_overrides_rejects_invalid_tags_and_animacy(
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match=match):
-        load_semantic_overrides(path, spec)
+        load_noun_semantic_overrides(path, spec)
 
 
 def test_load_semantic_overrides_rejects_malformed_models(tmp_path: Path) -> None:
@@ -196,7 +196,7 @@ def test_load_semantic_overrides_rejects_malformed_models(tmp_path: Path) -> Non
         encoding="utf-8",
     )
     with pytest.raises(ValidationError):
-        load_semantic_overrides(bad_path, spec)
+        load_noun_semantic_overrides(bad_path, spec)
 
     assert RemoveOverride(word="x", reading="y", op="remove", tags=["person"]).op == "remove"
 
@@ -361,10 +361,10 @@ def test_japanese_animacy_edge_cases_fixture_plant_robot_ghost() -> None:
 
 
 def test_checked_in_semantic_overrides_file_validates_against_spec() -> None:
-    from luckybenkyou_pipeline.process.semantic_overrides import default_overrides_path
+    from luckybenkyou_pipeline.process.noun_semantic_overrides import default_noun_overrides_path
 
     spec = load_spec(REPO_ROOT / "spec")
-    loaded = load_semantic_overrides(default_overrides_path(), spec)
+    loaded = load_noun_semantic_overrides(default_noun_overrides_path(), spec)
     assert len(loaded.overrides) >= 85
 
 

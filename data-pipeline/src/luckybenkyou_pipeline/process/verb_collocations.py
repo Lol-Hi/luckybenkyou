@@ -20,7 +20,7 @@ from luckybenkyou_pipeline.fetch.wordnet import (
     wn_data_dir,
 )
 from luckybenkyou_pipeline.models.vocab import VerbRecord, VocabRecord
-from luckybenkyou_pipeline.process.semantic import MissingWordNetError
+from luckybenkyou_pipeline.process.noun_semantics import MissingWordNetError
 from luckybenkyou_pipeline.process.verb_collocation_overrides import VerbOverrideTable
 from luckybenkyou_pipeline.spec import LoadedSpec
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
 from luckybenkyou_pipeline.process.build import build_dataset
-from luckybenkyou_pipeline.process.semantic import FixtureLookup
+from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
 from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 from luckybenkyou_pipeline.spec import load_spec
 from luckybenkyou_pipeline.validate.validator import validate_filled_output

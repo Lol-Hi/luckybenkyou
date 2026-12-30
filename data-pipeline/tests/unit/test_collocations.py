@@ -10,7 +10,7 @@ from luckybenkyou_pipeline.models.vocab import NounRecord, VerbRecord
 from luckybenkyou_pipeline.process.build import build_dataset
 from luckybenkyou_pipeline.process.collocations import intersect_semantic_tags
 from luckybenkyou_pipeline.process.expand import expand_templates
-from luckybenkyou_pipeline.process.semantic import FixtureLookup
+from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
 from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 from luckybenkyou_pipeline.spec import load_spec
 from luckybenkyou_pipeline.validate.validator import ValidationIssueError

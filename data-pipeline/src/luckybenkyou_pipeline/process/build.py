@@ -26,8 +26,12 @@ from luckybenkyou_pipeline.process.collocations import (
 )
 from luckybenkyou_pipeline.process.expand import expand_templates
 from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
-from luckybenkyou_pipeline.process.semantic import SemanticLookup, TaggingReport, tag_nouns
-from luckybenkyou_pipeline.process.semantic_overrides import LoadedSemanticOverrides
+from luckybenkyou_pipeline.process.noun_semantic_overrides import LoadedSemanticOverrides
+from luckybenkyou_pipeline.process.noun_semantics import (
+    SemanticLookup,
+    TaggingReport,
+    tag_nouns,
+)
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
 from luckybenkyou_pipeline.process.verb_collocation_overrides import (
     VerbOverrideTable,
@@ -158,8 +162,8 @@ def build_dataset(
         vocab, tagging_report = tag_nouns(vocab, tagger, spec, overrides=overrides)
         semantic_meta = {**tagger.provenance(), "report": tagging_report.summary()}
         if overrides is not None:
-            semantic_meta["overrides_sha256"] = overrides.sha256
-            semantic_meta["override_count"] = len(overrides.overrides)
+            semantic_meta["noun_overrides_sha256"] = overrides.sha256
+            semantic_meta["noun_override_count"] = len(overrides.overrides)
         if verb_lookup is not None or verb_overrides is not None:
             eff_lookup = verb_lookup or FixtureVerbLookup({})
             eff_overrides = verb_overrides or verb_overrides_from_models([], spec)

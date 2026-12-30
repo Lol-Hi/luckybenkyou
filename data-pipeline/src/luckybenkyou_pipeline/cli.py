@@ -21,15 +21,15 @@ from luckybenkyou_pipeline.load.postgres import (
 from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.build import BuildArtifact, build_dataset
-from luckybenkyou_pipeline.process.semantic import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
+    LoadedSemanticOverrides,
+    default_noun_overrides_path,
+    load_noun_semantic_overrides,
+)
+from luckybenkyou_pipeline.process.noun_semantics import (
     MissingWordNetError,
     SemanticLookup,
     WnJaLookup,
-)
-from luckybenkyou_pipeline.process.semantic_overrides import (
-    LoadedSemanticOverrides,
-    default_overrides_path,
-    load_semantic_overrides,
 )
 from luckybenkyou_pipeline.process.verb_collocation_overrides import (
     VerbOverrideTable,
@@ -196,16 +196,16 @@ def _build_default_tagger(data_dir: Path, spec: LoadedSpec) -> SemanticLookup:
         ) from exc
 
 
-def _load_overrides_or_fail(
-    overrides_path: Path | None,
+def _load_noun_overrides_or_fail(
+    noun_overrides_path: Path | None,
     spec: LoadedSpec,
 ) -> LoadedSemanticOverrides:
-    """Load semantic overrides from disk or raise a CLI-friendly validation error."""
-    resolved = overrides_path or default_overrides_path()
+    """Load noun semantic overrides from disk or raise a CLI-friendly validation error."""
+    resolved = noun_overrides_path or default_noun_overrides_path()
     try:
-        return load_semantic_overrides(resolved, spec)
+        return load_noun_semantic_overrides(resolved, spec)
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"Invalid semantic overrides at {resolved}: {exc}") from exc
+        raise typer.BadParameter(f"Invalid noun semantic overrides at {resolved}: {exc}") from exc
 
 
 def _build_default_verb_lookup(data_dir: Path, spec: LoadedSpec) -> VerbCollocationLookup:
@@ -307,9 +307,9 @@ def cmd_build(
         bool,
         typer.Option("--skip-semantic", help="Skip offline WN-JA semantic tagging"),
     ] = False,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
     ] = None,
     verb_overrides_path: Annotated[
         Path | None,
@@ -332,7 +332,7 @@ def cmd_build(
         verb_overrides: VerbOverrideTable | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_overrides_or_fail(overrides_path, spec)
+        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
         verb_lookup = _build_default_verb_lookup(resolved_data, spec)
         verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
 
@@ -369,9 +369,9 @@ def cmd_validate(
     spec_dir: Annotated[
         Path | None, typer.Option("--spec-dir", help="Shared spec directory")
     ] = None,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
     ] = None,
     verb_overrides_path: Annotated[
         Path | None,
@@ -384,7 +384,7 @@ def cmd_validate(
     resolved_spec = spec_dir or default_spec_dir()
 
     spec = load_spec(resolved_spec)
-    _load_overrides_or_fail(overrides_path, spec)
+    _load_noun_overrides_or_fail(noun_overrides_path, spec)
     verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
     templates, _ = load_and_validate_templates(resolved_templates, spec)
 
@@ -528,9 +528,9 @@ def cmd_all(
         bool,
         typer.Option("--skip-semantic", help="Skip WordNet fetch and offline semantic tagging"),
     ] = False,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
     ] = None,
     verb_overrides_path: Annotated[
         Path | None,
@@ -563,7 +563,7 @@ def cmd_all(
         verb_overrides: VerbOverrideTable | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_overrides_or_fail(overrides_path, spec)
+        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
         verb_lookup = _build_default_verb_lookup(resolved_data, spec)
         verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
     artifact = build_dataset(

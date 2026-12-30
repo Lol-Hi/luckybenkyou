@@ -23,7 +23,7 @@ uv run pipeline fetch --levels N5
 # 2. Normalize vocab, tag nouns/verbs via WN-JA, expand templates, compute pools/collocations/siblings, validate
 uv run pipeline build --levels N5
 # (Pass --skip-semantic for offline non-semantic runs without WordNet;
-#  pass --verb-overrides-path to override config/verb_collocation_overrides.json)
+#  pass --noun-overrides-path or --verb-overrides-path to override defaults)
 
 # 3. Validate templates and built artifacts against spec/
 uv run pipeline validate
@@ -65,8 +65,8 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## High-Level Architecture
 
 - [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT & WordNet fetchers, WN-JA semantic tagger, expander, pool builders, validator, and loader.
-- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet noun concept anchors to LuckyBenkyou semantic tags.
-- [`config/semantic_overrides.json`](config/semantic_overrides.json): Temporary overrides and sense splits for nouns missing or conflicting in WordNet.
+- [`config/wn_noun_anchor_map.json`](config/wn_noun_anchor_map.json): Maps WordNet noun concept anchors to LuckyBenkyou semantic tags.
+- [`config/noun_semantic_overrides.json`](config/noun_semantic_overrides.json): Temporary overrides and sense splits for nouns missing or conflicting in WordNet.
 - [`config/wn_verb_anchor_map.json`](config/wn_verb_anchor_map.json): Maps WordNet verb concept anchors to argument collocation tags.
 - [`config/verb_collocation_overrides.json`](config/verb_collocation_overrides.json): Temporary overrides, feature filters, and sense splits for verb collocations.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
