@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "oewn_lexicon": "oewn:2025",
+  "anchors": {
+    "oewn-01170802-v": {
+      "object": ["food"]
+    },
+    "oewn-01168667-v": {
+      "object": ["food"]
+    },
+    "oewn-01172332-v": {
+      "object": ["drink"]
+    },
+    "oewn-01839438-v": {
+      "destination": ["place"],
+      "transport": ["vehicle"]
+    },
+    "oewn-02009962-v": {
+      "destination": ["place"]
+    },
+    "oewn-01959843-v": {
+      "destination": ["vehicle"],
+      "transport": ["vehicle"]
+    },
+    "oewn-02236972-v": {
+      "target": ["person"],
+      "object": ["object"]
+    },
+    "oewn-02215637-v": {
+      "object": ["object"]
+    },
+    "oewn-02271905-v": {
+      "object": ["object"]
+    },
+    "oewn-01496967-v": {
+      "object": ["object"],
+      "location": ["place"]
+    },
+    "oewn-01535377-v": {
+      "object": ["object"],
+      "location": ["place"]
+    },
+    "oewn-01208838-v": {
+      "object": ["object"]
+    },
+    "oewn-00626756-v": {
+      "object": ["text"]
+    },
+    "oewn-01702148-v": {
+      "object": ["text"]
+    },
+    "oewn-00995046-v": {
+      "object": ["text"]
+    },
+    "oewn-00744289-v": {
+      "target": ["person"]
+    },
+    "oewn-00742582-v": {
+      "target": ["person"]
+    },
+    "oewn-02026953-v": {
+      "target": ["person"]
+    },
+    "oewn-02492581-v": {
+      "target": ["person"]
+    },
+    "oewn-01728928-v": {
+      "object": ["instrument"]
+    },
+    "oewn-02655932-v": {
+      "location": ["place"]
+    },
+    "oewn-02154940-v": {
+      "object": ["object"]
+    },
+    "oewn-02155378-v": {
+      "object": ["object"]
+    },
+    "oewn-00599310-v": {
+      "object": ["abstract"]
+    },
+    "oewn-01620211-v": {
+      "object": ["object"]
+    }
+  }
+}

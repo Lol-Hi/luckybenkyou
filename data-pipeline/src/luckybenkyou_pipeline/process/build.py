@@ -20,16 +20,31 @@ from luckybenkyou_pipeline.models.template import (
     VerbSlot,
 )
 from luckybenkyou_pipeline.models.vocab import VocabRecord
+from luckybenkyou_pipeline.process.collocations import (
+    extract_collocated_slot_meta,
+    populate_collocations,
+)
 from luckybenkyou_pipeline.process.expand import expand_templates
 from luckybenkyou_pipeline.process.grammar_pools import populate_grammar_pools
 from luckybenkyou_pipeline.process.semantic import SemanticLookup, TaggingReport, tag_nouns
 from luckybenkyou_pipeline.process.semantic_overrides import LoadedSemanticOverrides
 from luckybenkyou_pipeline.process.siblings import populate_excluded_distractors
+from luckybenkyou_pipeline.process.verb_collocation_overrides import (
+    VerbOverrideTable,
+    verb_overrides_from_models,
+)
+from luckybenkyou_pipeline.process.verb_collocations import (
+    FixtureVerbLookup,
+    VerbCollocationLookup,
+    VerbCollocationTable,
+    resolve_verb_collocations,
+)
 from luckybenkyou_pipeline.process.vocab import normalize_vocab
 from luckybenkyou_pipeline.process.vocab_pools import build_vocab_pools
 from luckybenkyou_pipeline.spec import LoadedSpec
 from luckybenkyou_pipeline.validate.validator import (
     ValidationIssueError,
+    lint_fixed_verb_collocations,
     load_and_validate_templates,
     validate_filled_output,
     validate_vocab,
@@ -106,6 +121,8 @@ def build_dataset(
     openjlpt_ref: str = "unknown",
     tagger: SemanticLookup | None = None,
     overrides: LoadedSemanticOverrides | None = None,
+    verb_lookup: VerbCollocationLookup | None = None,
+    verb_overrides: VerbOverrideTable | None = None,
 ) -> BuildArtifact:
     """Normalize vocab, validate templates, expand forms/pools/candidates/siblings, and validate.
 
@@ -117,25 +134,44 @@ def build_dataset(
         openjlpt_ref: OpenJLPT commit SHA or ref string for provenance.
         tagger: Optional offline semantic tagger applied to normalized nouns.
         overrides: Optional validated semantic overrides and sense splits.
+        verb_lookup: Optional offline verb collocation lookup.
+        verb_overrides: Optional validated verb collocation overrides and splits.
 
     Returns:
         Validated :class:`BuildArtifact` ready for disk serialization or staging load.
 
     Raises:
-        ValueError: If ``overrides`` is provided when ``tagger`` is ``None``.
+        ValueError: If overrides are provided when ``tagger`` is ``None``.
     """
-    if overrides is not None and tagger is None:
-        raise ValueError("overrides cannot be applied when tagger is None")
+    if (
+        overrides is not None or verb_overrides is not None or verb_lookup is not None
+    ) and tagger is None:
+        raise ValueError(
+            "semantic/verb overrides and lookups cannot be applied when tagger is None"
+        )
 
     vocab = normalize_vocab(raw_vocab_entries)
     semantic_meta: dict[str, Any] | None = None
     tagging_report: TaggingReport | None = None
+    collocation_table: VerbCollocationTable | None = None
     if tagger is not None:
         vocab, tagging_report = tag_nouns(vocab, tagger, spec, overrides=overrides)
         semantic_meta = {**tagger.provenance(), "report": tagging_report.summary()}
         if overrides is not None:
             semantic_meta["overrides_sha256"] = overrides.sha256
             semantic_meta["override_count"] = len(overrides.overrides)
+        if verb_lookup is not None or verb_overrides is not None:
+            eff_lookup = verb_lookup or FixtureVerbLookup({})
+            eff_overrides = verb_overrides or verb_overrides_from_models([], spec)
+            vocab, collocation_table, verb_report = resolve_verb_collocations(
+                vocab, eff_lookup, eff_overrides, spec
+            )
+            semantic_meta["verb_anchor_map_sha256"] = eff_lookup.provenance().get(
+                "anchor_map_sha256"
+            )
+            semantic_meta["verb_overrides_sha256"] = eff_overrides.sha256
+            semantic_meta["verb_override_count"] = eff_overrides.count
+            semantic_meta["verb_report"] = verb_report.to_dict()
     validate_vocab(vocab, spec)
 
     templates, raw_templates = load_and_validate_templates(
@@ -143,6 +179,13 @@ def build_dataset(
         spec=spec,
         levels=levels,
     )
+    if collocation_table is not None:
+        lint_fixed_verb_collocations(
+            templates=templates,
+            spec=spec,
+            collocation_table=collocation_table,
+            vocab=vocab,
+        )
 
     try:
         vocab_pools = build_vocab_pools(templates, vocab)
@@ -162,6 +205,18 @@ def build_dataset(
         template_levels,
         tag_closures=spec.semantic_closures,
         no_nesting_slots=no_nesting_slots,
+    )
+    collocated_meta = extract_collocated_slot_meta(templates)
+    forms, vocab_pools, grammar_pools = populate_collocations(
+        forms=forms,
+        vocab=vocab,
+        vocab_pools=vocab_pools,
+        grammar_pools=grammar_pools,
+        collocated_meta=collocated_meta,
+        template_levels=template_levels,
+        no_nesting_slots=no_nesting_slots,
+        collocation_table=collocation_table,
+        spec=spec,
     )
     forms = populate_excluded_distractors(forms)
 

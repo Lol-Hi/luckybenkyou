@@ -63,13 +63,18 @@ flowchart LR
         Vocab["vocab.py"] --> Sem["semantic.py"]
         Over["`semantic_
         overrides.py`"] -.-> Sem
+        Sem --> VerbC["`verb_
+        collocations.
+        py`"]
+        VOver["`verb_colloc_
+        overrides.py`"] -.-> VerbC
     end
 
     Tpl["`templates/
     grammar/`"] --> ValPre["`validate/
     validator.py
     (pre-check)`"]
-    Sem --> ValPre
+    VerbC --> ValPre
 
     subgraph proc_build["process/"]
         Pools["`vocab_
@@ -79,9 +84,12 @@ flowchart LR
         Match -.-> Expand
         Match -.-> Cand["`grammar_
         pools.py`"]
+        Match -.-> Colloc["`collocations.
+        py`"]
         Pools --> Cand
         Expand --> Cand
-        Cand --> Sib["siblings.py"]
+        Cand --> Colloc
+        Colloc --> Sib["siblings.py"]
     end
 
     proc_vocab -.-> proc_build
@@ -92,18 +100,19 @@ flowchart LR
     (post-check)`"]
     Sib --> ValPost
 ```
-*Internal build stages coordinated by `process/build.py`, split around pre-check validation and ending in post-check validation.*
+*Internal build steps coordinated by `process/build.py`, from vocabulary normalization and collocation resolution to post-check validation.*
 
-`build_dataset()` in `process/build.py` runs nine steps in strict order:
+`build_dataset()` in `process/build.py` runs ten steps in strict order:
 1. Normalize raw OpenJLPT entries into typed part-of-speech records ([`process/vocab.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab.py)).
-2. Assign semantic tags to nouns offline using Japanese WordNet and temporary overrides, splitting dual-animacy nouns into separate senses and leaving remaining ambiguous nouns untagged ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py), [`process/semantic_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic_overrides.py)).
-3. Check normalized vocabulary against `spec/` vocabulary schemas, supported conjugation classes, and semantic tag rules ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-4. Load hand-authored templates, validate them against `spec/`, and filter by requested JLPT levels ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
-5. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), evaluating role and semantic filters through the shared matcher ([`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py)).
-6. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
-7. Group compatible nested grammar forms into grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), skipping slots with `allow_nesting: false` and keeping child forms at or below the enclosing template's JLPT level.
-8. Detect sibling particle alternatives to exclude from wrong quiz choices ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)).
-9. Validate the complete assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+2. Assign semantic tags to nouns offline using Japanese WordNet and temporary overrides, splitting dual-animacy nouns into separate senses ([`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py), [`process/semantic_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic_overrides.py)).
+3. Resolve verb-argument collocations offline from WordNet verb anchors and overrides, expanding split verbs into separate senses ([`process/verb_collocations.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/verb_collocations.py), [`process/verb_collocation_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/verb_collocation_overrides.py)).
+4. Check normalized vocabulary against `spec/` vocabulary schemas, supported conjugation classes, and semantic tag rules ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+5. Load hand-authored templates, validate them against `spec/`, filter by requested JLPT levels, and lint fixed-verb collocations ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
+6. Group eligible vocabulary IDs into shared vocab candidate pools ([`process/vocab_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/vocab_pools.py)), skipping collocated noun slots.
+7. Expand compact grammar templates into concrete form variants with standard feature bundles ([`process/expand.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/expand.py)).
+8. Group compatible nested grammar forms into grammar candidate pools ([`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py)) via [`process/matching.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/matching.py), skipping slots with `allow_nesting: false` and collocated noun slots.
+9. Pre-compute narrowed vocab and grammar pools per driver verb for collocated noun slots, narrow driver verb pools, and prune unreachable pools ([`process/collocations.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/collocations.py)).
+10. Detect sibling particle alternatives ([`process/siblings.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/siblings.py)) and validate the assembled dataset against `spec/` output contracts ([`validate/validator.py`](../../data-pipeline/src/luckybenkyou_pipeline/validate/validator.py)).
 
 The orchestrator returns a `BuildArtifact`—a single validated package containing vocabulary, expanded grammar, raw templates, and version hashes. Passing this package to the Postgres loader or saving it locally as JSON lets validation and loading run as separate commands.
 
@@ -463,3 +472,4 @@ For exact run commands, see [Testing & Verification in README.md](../../data-pip
 | `DP-10` | Fetch WordNet dictionaries and tag nouns semantically offline | [`fetch/wordnet.py`](../../data-pipeline/src/luckybenkyou_pipeline/fetch/wordnet.py), [`process/semantic.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic.py) | #63 |
 | `DP-11` | Apply temporary semantic overrides and split dual-animacy nouns | [`process/semantic_overrides.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/semantic_overrides.py), [`config/semantic_overrides.json`](../../data-pipeline/config/semantic_overrides.json) | #64 |
 | `DP-12` | Skip nested grammar pool assignment when `allow_nesting` is `false` | [`models/template.py`](../../data-pipeline/src/luckybenkyou_pipeline/models/template.py), [`process/grammar_pools.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/grammar_pools.py) | #46 |
+| `DP-13` | Resolve verb collocations offline, lint fixed-verb templates, and pre-compute narrowed pools | [`process/verb_collocations.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/verb_collocations.py), [`process/collocations.py`](../../data-pipeline/src/luckybenkyou_pipeline/process/collocations.py), [`load/postgres.py`](../../data-pipeline/src/luckybenkyou_pipeline/load/postgres.py) | #65 |

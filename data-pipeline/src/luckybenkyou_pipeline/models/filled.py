@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from luckybenkyou_pipeline.models.vocab import InflectableRole, JLPTLevel
 
@@ -72,6 +72,30 @@ class InlineLexeme(BaseModel):
     role: InflectableRole
 
 
+class CollocationPoolRef(BaseModel):
+    """Narrowed vocab and/or grammar pool reference for a single driver verb."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vocab_pool_id: str | None = Field(default=None, min_length=1)
+    grammar_pool_id: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def _validate_non_empty_ref(self) -> CollocationPoolRef:
+        if self.vocab_pool_id is None and self.grammar_pool_id is None:
+            raise ValueError("CollocationPoolRef requires vocab_pool_id or grammar_pool_id")
+        return self
+
+
+class SlotCollocations(BaseModel):
+    """Per-driver-verb narrowed pool mapping attached to a collocated NounSlot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    driver_slot: str = Field(pattern=r"^[a-z0-9_]+$")
+    by_vocab_id: dict[str, CollocationPoolRef] = Field(min_length=1)
+
+
 class ExpandedSlot(BaseModel):
     """Single expanded slot inside an ExpandedGrammarForm.
 
@@ -80,6 +104,7 @@ class ExpandedSlot(BaseModel):
         role: Grammatical role of the slot.
         vocab_pool_id: Vocab candidate pool ID for inflectable slots.
         grammar_pool_id: Shared grammar candidate pool ID valid to fill this slot.
+        collocations: Per-driver-verb narrowed pool map for collocated noun slots.
         surface: Fixed surface text for ``Particle`` or ``Fixed`` surface slots.
         reading: Kana reading for ``Particle`` or ``Fixed`` surface slots.
         lexeme_id: Referenced vocab ID for ``Fixed`` lexeme slots found in vocab.
@@ -97,6 +122,7 @@ class ExpandedSlot(BaseModel):
     role: SlotRole
     vocab_pool_id: str | None = Field(default=None, min_length=1)
     grammar_pool_id: str | None = Field(default=None, min_length=1)
+    collocations: SlotCollocations | None = None
     surface: str | None = Field(default=None, min_length=1)
     reading: str | None = Field(default=None, min_length=1)
     lexeme_id: str | None = Field(default=None, min_length=1)
@@ -106,6 +132,16 @@ class ExpandedSlot(BaseModel):
     alias: str | None = Field(default=None, min_length=1)
     quiz: list[QuizType] = Field(default_factory=list)
     excluded_distractors: list[str] | None = None
+
+    @model_validator(mode="after")
+    def _validate_collocations_no_direct_pools(self) -> ExpandedSlot:
+        if self.collocations is not None and (
+            self.vocab_pool_id is not None or self.grammar_pool_id is not None
+        ):
+            raise ValueError(
+                "ExpandedSlot with collocations must have null vocab_pool_id and grammar_pool_id"
+            )
+        return self
 
 
 class ExpandedResult(BaseModel):

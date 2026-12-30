@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "overrides": [
+    {
+      "word": "ある",
+      "reading": "ある",
+      "op": "set",
+      "collocations": {
+        "subject": ["inanimate"],
+        "location": ["place"]
+      },
+      "note": "Inanimate existence/possession verb"
+    },
+    {
+      "word": "いる",
+      "reading": "いる",
+      "jmdict_id": 1577980,
+      "op": "set",
+      "collocations": {
+        "subject": ["animate"],
+        "location": ["place"]
+      },
+      "note": "Animate existence/possession verb (distinct from 要る 1546640)"
+    },
+    {
+      "word": "行く",
+      "reading": "いく",
+      "op": "set",
+      "collocations": {
+        "destination": ["place"],
+        "transport": ["vehicle"]
+      },
+      "note": "Motion verb taking place destination and vehicle transport"
+    },
+    {
+      "word": "来る",
+      "reading": "くる",
+      "op": "set",
+      "collocations": {
+        "destination": ["place"],
+        "transport": ["vehicle"]
+      },
+      "note": "Motion verb taking place destination and vehicle transport"
+    },
+    {
+      "word": "帰る",
+      "reading": "かえる",
+      "op": "set",
+      "collocations": {
+        "destination": ["place"],
+        "transport": ["vehicle"]
+      },
+      "note": "Return motion verb taking place destination and vehicle transport"
+    },
+    {
+      "word": "着る",
+      "reading": "きる",
+      "op": "set",
+      "collocations": {
+        "object": ["upper_wear"]
+      },
+      "note": "Put on upper-body clothing"
+    },
+    {
+      "word": "はく",
+      "reading": "はく",
+      "op": "set",
+      "collocations": {
+        "object": ["footwear"]
+      },
+      "note": "Put on footwear in N5 core vocabulary"
+    },
+    {
+      "word": "脱ぐ",
+      "reading": "ぬぐ",
+      "op": "set",
+      "collocations": {
+        "object": ["upper_wear", "footwear"]
+      },
+      "note": "Take off clothing or footwear"
+    },
+    {
+      "word": "弾く",
+      "reading": "ひく",
+      "op": "set",
+      "collocations": {
+        "object": ["instrument"]
+      },
+      "note": "Play a stringed/keyboard musical instrument"
+    },
+    {
+      "word": "乗る",
+      "reading": "のる",
+      "op": "set",
+      "collocations": {
+        "destination": ["vehicle"],
+        "transport": ["vehicle"]
+      },
+      "note": "Board/ride a vehicle"
+    },
+    {
+      "word": "降りる",
+      "reading": "おりる",
+      "op": "set",
+      "collocations": {
+        "object": ["vehicle"]
+      },
+      "note": "Get off a vehicle"
+    },
+    {
+      "word": "読む",
+      "reading": "よむ",
+      "op": "set",
+      "collocations": {
+        "object": ["text"]
+      },
+      "note": "Read written text"
+    },
+    {
+      "word": "書く",
+      "reading": "かく",
+      "op": "set",
+      "collocations": {
+        "object": ["text"]
+      },
+      "note": "Write text"
+    },
+    {
+      "word": "食べる",
+      "reading": "たべる",
+      "op": "set",
+      "collocations": {
+        "object": ["food"]
+      },
+      "note": "Eat solid food"
+    },
+    {
+      "word": "飲む",
+      "reading": "のむ",
+      "op": "set",
+      "collocations": {
+        "object": ["drink"]
+      },
+      "note": "Drink liquid"
+    },
+    {
+      "word": "料理する",
+      "reading": "りょうりする",
+      "op": "set",
+      "collocations": {
+        "object": ["food"]
+      },
+      "note": "Cook food"
+    },
+    {
+      "word": "勉強する",
+      "reading": "べんきょうする",
+      "op": "set",
+      "collocations": {
+        "object": ["abstract"]
+      },
+      "note": "Study an abstract subject"
+    },
+    {
+      "word": "会う",
+      "reading": "あう",
+      "op": "set",
+      "collocations": {
+        "target": ["person"],
+        "location": ["place"]
+      },
+      "note": "Meet a person at a place"
+    },
+    {
+      "word": "住む",
+      "reading": "すむ",
+      "op": "set",
+      "collocations": {
+        "location": ["place"]
+      },
+      "note": "Reside in a place"
+    },
+    {
+      "word": "かける",
+      "reading": "かける",
+      "op": "set",
+      "collocations": {
+        "target": ["person"]
+      },
+      "note": "N5 entry is 'to call by phone' (person target)"
+    },
+    {
+      "word": "買う",
+      "reading": "かう",
+      "op": "set",
+      "collocations": {
+        "object": ["object"],
+        "location": ["place"]
+      },
+      "note": "Buy a concrete object at a place"
+    },
+    {
+      "word": "使う",
+      "reading": "つかう",
+      "op": "set",
+      "collocations": {
+        "object": ["object"]
+      },
+      "note": "Use a concrete object"
+    },
+    {
+      "word": "見る",
+      "reading": "みる",
+      "op": "set",
+      "collocations": {
+        "object": ["object"]
+      },
+      "note": "Look at or watch an object"
+    },
+    {
+      "word": "聞く",
+      "reading": "きく",
+      "op": "set",
+      "collocations": {
+        "object": ["abstract"],
+        "target": ["person"]
+      },
+      "note": "Listen to audio/abstract content or ask a person"
+    },
+    {
+      "word": "話す",
+      "reading": "はなす",
+      "op": "set",
+      "collocations": {
+        "target": ["person"],
+        "object": ["abstract"]
+      },
+      "note": "Speak with a person or speak a language/topic"
+    },
+    {
+      "word": "教える",
+      "reading": "おしえる",
+      "op": "set",
+      "collocations": {
+        "target": ["person"],
+        "object": ["abstract"]
+      },
+      "note": "Teach an abstract subject to a person"
+    },
+    {
+      "word": "待つ",
+      "reading": "まつ",
+      "op": "set",
+      "collocations": {
+        "target": ["person"],
+        "object": ["person", "vehicle"],
+        "location": ["place"]
+      },
+      "note": "Wait for a person or vehicle at a place"
+    },
+    {
+      "word": "遊ぶ",
+      "reading": "あそぶ",
+      "op": "set",
+      "collocations": {
+        "location": ["place"]
+      },
+      "note": "Play or hang out at a place"
+    },
+    {
+      "word": "働く",
+      "reading": "はたらく",
+      "op": "set",
+      "collocations": {
+        "location": ["place"]
+      },
+      "note": "Work at a place"
+    },
+    {
+      "word": "泳ぐ",
+      "reading": "およぐ",
+      "op": "set",
+      "collocations": {
+        "location": ["place"]
+      },
+      "note": "Swim at a place"
+    },
+    {
+      "word": "散歩する",
+      "reading": "さんぽする",
+      "op": "set",
+      "collocations": {
+        "location": ["place"]
+      },
+      "note": "Stroll at a place"
+    }
+  ]
+}

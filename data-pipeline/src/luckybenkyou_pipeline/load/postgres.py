@@ -65,8 +65,16 @@ _INSERT_SLOTS_SQL: LiteralString = """
     INSERT INTO content.grammar_slots (
         dataset_version, form_id, position, slot_id, role, surface, reading,
         lexeme_id, lexeme_inline, vocab_pool_id, grammar_pool_id,
-        alias, features, bundle_id, quiz_types, excluded_distractors
-    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        collocates_with_slot, alias, features, bundle_id, quiz_types,
+        excluded_distractors
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
+_INSERT_SLOT_COLLOCATION_POOLS_SQL: LiteralString = """
+    INSERT INTO content.slot_collocation_pools (
+        dataset_version, form_id, slot_id, driver_vocab_id,
+        vocab_pool_id, grammar_pool_id
+    ) VALUES (%s, %s, %s, %s, %s, %s)
 """
 
 _CONTENT_TABLE_INSERTS: tuple[tuple[str, LiteralString], ...] = (
@@ -78,6 +86,7 @@ _CONTENT_TABLE_INSERTS: tuple[tuple[str, LiteralString], ...] = (
     ("grammar_candidate_pools", _INSERT_GRAMMAR_POOLS_SQL),
     ("grammar_pool_members", _INSERT_GRAMMAR_POOL_MEMBERS_SQL),
     ("grammar_slots", _INSERT_SLOTS_SQL),
+    ("slot_collocation_pools", _INSERT_SLOT_COLLOCATION_POOLS_SQL),
 )
 
 CONTENT_TABLES: tuple[str, ...] = tuple(table_name for table_name, _ in _CONTENT_TABLE_INSERTS)
@@ -185,6 +194,7 @@ def _build_slot_rows(
                     Jsonb(slot.lexeme.model_dump()) if slot.lexeme is not None else None,
                     slot.vocab_pool_id,
                     slot.grammar_pool_id,
+                    slot.collocations.driver_slot if slot.collocations is not None else None,
                     slot.alias,
                     Jsonb(slot.features.model_dump(exclude_none=True))
                     if slot.features is not None
@@ -197,6 +207,30 @@ def _build_slot_rows(
                 )
             )
     return slot_rows
+
+
+def _build_slot_collocation_pool_rows(
+    target_version: str,
+    artifact: BuildArtifact,
+) -> list[tuple[Any, ...]]:
+    """Build parameter tuples for slot_collocation_pools."""
+    rows: list[tuple[Any, ...]] = []
+    for form in artifact.filled.forms:
+        for slot in form.slots:
+            if slot.collocations is None:
+                continue
+            for driver_vocab_id, ref in sorted(slot.collocations.by_vocab_id.items()):
+                rows.append(
+                    (
+                        target_version,
+                        form.id,
+                        slot.id,
+                        driver_vocab_id,
+                        ref.vocab_pool_id,
+                        ref.grammar_pool_id,
+                    )
+                )
+    return rows
 
 
 def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _StagedRows:
@@ -246,6 +280,7 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
         for fid in gp.form_ids
     ]
     slot_rows = _build_slot_rows(target_version, artifact)
+    slot_collocation_pool_rows = _build_slot_collocation_pool_rows(target_version, artifact)
 
     return _StagedRows(
         rows_by_table={
@@ -257,6 +292,7 @@ def _prepare_staged_rows(target_version: str, artifact: BuildArtifact) -> _Stage
             "grammar_candidate_pools": grammar_pool_rows,
             "grammar_pool_members": grammar_pool_member_rows,
             "grammar_slots": slot_rows,
+            "slot_collocation_pools": slot_collocation_pool_rows,
         }
     )
 

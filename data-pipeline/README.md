@@ -20,9 +20,10 @@ Run commands with `uv run pipeline ...` (DB commands accept `--db-url` or `PIPEL
 # 1. Fetch OpenJLPT JSON, metadata, and pinned WordNet lexicons into data/
 uv run pipeline fetch --levels N5
 
-# 2. Normalize vocab, tag nouns via WN-JA, expand templates, compute pools/siblings, validate
+# 2. Normalize vocab, tag nouns/verbs via WN-JA, expand templates, compute pools/collocations/siblings, validate
 uv run pipeline build --levels N5
-# (Or pass --skip-semantic for offline non-semantic runs without WordNet)
+# (Pass --skip-semantic for offline non-semantic runs without WordNet;
+#  pass --verb-overrides-path to override config/verb_collocation_overrides.json)
 
 # 3. Validate templates and built artifacts against spec/
 uv run pipeline validate
@@ -64,8 +65,10 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## High-Level Architecture
 
 - [`src/luckybenkyou_pipeline/`](src/luckybenkyou_pipeline/cli.py): CLI, OpenJLPT & WordNet fetchers, WN-JA semantic tagger, expander, pool builders, validator, and loader.
-- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet concept anchors to LuckyBenkyou semantic tags.
+- [`config/wn_anchor_map.json`](config/wn_anchor_map.json): Maps WordNet noun concept anchors to LuckyBenkyou semantic tags.
 - [`config/semantic_overrides.json`](config/semantic_overrides.json): Temporary overrides and sense splits for nouns missing or conflicting in WordNet.
+- [`config/wn_verb_anchor_map.json`](config/wn_verb_anchor_map.json): Maps WordNet verb concept anchors to argument collocation tags.
+- [`config/verb_collocation_overrides.json`](config/verb_collocation_overrides.json): Temporary overrides, feature filters, and sense splits for verb collocations.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
@@ -75,6 +78,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 
 - Fetches OpenJLPT vocabulary with pinned commit SHA metadata and normalizes entries by part of speech.
 - Tags nouns offline using Japanese WordNet, applies temporary overrides and sense splits, and validates against `spec/`.
+- Resolves verb-argument collocations offline, lints fixed-verb templates, and pre-computes narrowed noun pools per driver verb.
 - Expands compact `form`/`forms`/`vary` template aliases into canonical `spec/forms.yaml` feature bundles.
 - Builds symmetric vocabulary and nested grammar candidate pools (`vocab_candidate_pools` and `grammar_candidate_pools`).
 - Detects sibling grammar templates to populate `excluded_distractors` for particle questions.
@@ -83,7 +87,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Add cross-slot verb collocation filtering before rewriting N5 templates.
+- Rewrite N5 grammar templates with semantic tags and verb collocations once `backend/` supports collocation pools.
 
 ### Later
 - Add adjective-noun attribute pairing using WN-JA adjective `attribute` relations.

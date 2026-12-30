@@ -40,6 +40,15 @@ class _FormSpecMixin(BaseModel):
         return self
 
 
+class CollocationSpec(BaseModel):
+    """Verb-argument collocation link declared on a NounSlot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    slot: str = Field(pattern=r"^[a-z0-9_]+$")
+    arg: str = Field(min_length=1)
+
+
 class NounSlot(_FormSpecMixin):
     """Inflectable noun slot constrained by JMdict noun subtypes."""
 
@@ -49,6 +58,7 @@ class NounSlot(_FormSpecMixin):
     role: Literal["Noun"] = "Noun"
     valid_subtypes: list[NounSubtype] = Field(min_length=1)
     semantic_tags: list[str] | None = Field(default=None, min_length=1)
+    collocates_with: CollocationSpec | None = None
     allow_nesting: bool = True
     quiz: list[Literal["form"]] | None = None
 

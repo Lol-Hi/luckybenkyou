@@ -31,6 +31,8 @@ def build_vocab_pools(
     pool_specs: dict[str, VocabPoolSpec] = {}
     for tmpl in templates:
         for slot in tmpl.slots:
+            if isinstance(slot, NounSlot) and slot.collocates_with is not None:
+                continue
             if isinstance(slot, (NounSlot, VerbSlot, AdjectiveSlot, AdverbSlot)):
                 spec = vocab_pool_spec_for_slot(slot)
                 pool_specs.setdefault(spec.vocab_pool_id, spec)

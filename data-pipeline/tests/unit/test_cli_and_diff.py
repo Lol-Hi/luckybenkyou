@@ -137,6 +137,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from luckybenkyou_pipeline.process.semantic import FixtureLookup
+    from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 
     raw_dir = tmp_path / "data" / "raw"
     raw_dir.mkdir(parents=True)
@@ -171,6 +172,11 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
         cli_module,
         "_build_default_tagger",
         lambda data_dir, spec: FixtureLookup({"青": ["inanimate"], "犬": ["animate"]}),
+    )
+    monkeypatch.setattr(
+        cli_module,
+        "_build_default_verb_lookup",
+        lambda data_dir, spec: FixtureVerbLookup({}),
     )
     overrides_path = tmp_path / "overrides.json"
     overrides_path.write_text(
