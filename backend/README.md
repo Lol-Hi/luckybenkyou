@@ -84,7 +84,7 @@ Production runs [`cmd/lambda/`](cmd/lambda/main.go) on AWS Lambda behind a Funct
 - Serves `/v1/health`, `/v1/meta`, and `/v1/quizzes` strictly validated against the OpenAPI v1 contract.
 - Loads `live` `content.*` snapshots into memory and swaps versions atomically without dropping requests.
 - Conjugates verbs, adjectives, nouns, and adverbs at request time with kanji/okurigana furigana splitting.
-- Generates reproducible quizzes from `(dataset_version, form_id, seed)` with nested grammar slot support.
+- Generates reproducible quizzes from `(dataset_version, form_id, seed)` with nested grammar slot and verb collocation support.
 - Builds multiple-choice distractors and typed-mode hints while excluding valid sibling particles.
 
 ## Roadmap

@@ -171,40 +171,22 @@ SELECT
   quiz_types,
   excluded_distractors,
   vocab_pool_id,
-  grammar_pool_id
+  grammar_pool_id,
+  collocates_with_slot
 FROM content.grammar_slots
 WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC
 `
 
-type ListGrammarSlotsByVersionRow struct {
-	DatasetVersion      string      `json:"dataset_version"`
-	FormID              string      `json:"form_id"`
-	Position            int32       `json:"position"`
-	SlotID              string      `json:"slot_id"`
-	Role                string      `json:"role"`
-	Surface             pgtype.Text `json:"surface"`
-	Reading             pgtype.Text `json:"reading"`
-	LexemeID            pgtype.Text `json:"lexeme_id"`
-	LexemeInline        []byte      `json:"lexeme_inline"`
-	Alias               pgtype.Text `json:"alias"`
-	Features            []byte      `json:"features"`
-	BundleID            pgtype.Text `json:"bundle_id"`
-	QuizTypes           []string    `json:"quiz_types"`
-	ExcludedDistractors []string    `json:"excluded_distractors"`
-	VocabPoolID         pgtype.Text `json:"vocab_pool_id"`
-	GrammarPoolID       pgtype.Text `json:"grammar_pool_id"`
-}
-
-func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion string) ([]ListGrammarSlotsByVersionRow, error) {
+func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion string) ([]ContentGrammarSlot, error) {
 	rows, err := q.db.Query(ctx, listGrammarSlotsByVersion, datasetVersion)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListGrammarSlotsByVersionRow{}
+	items := []ContentGrammarSlot{}
 	for rows.Next() {
-		var i ListGrammarSlotsByVersionRow
+		var i ContentGrammarSlot
 		if err := rows.Scan(
 			&i.DatasetVersion,
 			&i.FormID,
@@ -222,6 +204,7 @@ func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion 
 			&i.ExcludedDistractors,
 			&i.VocabPoolID,
 			&i.GrammarPoolID,
+			&i.CollocatesWithSlot,
 		); err != nil {
 			return nil, err
 		}
@@ -264,6 +247,46 @@ func (q *Queries) ListGrammarTemplatesByVersion(ctx context.Context, datasetVers
 			&i.Topics,
 			&i.Description,
 			&i.Source,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSlotCollocationPoolsByVersion = `-- name: ListSlotCollocationPoolsByVersion :many
+SELECT
+  dataset_version,
+  form_id,
+  slot_id,
+  driver_vocab_id,
+  vocab_pool_id,
+  grammar_pool_id
+FROM content.slot_collocation_pools
+WHERE dataset_version = $1
+ORDER BY form_id ASC, slot_id ASC, driver_vocab_id ASC
+`
+
+func (q *Queries) ListSlotCollocationPoolsByVersion(ctx context.Context, datasetVersion string) ([]ContentSlotCollocationPool, error) {
+	rows, err := q.db.Query(ctx, listSlotCollocationPoolsByVersion, datasetVersion)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ContentSlotCollocationPool{}
+	for rows.Next() {
+		var i ContentSlotCollocationPool
+		if err := rows.Scan(
+			&i.DatasetVersion,
+			&i.FormID,
+			&i.SlotID,
+			&i.DriverVocabID,
+			&i.VocabPoolID,
+			&i.GrammarPoolID,
 		); err != nil {
 			return nil, err
 		}

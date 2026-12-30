@@ -58,7 +58,7 @@ func testSnapshotForAPI(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "seed-v1", VocabPoolID: "noun[n]", VocabID: "2dacb910b2:noun"},
 			{DatasetVersion: "seed-v1", VocabPoolID: "verb[any]", VocabID: "ada066edfd:verb"},
 		},
-		Slots: []store.ListGrammarSlotsByVersionRow{
+		Slots: []store.ContentGrammarSlot{
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
@@ -464,7 +464,7 @@ func TestCreateQuizHonorsNestingPolicy(t *testing.T) {
 		GrammarPoolMembers: []store.ContentGrammarPoolMember{
 			{DatasetVersion: "nest-v1", GrammarPoolID: "gp-child", CandidateFormID: "child#1"},
 		},
-		Slots: []store.ListGrammarSlotsByVersionRow{
+		Slots: []store.ContentGrammarSlot{
 			{DatasetVersion: "nest-v1", FormID: "parent#1", Position: 0, SlotID: "n1", Role: "Noun", GrammarPoolID: pgtype.Text{String: "gp-child", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "nest-v1", FormID: "parent#1", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "nest-v1", FormID: "child#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},

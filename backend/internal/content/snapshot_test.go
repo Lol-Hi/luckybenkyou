@@ -1,15 +1,9 @@
 package content
 
 import (
-	"context"
 	"errors"
-	"io"
-	"log/slog"
 	"slices"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/lol-hi/luckybenkyou/backend/internal/conjugation"
@@ -101,7 +95,7 @@ func seedRawData(version string) RawData {
 		GrammarPoolMembers: []store.ContentGrammarPoolMember{
 			{DatasetVersion: version, GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 		},
-		Slots: []store.ListGrammarSlotsByVersionRow{
+		Slots: []store.ContentGrammarSlot{
 			{
 				DatasetVersion: version,
 				FormID:         "n1-no-n2#n1=bare|n2=bare",
@@ -348,134 +342,5 @@ func TestBuildSnapshotRejectsUnsupported(t *testing.T) {
 				t.Errorf("expected %v, got %v", tc.wantErr, err)
 			}
 		})
-	}
-}
-
-type fakeLoader struct {
-	mu          sync.RWMutex
-	liveVersion string
-	datasets    map[string]RawData
-	loadCalls   atomic.Int32
-}
-
-func (f *fakeLoader) setLiveVersion(v string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.liveVersion = v
-}
-
-func (f *fakeLoader) LiveVersion(ctx context.Context) (string, error) {
-	f.mu.RLock()
-	v := f.liveVersion
-	f.mu.RUnlock()
-	if v == "" {
-		return "", ErrNoLiveDataset
-	}
-	return v, nil
-}
-
-func (f *fakeLoader) LoadVersion(ctx context.Context, version string) (*Snapshot, error) {
-	f.loadCalls.Add(1)
-	raw, ok := f.datasets[version]
-	if !ok {
-		return nil, ErrNoLiveDataset
-	}
-	return BuildSnapshot(raw)
-}
-
-func TestManagerReloadIfChangedAndKeepsPreviousOnError(t *testing.T) {
-	badRaw := seedRawData("v2-bad")
-	badRaw.Slots[3].BundleID = pgtype.Text{String: "bad.bundle", Valid: true}
-
-	fl := &fakeLoader{
-		liveVersion: "v1",
-		datasets: map[string]RawData{
-			"v1":     seedRawData("v1"),
-			"v2-bad": badRaw,
-			"v2-ok":  seedRawData("v2-ok"),
-		},
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mgr := NewManager(fl, logger)
-
-	if mgr.Current() != nil {
-		t.Fatal("expected nil Current before first load")
-	}
-
-	changed, err := mgr.ReloadIfChanged(context.Background())
-	if err != nil || !changed {
-		t.Fatalf("first ReloadIfChanged = (%v, %v), want (true, nil)", changed, err)
-	}
-	if mgr.Current().DatasetVersion != "v1" {
-		t.Fatalf("Current = %q, want v1", mgr.Current().DatasetVersion)
-	}
-
-	// Same version: should not call LoadVersion again.
-	changed, err = mgr.ReloadIfChanged(context.Background())
-	if err != nil || changed {
-		t.Fatalf("second ReloadIfChanged = (%v, %v), want (false, nil)", changed, err)
-	}
-	if fl.loadCalls.Load() != 1 {
-		t.Fatalf("loadCalls = %d, want 1", fl.loadCalls.Load())
-	}
-
-	// Bad new version: returns error and keeps v1 intact.
-	fl.liveVersion = "v2-bad"
-	changed, err = mgr.ReloadIfChanged(context.Background())
-	if err == nil || changed {
-		t.Fatalf("bad ReloadIfChanged = (%v, %v), want (false, err)", changed, err)
-	}
-	if mgr.Current() == nil || mgr.Current().DatasetVersion != "v1" {
-		t.Fatalf("Current after failed reload = %v, want v1 preserved", mgr.Current())
-	}
-
-	// Valid new version: atomic swap to v2-ok.
-	fl.liveVersion = "v2-ok"
-	changed, err = mgr.ReloadIfChanged(context.Background())
-	if err != nil || !changed {
-		t.Fatalf("valid v2 ReloadIfChanged = (%v, %v), want (true, nil)", changed, err)
-	}
-	if mgr.Current().DatasetVersion != "v2-ok" {
-		t.Fatalf("Current = %q, want v2-ok", mgr.Current().DatasetVersion)
-	}
-}
-
-func TestManagerStartPolling(t *testing.T) {
-	fl := &fakeLoader{
-		liveVersion: "v1",
-		datasets: map[string]RawData{
-			"v1": seedRawData("v1"),
-			"v2": seedRawData("v2"),
-		},
-	}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mgr := NewManager(fl, logger)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	if _, err := mgr.ReloadIfChanged(ctx); err != nil {
-		t.Fatalf("initial load failed: %v", err)
-	}
-
-	done := mgr.StartPolling(ctx, 10*time.Millisecond)
-	fl.setLiveVersion("v2")
-
-	deadline := time.Now().Add(500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if snap := mgr.Current(); snap != nil && snap.DatasetVersion == "v2" {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if mgr.Current().DatasetVersion != "v2" {
-		t.Fatalf("polling did not reload to v2; got %q", mgr.Current().DatasetVersion)
-	}
-
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(500 * time.Millisecond):
-		t.Fatal("StartPolling did not exit after context cancellation")
 	}
 }

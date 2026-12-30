@@ -63,6 +63,11 @@ classDiagram
         +Role: string
         +Bundle: Bundle
         +QuizTypes: []string
+        +CollocatesWithSlot: string
+    }
+    class CollocationPoolRef {
+        +VocabPoolID: string
+        +GrammarPoolID: string
     }
     class VocabPool {
         +ID: string
@@ -95,11 +100,12 @@ classDiagram
     Snapshot "1" --> "*" Template : TemplatesByID
     Snapshot "1" --> "*" Particle : Particles
     Form "1" --> "*" Slot : Slots
+    Slot "1" --> "*" CollocationPoolRef : Collocations
 ```
 *In-memory `Snapshot` domain graph stored inside `content.Manager`.*
 
 - **Pre-indexed lookups (`Snapshot`, `VocabPool`, `GrammarPool`):** Group forms by JLPT level, word pools by ID, and nested grammar pools by `(role, constraints, bundle_id, max_jlpt_level)` so quiz generation needs no runtime scans or database queries.
-- **Validated sentence templates (`Form` & `Slot`):** Store pre-parsed conjugation bundles and quiz eligibility so invalid rules never reach `generator`.
+- **Validated sentence templates (`Form`, `Slot`, `CollocationPoolRef`):** Store pre-parsed conjugation bundles, quiz eligibility, and per-driver-verb collocation pool pointers so invalid rules never reach `generator`.
 - **Omitted fields:** The diagram omits lookup maps (`FormsByLevel`, `FormsByID`), `InlineLexeme`, and leaf metadata fields for readability.
 
 ### Startup & Snapshot Reload Lifecycle
@@ -156,11 +162,17 @@ Environment variables are validated at boot so misconfigured processes fail imme
 #### Loading & Validating from Postgres
 **Purpose:** Reads the `live` dataset from Postgres in read-only transactions and verifies conjugation rule compatibility before `content.Manager` publishes the snapshot.
 
-**Key files:** [`internal/content/loader.go`](../../backend/internal/content/loader.go), [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/store/db.go`](../../backend/internal/store/db.go), [`internal/store/models.go`](../../backend/internal/store/models.go), [`internal/store/content.sql.go`](../../backend/internal/store/content.sql.go)
+**Key files:** [`internal/content/loader.go`](../../backend/internal/content/loader.go), [`internal/content/types.go`](../../backend/internal/content/types.go), [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/validate.go`](../../backend/internal/content/validate.go), [`internal/content/collocations.go`](../../backend/internal/content/collocations.go), [`internal/store/db.go`](../../backend/internal/store/db.go), [`internal/store/models.go`](../../backend/internal/store/models.go), [`internal/store/content.sql.go`](../../backend/internal/store/content.sql.go)
 
-1. **Skip unchanged datasets:** Checking the `live` version ID first avoids reloading all seven tables when nothing changed.
-2. **Read one consistent snapshot:** Reading all seven tables inside one `RepeatableRead` and `ReadOnly` transaction (assuming `DB_ROLE` when set) prevents mixing rows across a live dataset promotion.
+1. **Skip unchanged datasets:** Checking the `live` version ID first avoids reloading all nine versioned content tables (plus `dataset_versions`) when nothing changed.
+2. **Read one consistent snapshot:** Reading all nine content tables inside one `RepeatableRead` and `ReadOnly` transaction (assuming `DB_ROLE` when set) prevents mixing rows across a live dataset promotion.
 3. **Verify rule support before publishing:** Indexing records and checking every slot against `internal/conjugation` rejects incompatible datasets before they can break quiz generation.
+4. **Enforce five collocation invariants before swap:** `BuildSnapshot` checks every collocated slot fail-closed so broken database data never replaces a healthy live snapshot:
+   - **A real driver verb must exist:** Every collocated noun must point to a separate, non-nested verb slot with words in its pool. That guarantees the generator always has a concrete verb to look up matching nouns against.
+   - **Collocated nouns stay restricted:** Every collocated slot must be a noun with no direct word or grammar pool of its own. This stops the generator from falling back to an unfiltered pool and producing odd sentences like `駅を食べる`.
+   - **Every driver verb has an entry:** Every verb in the driver pool must have a matching collocation entry. Whichever verb the generator picks, a matching noun pool always exists.
+   - **Narrowed pools are usable:** Every narrowed word or grammar pool must be non-empty, match the slot's role and JLPT level, and support its target conjugation. Every chosen verb therefore leads to valid, conjugatable nouns or clauses.
+   - **No leftover rows:** Any collocation row pointing to a missing or non-collocated slot is rejected. This stops stale or miswired rows from sitting silently in a live snapshot.
 
 ### Quiz Request Lifecycle
 
@@ -213,16 +225,60 @@ sequenceDiagram
 | `POST /v1/quizzes` | `200` (`id`, `dataset_version`, `mode`, `items`) | `400` (invalid input), `404` (no forms), `500` (internal), `503` (no snapshot) |
 
 #### Quiz Generator
-**Purpose:** Filters matching grammar forms from the active snapshot, seeds a deterministic random generator, and fills sentence slots recursively.
+**Purpose:** Filters matching grammar forms from the active snapshot, seeds a deterministic random generator, and fills sentence slots in dependency order.
 
-**Key files:** [`internal/generator/generator.go`](../../backend/internal/generator/generator.go)
+**Key files:** [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/generator/fill.go`](../../backend/internal/generator/fill.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go)
 
-The generator uses a repeatable seeded `PCG` (Permuted Congruential Generator) so the same dataset and seed always produce the exact same quiz for testing and review.
+The generator splits quiz creation into three parts: selecting eligible grammar forms, filling slots in verb-first dependency order, and enforcing nesting budgets and cycle safety.
 
-1. **Resolve level limits:** `NestingPolicy.ForLevel` supplies the item's `MAX_DEPTH` and `MAX_NESTED_SLOTS` bounds so per-level scaling plugs into one place.
-2. **Filter fillable forms up front:** Keep forms matching the requested level, topics, and quiz types whose minimum nested cost fits within both bounds.
-3. **Sample deterministically:** Seed `PCG` from the request seed to pick the requested count and derive independent per-item seeds.
-4. **Fill slots with cycle and budget guardrails:** Block active ancestor templates to prevent loops, and reserve budget for later mandatory slots so earlier expansions never starve them.
+```mermaid
+flowchart LR
+    subgraph gen["generator.go"]
+        Filter["`Filter & Sample
+        Forms`"]
+    end
+    subgraph fill["fill.go"]
+        Units["`Build Fill
+        Units`"]
+        Pick["`1. Filter &
+        Pick Driver
+        Verb`"]
+        Dep["`2. Fill
+        Dependent Nouns`"]
+        Order["`Reassemble
+        0..n-1`"]
+        Units --> Pick --> Dep --> Order
+    end
+    subgraph budget["budget.go"]
+        Cost["`Cost Lookahead
+        & Cycle Checks`"]
+    end
+
+    Filter --> Units
+    Filter -.->|"can fill?"| Cost
+    Pick -.->|"verb budget"| Cost
+    Dep -.->|"nested budget"| Cost
+```
+*Quiz generation flow across `generator.go`, `fill.go`, and `budget.go` inside `internal/generator/`.*
+
+Each quiz request flows from form filtering into two-pass slot expansion while checking nesting budgets at every step.
+
+##### Form Selection & Seeding (`generator.go`)
+- **Repeatable quiz seeds:** `Generate` creates a seeded `PCG` (Permuted Congruential Generator) from the request seed and derives a separate seed per item. The same dataset and seed always produce the exact same quiz for testing and review.
+- **Up-front form filtering:** `filterForms` narrows the snapshot's forms to the requested JLPT level, topics, and quiz types. It also calls `formCanFill` to drop any form that cannot fit inside the nesting limits from `NestingPolicy.ForLevel`, so `Generate` never picks an unfillable form.
+
+##### Two-Pass Slot Filling (`fill.go`)
+Because Japanese places verbs at the end of a clause (SOV order), naive left-to-right filling would pick an object or subject noun before knowing which verb governs it. `fillFormRecursive` therefore expands each form in two passes:
+
+1. **Pick driver verbs that fit the budget:** `buildFillUnits` groups each driver verb with the nouns that depend on it, and `fillDriverGroup` picks a verb first to guide noun choices. Before picking, it checks the remaining nesting budget with `driverVerbMinCost` and skips any verb whose noun options cannot fit. For example, if no nesting budget remains, it skips a verb whose only matching nouns are nested clauses.
+2. **Fill dependent nouns and restore sentence order:** `fillDriverGroup` fills each dependent noun via `fillSlotWithPools` using the chosen verb's narrowed pool, reserving nesting budget so earlier slots never starve later ones. For example, picking `はく` limits the object noun to footwear like `くつ`, while picking `着る` limits it to clothing like `シャツ`. Once every unit is filled, `fillFormRecursive` lays the results back into the sentence's original `0..n-1` order so downstream blanking needs no collocation logic.
+
+##### Nesting Budgets & Cycle Safety (`budget.go`)
+Nested grammar clauses make sentences more varied, such as putting `N1のN2` inside another noun slot, but unchecked nesting creates unreadably long sentences or infinite loops. `budget.go` guards every expansion with three checks:
+
+- **Two complementary limits:** `MaxDepth` caps how deeply clauses can stack inside one another, while `MaxNestedSlots` caps the total number of nested clauses across the whole sentence. Together, they stop both deep chains and wide sentences where every slot expands at once.
+- **Ancestor cycle blocking:** `appendAncestor` and `isAncestorTemplate` track every active outer template ID along the current recursion branch and block candidates from reusing any ancestor template. For example, `N1のN2` cannot nest another `N1のN2` directly or indirectly through another template.
+- **Suffix budget reservation:** `computeUnitSuffixMinCosts` and `computeDepSuffixMinCosts` calculate the minimum nested expansions needed by later units and later dependent nouns before filling earlier ones. Optional nested expansions on an earlier slot therefore cannot spend budget that a later mandatory grammar-only slot needs to finish.
 
 #### Conjugation Engine
 **Purpose:** Compiles YAML conjugation specs into Go lookup tables at build time and inflects words with furigana alignment at request time.
@@ -322,8 +378,8 @@ classDiagram
 | **Config validation** | [`config_test.go`](../../backend/internal/config/config_test.go) | Misparsed environment variables, silent invalid defaults, and environment leakage across tests. |
 | **Conjugation golden, unit & furigana** | [`golden_test.go`](../../backend/internal/conjugation/golden_test.go), [`engine_test.go`](../../backend/internal/conjugation/engine_test.go), [`furigana_test.go`](../../backend/internal/conjugation/furigana_test.go) | Divergence from the 318 `spec/` golden rows, misaligned ruby readings on kana/compounds, and panics on reserved or malformed inputs. |
 | **Conjugation fuzz & benchmarks** | [`fuzz_test.go`](../../backend/internal/conjugation/fuzz_test.go), [`bench_test.go`](../../backend/internal/conjugation/bench_test.go) | Slice out-of-bounds panics on malformed UTF-8 or short stems, and hot-path allocation regressions. |
-| **Snapshot loader & manager** | [`loader_test.go`](../../backend/internal/content/loader_test.go), [`manager_test.go`](../../backend/internal/content/manager_test.go) | Corrupt DB datasets overwriting healthy live snapshots, `-race` swap bugs, stuck `nil` cold starts, and redundant Lambda DB polls. |
-| **Generator & blanker** | [`generator_test.go`](../../backend/internal/generator/generator_test.go), [`blanker_test.go`](../../backend/internal/blanker/blanker_test.go) | Non-deterministic seeds, unbounded recursion depth, ambiguous distractors (ADR 0011), and `typed` mode leaking choices. |
+| **Snapshot loader & manager** | [`snapshot_test.go`](../../backend/internal/content/snapshot_test.go), [`collocations_test.go`](../../backend/internal/content/collocations_test.go), [`manager_test.go`](../../backend/internal/content/manager_test.go) | Corrupt DB datasets overwriting healthy live snapshots, `-race` swap bugs, stuck `nil` cold starts, and redundant Lambda DB polls. |
+| **Generator & blanker** | [`generator_test.go`](../../backend/internal/generator/generator_test.go), [`budget_test.go`](../../backend/internal/generator/budget_test.go), [`collocations_test.go`](../../backend/internal/generator/collocations_test.go), [`blanker_test.go`](../../backend/internal/blanker/blanker_test.go) | Non-deterministic seeds, unbounded recursion depth, ambiguous distractors, and `typed` mode leaking choices. |
 | **HTTP API & OpenAPI contract** | [`handler_test.go`](../../backend/internal/api/handler_test.go) | Wire-level drift from `spec/openapi/quiz-api.v1.yaml` (200/400/404/503 plus RFC 7807 errors) and CORS wildcard bypasses. |
 | **Serverless Lambda adapter** | [`main_test.go`](../../backend/cmd/lambda/main_test.go) | Broken API Gateway v2 proxy wiring, unbounded serverless connection pools, and missing 503 degradation on DB outages. |
 | **Postgres integration** | [`integration_test.go`](../../backend/internal/api/integration_test.go) | Broken `sqlc` queries, `backend_reader` permission denials, and end-to-end DB-to-HTTP contract mismatches on `seed-v1`. |
@@ -343,5 +399,6 @@ For exact run commands, see [Testing & Verification in README.md](../../backend/
 | `BE-05` | Serve `/v1/health`, `/v1/meta`, and `/v1/quizzes` ([diagram](#quiz-request-lifecycle)) | [`internal/api/server.go`](../../backend/internal/api/server.go) | WP5 |
 | `BE-06` | Run local HTTP server (`cmd/api`) with background polling ([diagram](#startup--snapshot-reload-lifecycle)) | [`cmd/api/main.go`](../../backend/cmd/api/main.go) | WP5 |
 | `BE-07` | Run AWS Lambda entrypoint (`cmd/lambda`) with lazy snapshot refresh ([diagram](#local-vs-serverless-entrypoints)) | [`cmd/lambda/main.go`](../../backend/cmd/lambda/main.go) | #3 |
-| `BE-08` | Load symmetric `VocabPool` and `GrammarPool` tables with cached `(vocabPoolID, bundleID)` validation | [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go) | #44 |
-| `BE-09` | Enforce per-item nesting budget (`MAX_NESTED_SLOTS`), ancestor-template cycle blocking, and `NestingPolicy` | [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/config/config.go`](../../backend/internal/config/config.go), [`internal/api/server.go`](../../backend/internal/api/server.go) | #46 |
+| `BE-08` | Load symmetric `VocabPool` and `GrammarPool` tables with cached `(vocabPoolID, bundleID)` validation | [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/validate.go`](../../backend/internal/content/validate.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go) | #44 |
+| `BE-09` | Enforce per-item nesting budget (`MAX_NESTED_SLOTS`), ancestor-template cycle blocking, and `NestingPolicy` | [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go), [`internal/config/config.go`](../../backend/internal/config/config.go), [`internal/api/server.go`](../../backend/internal/api/server.go) | #46 |
+| `BE-10` | Load `slot_collocation_pools`, enforce five snapshot invariants, and fill collocated slots driver-first ([diagram](#quiz-generator)) | [`internal/content/collocations.go`](../../backend/internal/content/collocations.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go), [`internal/generator/fill.go`](../../backend/internal/generator/fill.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go) | #65 |

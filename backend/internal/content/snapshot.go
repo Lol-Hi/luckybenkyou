@@ -3,168 +3,12 @@ package content
 
 import (
 	"cmp"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/lol-hi/luckybenkyou/backend/internal/conjugation"
 	"github.com/lol-hi/luckybenkyou/backend/internal/store"
 )
-
-// ErrNoLiveDataset indicates that no dataset_version currently has status 'live'.
-var ErrNoLiveDataset = errors.New("no live dataset version")
-
-// Slot and vocab role constants.
-const (
-	RoleParticle  = "Particle"
-	RoleFixed     = "Fixed"
-	RoleNoun      = "Noun"
-	RoleVerb      = "Verb"
-	RoleAdjective = "Adjective"
-	RoleAdverb    = "Adverb"
-)
-
-// RawData bundles the rows fetched for one dataset version before snapshot indexing and validation.
-type RawData struct {
-	Version            store.ContentDatasetVersion
-	Vocab              []store.ListVocabByVersionRow
-	Templates          []store.ContentGrammarTemplate
-	Forms              []store.ContentGrammarForm
-	VocabPools         []store.ContentVocabCandidatePool
-	VocabPoolMembers   []store.ContentVocabPoolMember
-	GrammarPools       []store.ContentGrammarCandidatePool
-	GrammarPoolMembers []store.ContentGrammarPoolMember
-	Slots              []store.ListGrammarSlotsByVersionRow
-}
-
-// Vocab represents an immutable vocabulary entry in a snapshot.
-type Vocab struct {
-	ID        string
-	Word      string
-	Reading   string
-	Role      string
-	ConjClass string
-	JLPTLevel string
-}
-
-// Template represents an immutable grammar template in a snapshot.
-type Template struct {
-	ID          string
-	Written     string
-	JLPTLevel   string
-	Topics      []string
-	Description string
-}
-
-// InlineLexeme represents an inline lexeme definition on a Fixed slot.
-type InlineLexeme struct {
-	Word      string `json:"word"`
-	Reading   string `json:"reading"`
-	ConjClass string `json:"conj_class"`
-	Role      string `json:"role"`
-}
-
-// Slot represents an ordered slot inside a grammar [Form].
-type Slot struct {
-	FormID              string
-	Position            int
-	SlotID              string
-	Role                string
-	ConjRole            string
-	Surface             string
-	Reading             string
-	LexemeID            string
-	LexemeInline        *InlineLexeme
-	VocabPoolID         string
-	GrammarPoolID       string
-	Alias               string
-	BundleID            string
-	HasBundle           bool
-	Bundle              conjugation.Bundle
-	QuizTypes           []string
-	ExcludedDistractors []string
-}
-
-// HasQuizType reports whether the slot is quizzable for quizType.
-func (s Slot) HasQuizType(quizType string) bool {
-	return slices.Contains(s.QuizTypes, quizType)
-}
-
-// Form represents an expanded grammar form ready for deterministic sampling.
-type Form struct {
-	ID             string
-	TemplateID     string
-	Written        string
-	JLPTLevel      string
-	Topics         []string
-	ResultRole     string
-	ResultHeadSlot string
-	Slots          []Slot
-}
-
-// VocabPool represents a candidate vocabulary pool.
-type VocabPool struct {
-	ID       string
-	Role     string
-	VocabIDs []string
-}
-
-// GrammarPool represents a shared nested grammar candidate pool keyed by role, constraints, bundle, and JLPT bound.
-type GrammarPool struct {
-	ID           string
-	Role         string
-	BundleID     string
-	MaxJLPTLevel string
-	FormIDs      []string
-}
-
-// Particle represents a unique particle surface and reading in the dataset.
-type Particle struct {
-	Surface string
-	Reading string
-}
-
-// Snapshot is an immutable, validated in-memory view of a live dataset version.
-// All slices and maps inside a [Snapshot] are canonically sorted for deterministic generation.
-type Snapshot struct {
-	DatasetVersion string
-	VocabByID      map[string]Vocab
-	TemplatesByID  map[string]Template
-	FormsByID      map[string]*Form
-	Forms          []*Form
-	FormsByLevel   map[string][]*Form
-	VocabPools     map[string]*VocabPool
-	GrammarPools   map[string]*GrammarPool
-	Levels         []string
-	Topics         []string
-	Particles      []Particle
-}
-
-var jlptOrder = map[string]int{
-	"N5": 0,
-	"N4": 1,
-	"N3": 2,
-	"N2": 3,
-	"N1": 4,
-}
-
-// compareLevels orders JLPT levels from N5 to N1, placing unknown levels after known ones in lexical order.
-func compareLevels(a, b string) int {
-	oa, oka := jlptOrder[a]
-	ob, okb := jlptOrder[b]
-	if oka && okb {
-		return cmp.Compare(oa, ob)
-	}
-	if oka != okb {
-		if oka {
-			return -1
-		}
-		return 1
-	}
-	return cmp.Compare(a, b)
-}
 
 type poolClassSample struct {
 	conjClass string
@@ -202,7 +46,8 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		return nil, err
 	}
 
-	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, vocabPools, grammarPools, poolClasses)
+	validatedPoolBundles := make(map[poolBundleKey]struct{})
+	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, vocabPools, grammarPools, poolClasses, validatedPoolBundles)
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +63,17 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		})
 		f.Slots = slots
 		formsByLevel[f.JLPTLevel] = append(formsByLevel[f.JLPTLevel], f)
+	}
+
+	if err := attachAndValidateCollocations(
+		forms,
+		raw.SlotCollocationPools,
+		vocabPools,
+		grammarPools,
+		poolClasses,
+		validatedPoolBundles,
+	); err != nil {
+		return nil, err
 	}
 
 	levels, topics, particles := collectMetadata(levelSet, topicSet, particleSet)
@@ -397,16 +253,16 @@ func indexGrammarPools(
 
 // buildFormSlots constructs and validates all [Slot] entries per form and collects distinct particles.
 func buildFormSlots(
-	rows []store.ListGrammarSlotsByVersionRow,
+	rows []store.ContentGrammarSlot,
 	formsByID map[string]*Form,
 	vocabByID map[string]Vocab,
 	vocabPools map[string]*VocabPool,
 	grammarPools map[string]*GrammarPool,
 	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
 ) (map[string][]Slot, map[Particle]struct{}, error) {
 	particleSet := make(map[Particle]struct{})
 	slotsByForm := make(map[string][]Slot)
-	validatedPoolBundles := make(map[poolBundleKey]struct{})
 	for _, row := range rows {
 		parentForm, ok := formsByID[row.FormID]
 		if !ok {
@@ -454,158 +310,4 @@ func collectMetadata(
 	})
 
 	return levels, topics, particles
-}
-
-// buildAndValidateSlot decodes a raw slot row and dispatches role-specific validation.
-func buildAndValidateSlot(
-	row store.ListGrammarSlotsByVersionRow,
-	parentJLPTLevel string,
-	vocabByID map[string]Vocab,
-	vocabPools map[string]*VocabPool,
-	grammarPools map[string]*GrammarPool,
-	poolClasses map[string][]poolClassSample,
-	validatedPoolBundles map[poolBundleKey]struct{},
-) (Slot, error) {
-	slot := Slot{
-		FormID:              row.FormID,
-		Position:            int(row.Position),
-		SlotID:              row.SlotID,
-		Role:                row.Role,
-		Surface:             row.Surface.String,
-		Reading:             row.Reading.String,
-		LexemeID:            row.LexemeID.String,
-		VocabPoolID:         row.VocabPoolID.String,
-		GrammarPoolID:       row.GrammarPoolID.String,
-		Alias:               row.Alias.String,
-		BundleID:            row.BundleID.String,
-		QuizTypes:           slices.Clone(row.QuizTypes),
-		ExcludedDistractors: slices.Clone(row.ExcludedDistractors),
-	}
-
-	if len(row.LexemeInline) > 0 && strings.TrimSpace(string(row.LexemeInline)) != "null" {
-		var inline InlineLexeme
-		if err := json.Unmarshal(row.LexemeInline, &inline); err != nil {
-			return Slot{}, fmt.Errorf("decode lexeme_inline: %w", err)
-		}
-		slot.LexemeInline = &inline
-	}
-
-	switch slot.Role {
-	case RoleParticle:
-		if slot.Surface == "" {
-			return Slot{}, fmt.Errorf("particle slot missing surface")
-		}
-		if slot.Reading == "" {
-			slot.Reading = slot.Surface
-		}
-		return slot, nil
-
-	case RoleFixed:
-		return validateFixedSlot(slot, vocabByID)
-
-	case RoleNoun, RoleVerb, RoleAdjective, RoleAdverb:
-		return validateInflectableSlot(slot, parentJLPTLevel, vocabPools, grammarPools, poolClasses, validatedPoolBundles)
-
-	default:
-		return Slot{}, fmt.Errorf("unknown slot role %q", slot.Role)
-	}
-}
-
-// validateFixedSlot checks that a Fixed slot provides either a static surface or a supported lexeme and bundle.
-func validateFixedSlot(slot Slot, vocabByID map[string]Vocab) (Slot, error) {
-	if slot.LexemeID == "" && slot.LexemeInline == nil {
-		if slot.Surface == "" {
-			return Slot{}, fmt.Errorf("fixed surface slot missing surface")
-		}
-		if slot.Reading == "" {
-			slot.Reading = slot.Surface
-		}
-		return slot, nil
-	}
-
-	var lexRole, lexClass string
-	if slot.LexemeID != "" {
-		v, ok := vocabByID[slot.LexemeID]
-		if !ok {
-			return Slot{}, fmt.Errorf("fixed slot references unknown vocab %q", slot.LexemeID)
-		}
-		lexRole = v.Role
-		lexClass = v.ConjClass
-	} else {
-		lexRole = slot.LexemeInline.Role
-		lexClass = slot.LexemeInline.ConjClass
-	}
-
-	bundle, err := conjugation.ParseBundleID(lexRole, slot.BundleID)
-	if err != nil {
-		return Slot{}, err
-	}
-	if !conjugation.Supports(lexRole, lexClass, bundle) {
-		return Slot{}, fmt.Errorf("%w: (%s, %s, %s)", conjugation.ErrUnsupportedClass, lexRole, lexClass, slot.BundleID)
-	}
-	slot.ConjRole = lexRole
-	slot.Bundle = bundle
-	slot.HasBundle = true
-	return slot, nil
-}
-
-// validateInflectableSlot checks that an inflectable slot has a supported bundle, valid pool references,
-// and at least one fillable vocab pool or non-empty grammar pool.
-func validateInflectableSlot(
-	slot Slot,
-	parentJLPTLevel string,
-	vocabPools map[string]*VocabPool,
-	grammarPools map[string]*GrammarPool,
-	poolClasses map[string][]poolClassSample,
-	validatedPoolBundles map[poolBundleKey]struct{},
-) (Slot, error) {
-	bundle, err := conjugation.ParseBundleID(slot.Role, slot.BundleID)
-	if err != nil {
-		return Slot{}, err
-	}
-	slot.ConjRole = slot.Role
-	slot.Bundle = bundle
-	slot.HasBundle = true
-
-	if slot.VocabPoolID != "" {
-		vpool, ok := vocabPools[slot.VocabPoolID]
-		if !ok {
-			return Slot{}, fmt.Errorf("references unknown vocab_pool %q", slot.VocabPoolID)
-		}
-		if vpool.Role != slot.Role {
-			return Slot{}, fmt.Errorf("slot role %s does not match vocab_pool %q role %s", slot.Role, vpool.ID, vpool.Role)
-		}
-		cacheKey := poolBundleKey{poolID: slot.VocabPoolID, bundleID: slot.BundleID}
-		if _, ok := validatedPoolBundles[cacheKey]; !ok {
-			for _, cls := range poolClasses[slot.VocabPoolID] {
-				if !conjugation.Supports(vpool.Role, cls.conjClass, bundle) {
-					return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, cls.vocabID, vpool.Role, cls.conjClass, slot.BundleID)
-				}
-			}
-			validatedPoolBundles[cacheKey] = struct{}{}
-		}
-	}
-
-	var gpFormCount int
-	if slot.GrammarPoolID != "" {
-		gp, ok := grammarPools[slot.GrammarPoolID]
-		if !ok {
-			return Slot{}, fmt.Errorf("references unknown grammar_pool %q", slot.GrammarPoolID)
-		}
-		if gp.Role != slot.Role {
-			return Slot{}, fmt.Errorf("slot role %s does not match grammar_pool %q role %s", slot.Role, gp.ID, gp.Role)
-		}
-		if gp.BundleID != slot.BundleID {
-			return Slot{}, fmt.Errorf("slot bundle_id %q does not match grammar_pool %q bundle_id %q", slot.BundleID, gp.ID, gp.BundleID)
-		}
-		if compareLevels(gp.MaxJLPTLevel, parentJLPTLevel) > 0 {
-			return Slot{}, fmt.Errorf("grammar_pool %q max_jlpt_level %s exceeds form JLPT level %s", gp.ID, gp.MaxJLPTLevel, parentJLPTLevel)
-		}
-		gpFormCount = len(gp.FormIDs)
-	}
-
-	if slot.VocabPoolID == "" && gpFormCount == 0 {
-		return Slot{}, fmt.Errorf("inflectable slot has neither vocab_pool_id nor non-empty grammar_pool_id")
-	}
-	return slot, nil
 }
