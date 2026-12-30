@@ -11,7 +11,7 @@ type slotKey struct {
 	slotID string
 }
 
-// attachAndValidateCollocations indexes collocation pool rows and enforces all five ADR 0016 invariants.
+// attachAndValidateCollocations indexes collocation pool rows and enforces the five collocation invariants.
 func attachAndValidateCollocations(
 	forms []*Form,
 	rows []store.ContentSlotCollocationPool,
