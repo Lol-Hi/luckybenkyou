@@ -229,7 +229,7 @@ sequenceDiagram
 
 **Key files:** [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/generator/fill.go`](../../backend/internal/generator/fill.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go)
 
-Because Japanese places verbs at the end of a clause (SOV order), naive left-to-right filling would pick an object or subject noun before knowing which verb governs it. The generator therefore runs a two-pass, driver-first expansion using a repeatable seeded `PCG` (Permuted Congruential Generator) within per-level limits from `NestingPolicy.ForLevel`.
+The generator splits quiz creation into three parts: selecting eligible grammar forms, filling slots in verb-first dependency order, and enforcing nesting budgets and cycle safety.
 
 ```mermaid
 flowchart LR
@@ -261,8 +261,22 @@ flowchart LR
 ```
 *Quiz generation flow across `generator.go`, `fill.go`, and `budget.go` inside `internal/generator/`.*
 
+##### Form Selection & Seeding (`generator.go`)
+- **Repeatable quiz seeds:** `Generate` creates a seeded `PCG` (Permuted Congruential Generator) from the request seed and derives a separate seed per item. The same dataset and seed always produce the exact same quiz for testing and review.
+- **Up-front form filtering:** `filterForms` narrows the snapshot's forms to the requested JLPT level, topics, and quiz types. It also calls `formCanFill` to drop any form that cannot fit inside the nesting limits from `NestingPolicy.ForLevel`, so `Generate` never picks an unfillable form.
+
+##### Two-Pass Slot Filling (`fill.go`)
+Because Japanese places verbs at the end of a clause (SOV order), naive left-to-right filling would pick an object or subject noun before knowing which verb governs it. `fillFormRecursive` therefore expands each form in two passes:
+
 1. **Pick driver verbs that fit the budget:** `buildFillUnits` groups each driver verb with the nouns that depend on it, and `fillDriverGroup` picks a verb first to guide noun choices. Before picking, it checks the remaining nesting budget with `driverVerbMinCost` and skips any verb whose noun options cannot fit. For example, if no nesting budget remains, it skips a verb whose only matching nouns are nested clauses.
 2. **Fill dependent nouns and restore sentence order:** `fillDriverGroup` fills each dependent noun via `fillSlotWithPools` using the chosen verb's narrowed pool, reserving nesting budget so earlier slots never starve later ones. For example, picking `はく` limits the object noun to footwear like `くつ`, while picking `着る` limits it to clothing like `シャツ`. Once every unit is filled, `fillFormRecursive` lays the results back into the sentence's original `0..n-1` order so downstream blanking needs no collocation logic.
+
+##### Nesting Budgets & Cycle Safety (`budget.go`)
+Nested grammar clauses make sentences more varied, such as putting `N1のN2` inside another noun slot, but unchecked nesting creates unreadably long sentences or infinite loops. `budget.go` guards every expansion with three checks:
+
+- **Two complementary limits:** `MaxDepth` caps how deeply clauses can stack inside one another, while `MaxNestedSlots` caps the total number of nested clauses across the whole sentence. Together, they stop both deep chains and wide sentences where every slot expands at once.
+- **Ancestor cycle blocking:** `appendAncestor` and `isAncestorTemplate` track every active outer template ID along the current recursion branch and block candidates from reusing any ancestor template. For example, `N1のN2` cannot nest another `N1のN2` directly or indirectly through another template.
+- **Suffix budget reservation:** `computeUnitSuffixMinCosts` and `computeDepSuffixMinCosts` calculate the minimum nested expansions needed by later units and later dependent nouns before filling earlier ones. Optional nested expansions on an earlier slot therefore cannot spend budget that a later mandatory grammar-only slot needs to finish.
 
 #### Conjugation Engine
 **Purpose:** Compiles YAML conjugation specs into Go lookup tables at build time and inflects words with furigana alignment at request time.
