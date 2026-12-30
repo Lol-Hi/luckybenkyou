@@ -177,15 +177,34 @@ WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC
 `
 
-func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion string) ([]ContentGrammarSlot, error) {
+type ListGrammarSlotsByVersionRow struct {
+	DatasetVersion      string      `json:"dataset_version"`
+	FormID              string      `json:"form_id"`
+	Position            int32       `json:"position"`
+	SlotID              string      `json:"slot_id"`
+	Role                string      `json:"role"`
+	Surface             pgtype.Text `json:"surface"`
+	Reading             pgtype.Text `json:"reading"`
+	LexemeID            pgtype.Text `json:"lexeme_id"`
+	LexemeInline        []byte      `json:"lexeme_inline"`
+	Alias               pgtype.Text `json:"alias"`
+	Features            []byte      `json:"features"`
+	BundleID            pgtype.Text `json:"bundle_id"`
+	QuizTypes           []string    `json:"quiz_types"`
+	ExcludedDistractors []string    `json:"excluded_distractors"`
+	VocabPoolID         pgtype.Text `json:"vocab_pool_id"`
+	GrammarPoolID       pgtype.Text `json:"grammar_pool_id"`
+}
+
+func (q *Queries) ListGrammarSlotsByVersion(ctx context.Context, datasetVersion string) ([]ListGrammarSlotsByVersionRow, error) {
 	rows, err := q.db.Query(ctx, listGrammarSlotsByVersion, datasetVersion)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ContentGrammarSlot{}
+	items := []ListGrammarSlotsByVersionRow{}
 	for rows.Next() {
-		var i ContentGrammarSlot
+		var i ListGrammarSlotsByVersionRow
 		if err := rows.Scan(
 			&i.DatasetVersion,
 			&i.FormID,

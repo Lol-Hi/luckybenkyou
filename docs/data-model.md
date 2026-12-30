@@ -29,6 +29,12 @@ erDiagram
     vocab ||--o{ grammar_slots : fixes_lexeme
     vocab_candidate_pools ||--o{ grammar_slots : supplies_vocab
     grammar_candidate_pools ||--o{ grammar_slots : supplies_grammar
+    grammar_slots ||--o{ grammar_slots : collocates_with
+    dataset_versions ||--o{ slot_collocation_pools : versions
+    grammar_slots ||--o{ slot_collocation_pools : narrows
+    vocab ||--o{ slot_collocation_pools : driven_by
+    vocab_candidate_pools ||--o{ slot_collocation_pools : maps_vocab
+    grammar_candidate_pools ||--o{ slot_collocation_pools : maps_grammar
 
     dataset_versions {
         text id PK
@@ -87,20 +93,29 @@ erDiagram
         text lexeme_id FK
         text vocab_pool_id FK
         text grammar_pool_id FK
+        text collocates_with_slot FK
+    }
+    slot_collocation_pools {
+        text dataset_version PK
+        text form_id PK,FK
+        text slot_id PK,FK
+        text driver_vocab_id PK,FK
+        text vocab_pool_id FK
+        text grammar_pool_id FK
     }
 ```
-*Entity-relationship diagram of the versioned `content` schema tables and symmetric pool relationships.*
+*Entity-relationship diagram of the versioned `content` schema tables, pools, and verb collocation mappings.*
 
 - **Version Partitioning:** `dataset_versions` partitions all child tables via `dataset_version` with `ON DELETE CASCADE`.
 - **Template Expansion:** Each `grammar_templates` row expands into `grammar_forms` with ordered `grammar_slots`.
-- **Slot Filling:** `grammar_slots` reference symmetric `vocab_candidate_pools` (`vocab_pool_members`) and `grammar_candidate_pools` (`grammar_pool_members`).
+- **Slot Filling:** `grammar_slots` point either directly to `vocab_candidate_pools` and `grammar_candidate_pools`, or through `slot_collocation_pools` when `collocates_with_slot` is set.
 
 ## `content` Tables
 
 Every child table includes `dataset_version` in its primary key and composite foreign keys with `ON DELETE CASCADE` for three reasons:
 - **Version isolation:** `staging`, `live`, and `retired` snapshots coexist in the same tables without primary-key collisions on stable IDs like `n1-no-n2`.
 - **Referential integrity:** Composite foreign keys make cross-version links impossible at the database level, so a slot in one version can never point to a pool or vocab row in another.
-- **Clean pruning:** `ON DELETE CASCADE` lets Postgres delete an old `dataset_versions` row and clean up all seven child tables atomically with zero orphaned rows.
+- **Clean pruning:** `ON DELETE CASCADE` lets Postgres delete an old `dataset_versions` row and clean up all nine child tables atomically with zero orphaned rows.
 
 | Table | Purpose | Why Key Fields Exist |
 |---|---|---|
@@ -112,7 +127,8 @@ Every child table includes `dataset_version` in its primary key and composite fo
 | `vocab_pool_members` | Vocab membership in pools | Pure join table letting multiple slots share one vocab list instead of duplicating candidate rows per form. |
 | `grammar_candidate_pools` | Shared nested grammar pools | Records the `constraints` JSON that generated the pool so nested form membership remains self-describing and auditable. |
 | `grammar_pool_members` | Form membership in grammar pools | Pure join table letting multiple slots share one nested form list instead of duplicating candidate rows per slot. |
-| `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), references `vocab_pool_id` and `grammar_pool_id`, and stores `quiz_types` and `excluded_distractors`. |
+| `grammar_slots` | Ordered slots per form | Orders slots via `position` for sentence assembly, stores fixed text (`surface`, `reading`) or `lexeme_inline` fallbacks, holds target inflection fields (`alias`, `features`, `bundle_id`), references `vocab_pool_id`, `grammar_pool_id`, and `collocates_with_slot`, and stores `quiz_types` and `excluded_distractors`. |
+| `slot_collocation_pools` | Verb-narrowed slot pools | Maps `(form_id, slot_id, driver_vocab_id)` to narrowed `vocab_pool_id` and `grammar_pool_id` targets for collocated noun slots whose direct pool columns are `NULL`. |
 
 ### Indexes
 
@@ -121,6 +137,7 @@ Every child table includes `dataset_version` in its primary key and composite fo
 - **Look up forms per template (`grammar_forms_version_template_idx`):** Indexes the `grammar_templates` foreign key so querying expanded variants for a template—or cascading deletes—avoids full table scans.
 - **Reverse-index vocab membership (`vocab_pool_members_version_vocab_idx`):** Indexes the non-leading `vocab_id` foreign key so Postgres can find all vocab pools containing a word and cascade `vocab` deletes efficiently.
 - **Reverse-index nested grammar membership (`grammar_pool_members_version_form_idx`):** Indexes the non-leading `candidate_form_id` foreign key so Postgres can enforce referential integrity and cascade `grammar_forms` deletes without scanning all links.
+- **Reverse-index collocation lookups (`slot_collocation_pools_version_*_idx`):** Indexes `(dataset_version, driver_vocab_id)` plus partial non-null indexes on `vocab_pool_id` and `grammar_pool_id` so cascading deletes stay fast.
 
 ## Atomic Dataset Promotion & Pruning
 
@@ -131,17 +148,17 @@ Both lifecycle functions run with `SET search_path = content, pg_temp` and execu
 1. `data-pipeline/` inserts a `content.dataset_versions` row with `status = 'staging'`, then loads rows via pipelined `INSERT`.
 2. `content.promote_dataset_version(p_version_id text)` locks `content.dataset_versions` in `EXCLUSIVE` mode and verifies `p_version_id` is `staging`. It retires any existing `live` version and marks `p_version_id` as `live` inside one transaction.
 3. `backend/` checks `content.dataset_versions` for the `live` ID via `cmd/api` polling or `cmd/lambda` lazy checks and swaps its snapshot.
-4. `content.prune_retired_versions(p_keep integer DEFAULT 3)` deletes older retired versions. `ON DELETE CASCADE` removes dependent rows across the seven child tables.
+4. `content.prune_retired_versions(p_keep integer DEFAULT 3)` deletes older retired versions. `ON DELETE CASCADE` removes dependent rows across the nine child tables.
 
 ## Local Seed & Schema Verification
 
 - [`supabase/seed.sql`](../supabase/seed.sql) loads `'seed-v1'` (`live`) with 10 N5 vocab items and 2 grammar templates (`n1-no-n2`, `v-hou-ga-ii`), matching [`spec/examples/filled-grammar-sample.json`](../spec/examples/filled-grammar-sample.json).
 - [`supabase/tests/verify_schema.sql`](../supabase/tests/verify_schema.sql) runs inside a single `BEGIN ... ROLLBACK` transaction so it can test live Postgres constraints, permissions, and destructive lifecycle operations without dirtying seed data:
-  1. **Seed completeness:** Asserts every `content.*` table has rows after `supabase db reset`.
-  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 9 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
-  3. **PostgREST role isolation:** Verifies `anon` and `authenticated` cannot `SELECT` from `content.vocab`.
-  4. **Atomic promotion & single-live index:** Confirms direct insertion of a second `'live'` row fails, promoting `'test-v2'` retires `'seed-v1'` atomically, and invalid promotions (missing, retired, or already-live IDs) raise errors.
-  5. **Cascade pruning:** Verifies `content.prune_retired_versions(0)` deletes retired versions and cascades cleanly to child tables.
+  1. **Seed completeness:** Asserts the 9 seeded `content.*` tables have rows after `supabase db reset`, and `content.slot_collocation_pools` starts empty on `'seed-v1'`.
+  2. **`backend_reader` least privilege:** Verifies `SELECT` succeeds on all 10 tables while `INSERT`, `promote_dataset_version`, and `prune_retired_versions` fail with `insufficient_privilege`.
+  3. **PostgREST role isolation:** Verifies `anon` and `authenticated` cannot `SELECT` from `content.vocab` or `content.slot_collocation_pools`.
+  4. **Atomic promotion & collocation constraints:** Confirms deferred `collocates_with_slot` inserts pass in SOV order, invalid targets and `CHECK` rules fail, and promoting `'test-v2'` retires `'seed-v1'` atomically.
+  5. **Cascade pruning:** Verifies `content.prune_retired_versions(0)` deletes retired versions and cascades cleanly to all child tables, including `content.slot_collocation_pools`.
 - `ci-db.yml` also checks that `supabase/config.toml` excludes `"content"` from `[api].schemas`.
 
 For exact reset and verification commands, see [`supabase/README.md`](../supabase/README.md).

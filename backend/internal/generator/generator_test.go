@@ -57,7 +57,7 @@ func testSnapshot(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "seed-v1", GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 			{DatasetVersion: "seed-v1", GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-to-n2#n1=bare|n2=bare"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n|pn]", Valid: true}, GrammarPoolID: pgtype.Text{String: "noun[n|pn]@bare@N5", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "seed-v1", FormID: "n1-no-n2#n1=bare|n2=bare", Position: 2, SlotID: "n2", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "noun[n]@bare@N5", Valid: true}, Alias: pgtype.Text{String: "bare", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
@@ -231,7 +231,7 @@ func TestGenerateBlocksDirectAndSameTemplateCycles(t *testing.T) {
 				{DatasetVersion: "test-v1", GrammarPoolID: "gp-a", CandidateFormID: "tmpl-a#1"},
 				{DatasetVersion: "test-v1", GrammarPoolID: "gp-a", CandidateFormID: "tmpl-a#2"},
 			},
-			Slots: []store.ContentGrammarSlot{
+			Slots: []store.ListGrammarSlotsByVersionRow{
 				{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: a1VocabPoolID, GrammarPoolID: pgtype.Text{String: "gp-a", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 				{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"form"}},
 				{DatasetVersion: "test-v1", FormID: "tmpl-a#2", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
@@ -297,7 +297,7 @@ func TestGenerateBlocksIndirectCycles(t *testing.T) {
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-only-b", CandidateFormID: "tmpl-b#1"},
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-only-a", CandidateFormID: "tmpl-a#1"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "gp-only-b", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 1, SlotID: "no", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-b#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "gp-only-a", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
@@ -426,7 +426,7 @@ func TestGenerateMaxNestedSlotsVerticalChain(t *testing.T) {
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-b", CandidateFormID: "tmpl-b#1"},
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-c", CandidateFormID: "tmpl-c#1"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "gp-b", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-a#1", Position: 1, SlotID: "pa", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-b#1", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, GrammarPoolID: pgtype.Text{String: "gp-c", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
@@ -524,7 +524,7 @@ func TestGenerateReservesBudgetForMandatorySlots(t *testing.T) {
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-c", CandidateFormID: "tmpl-c#1"},
 			{DatasetVersion: "test-v1", GrammarPoolID: "gp-d", CandidateFormID: "tmpl-d#1"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			{DatasetVersion: "test-v1", FormID: "tmpl-r#1", Position: 0, SlotID: "s1", Role: "Noun", GrammarPoolID: pgtype.Text{String: "gp-s1", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-r#1", Position: 1, SlotID: "pr", Role: "Particle", Surface: pgtype.Text{String: "の", Valid: true}, Reading: pgtype.Text{String: "の", Valid: true}, QuizTypes: []string{"particle"}},
 			{DatasetVersion: "test-v1", FormID: "tmpl-r#1", Position: 2, SlotID: "s2", Role: "Noun", GrammarPoolID: pgtype.Text{String: "gp-c", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},

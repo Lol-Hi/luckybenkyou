@@ -1,0 +1,153 @@
+{
+  "spec_version": "1.0.0",
+  "vocab_pools": {
+    "noun[n|food]": {
+      "id": "noun[n|food]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"], "semantic_tags": ["food"] },
+      "vocab_ids": ["ringo00001:noun", "pan0000001:noun"]
+    },
+    "noun[n|footwear]": {
+      "id": "noun[n|footwear]",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"], "semantic_tags": ["footwear"] },
+      "vocab_ids": ["kutsu00001:noun"]
+    },
+    "verb[vt|colloc=obj]": {
+      "id": "verb[vt|colloc=obj]",
+      "role": "Verb",
+      "constraints": { "transitivity": "vt" },
+      "vocab_ids": ["taberu0001:verb", "haku000001:verb"]
+    }
+  },
+  "grammar_pools": {
+    "noun[n|food]@bare@N5": {
+      "id": "noun[n|food]@bare@N5",
+      "role": "Noun",
+      "constraints": { "valid_subtypes": ["n"], "semantic_tags": ["food"] },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": ["food-no-food#n1=bare|n2=bare"]
+    }
+  },
+  "templates": [
+    {
+      "id": "food-no-food",
+      "written": "N1のN2(food)",
+      "jlpt_level": "N5",
+      "topics": ["particles", "noun-modification"],
+      "description": "Helper noun modification producing a food-tagged noun result."
+    },
+    {
+      "id": "open-noun-wo-verb",
+      "written": "N1をV1",
+      "jlpt_level": "N5",
+      "topics": ["particles", "transitive-verbs", "collocations"],
+      "description": "Open transitive verb paired with a collocated object noun."
+    }
+  ],
+  "forms": [
+    {
+      "id": "food-no-food#n1=bare|n2=bare",
+      "template_id": "food-no-food",
+      "written": "N1(bare)のN2(bare)",
+      "slots": [
+        {
+          "id": "n1",
+          "role": "Noun",
+          "vocab_pool_id": "noun[n|food]",
+          "features": { "shape": "bare" },
+          "bundle_id": "bare",
+          "alias": "bare",
+          "quiz": []
+        },
+        {
+          "id": "no",
+          "role": "Particle",
+          "surface": "の",
+          "reading": "の",
+          "quiz": ["particle"],
+          "excluded_distractors": []
+        },
+        {
+          "id": "n2",
+          "role": "Noun",
+          "vocab_pool_id": "noun[n|food]",
+          "features": { "shape": "bare" },
+          "bundle_id": "bare",
+          "alias": "bare",
+          "quiz": []
+        }
+      ],
+      "result": {
+        "role": "Noun",
+        "head": "n2",
+        "features": { "shape": "bare" },
+        "bundle_id": "bare",
+        "constraints": { "valid_subtypes": ["n"], "semantic_tags": ["food"] }
+      }
+    },
+    {
+      "id": "open-noun-wo-verb#n1=bare|v1=pred.nonpast.aff.plain.active",
+      "template_id": "open-noun-wo-verb",
+      "written": "N1(bare)をV1(plain)",
+      "slots": [
+        {
+          "id": "n1",
+          "role": "Noun",
+          "collocations": {
+            "driver_slot": "v1",
+            "by_vocab_id": {
+              "taberu0001:verb": {
+                "vocab_pool_id": "noun[n|food]",
+                "grammar_pool_id": "noun[n|food]@bare@N5"
+              },
+              "haku000001:verb": {
+                "vocab_pool_id": "noun[n|footwear]"
+              }
+            }
+          },
+          "features": { "shape": "bare" },
+          "bundle_id": "bare",
+          "alias": "bare",
+          "quiz": []
+        },
+        {
+          "id": "wo",
+          "role": "Particle",
+          "surface": "を",
+          "reading": "を",
+          "quiz": ["particle"],
+          "excluded_distractors": []
+        },
+        {
+          "id": "v1",
+          "role": "Verb",
+          "vocab_pool_id": "verb[vt|colloc=obj]",
+          "features": {
+            "shape": "predicative",
+            "tense": "nonpast",
+            "polarity": "aff",
+            "politeness": "plain",
+            "voice": "active"
+          },
+          "bundle_id": "pred.nonpast.aff.plain.active",
+          "alias": "plain",
+          "quiz": ["form"]
+        }
+      ],
+      "result": {
+        "role": "Verb",
+        "head": "v1",
+        "features": {
+          "shape": "predicative",
+          "tense": "nonpast",
+          "polarity": "aff",
+          "politeness": "plain",
+          "voice": "active"
+        },
+        "bundle_id": "pred.nonpast.aff.plain.active"
+      }
+    }
+  ]
+}

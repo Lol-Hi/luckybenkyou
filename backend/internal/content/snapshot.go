@@ -36,7 +36,7 @@ type RawData struct {
 	VocabPoolMembers   []store.ContentVocabPoolMember
 	GrammarPools       []store.ContentGrammarCandidatePool
 	GrammarPoolMembers []store.ContentGrammarPoolMember
-	Slots              []store.ContentGrammarSlot
+	Slots              []store.ListGrammarSlotsByVersionRow
 }
 
 // Vocab represents an immutable vocabulary entry in a snapshot.
@@ -397,7 +397,7 @@ func indexGrammarPools(
 
 // buildFormSlots constructs and validates all [Slot] entries per form and collects distinct particles.
 func buildFormSlots(
-	rows []store.ContentGrammarSlot,
+	rows []store.ListGrammarSlotsByVersionRow,
 	formsByID map[string]*Form,
 	vocabByID map[string]Vocab,
 	vocabPools map[string]*VocabPool,
@@ -458,7 +458,7 @@ func collectMetadata(
 
 // buildAndValidateSlot decodes a raw slot row and dispatches role-specific validation.
 func buildAndValidateSlot(
-	row store.ContentGrammarSlot,
+	row store.ListGrammarSlotsByVersionRow,
 	parentJLPTLevel string,
 	vocabByID map[string]Vocab,
 	vocabPools map[string]*VocabPool,

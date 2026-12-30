@@ -178,10 +178,15 @@ TEMPLATE_EXAMPLE_FILES = (
     "examples/n5-templates.json",
     "examples/semantic-templates.json",
 )
+FILLED_EXAMPLE_FILES = (
+    "examples/filled-grammar-sample.json",
+    "examples/collocation-filled-sample.json",
+)
 VALIDATED_EXAMPLE_FILES = {
     "examples/n5-templates.json",
     "examples/semantic-templates.json",
     "examples/filled-grammar-sample.json",
+    "examples/collocation-filled-sample.json",
     "examples/vocab-sample.json",
 }
 _TAG_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -193,6 +198,7 @@ _VOCAB_ID_SUFFIX_BY_ROLE = {
 }
 _NOUN_SUBTYPES = {"n", "n-pref", "n-suf", "num", "pn"}
 _JLPT_LEVELS = {"N5", "N4", "N3", "N2", "N1"}
+_JLPT_RANK = {"N5": 1, "N4": 2, "N3": 3, "N2": 4, "N1": 5}
 
 
 def _check_semantic_tags_list(
@@ -308,6 +314,16 @@ def check_templates_example(
     supported_classes: Set[str],
 ) -> None:
     schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
+    colloc_arg_enum = schema.get("$defs", {}).get("CollocationArg", {}).get("enum")
+    if (
+        not isinstance(colloc_arg_enum, list)
+        or not colloc_arg_enum
+        or len(colloc_arg_enum) != len(set(colloc_arg_enum))
+        or any(not isinstance(a, str) or not a for a in colloc_arg_enum)
+    ):
+        fail("grammar-template.schema.json $defs.CollocationArg.enum must be a non-empty unique string list")
+    valid_collocation_args = set(colloc_arg_enum)
+
     for rel_path in TEMPLATE_EXAMPLE_FILES:
         templates = load_json(SPEC_DIR / rel_path)
 
@@ -322,15 +338,19 @@ def check_templates_example(
             seen_ids.add(tid)
 
             slot_ids: Set[str] = set()
+            slots_by_id: Dict[str, Dict[str, Any]] = {}
             for slot in tmpl["slots"]:
                 sid = slot["id"]
                 if sid in slot_ids:
                     fail(f"Duplicate slot id {sid!r} in template {tid!r}")
                 slot_ids.add(sid)
+                slots_by_id[sid] = slot
 
                 role = slot["role"]
                 if role != "Noun" and "semantic_tags" in slot:
                     fail(f"Slot {tid}.{sid} ({role}) cannot define semantic_tags")
+                if role != "Noun" and "collocates_with" in slot:
+                    fail(f"Slot {tid}.{sid} ({role}) cannot define collocates_with")
 
                 if role in ("Noun", "Verb", "Adjective", "Adverb"):
                     if ("form" in slot) == ("forms" in slot):
@@ -381,6 +401,30 @@ def check_templates_example(
                         expand_slot_bundles(forms_spec, lex_role, slot)
                 else:
                     fail(f"Unknown slot role {role!r} in {tid}.{sid}")
+
+            # Second pass: validate collocates_with regardless of slot order (e.g. SOV).
+            for slot in tmpl["slots"]:
+                if "collocates_with" not in slot:
+                    continue
+                sid = slot["id"]
+                cw = slot["collocates_with"]
+                if not isinstance(cw, dict) or set(cw.keys()) != {"slot", "arg"}:
+                    fail(f"Slot {tid}.{sid} collocates_with must have exact keys {{'slot', 'arg'}}")
+                target_id = cw["slot"]
+                arg = cw["arg"]
+                if not isinstance(arg, str) or arg not in valid_collocation_args:
+                    fail(f"Slot {tid}.{sid} collocates_with.arg {arg!r} not in {sorted(valid_collocation_args)}")
+                if not isinstance(target_id, str) or not target_id:
+                    fail(f"Slot {tid}.{sid} collocates_with.slot must be a non-empty string")
+                if target_id == sid:
+                    fail(f"Slot {tid}.{sid} cannot collocate with itself")
+                target = slots_by_id.get(target_id)
+                if target is None:
+                    fail(f"Slot {tid}.{sid} collocates_with unknown slot {target_id!r}")
+                if target["role"] != "Verb":
+                    fail(f"Slot {tid}.{sid} collocates_with target {target_id!r} must have role 'Verb', got {target['role']!r}")
+                if target.get("allow_nesting") is not False:
+                    fail(f"Slot {tid}.{sid} collocates_with target {target_id!r} must set allow_nesting=false")
 
             res = tmpl["result"]
             if "follows" in res:
@@ -515,64 +559,127 @@ def check_examples_coverage() -> None:
 
 def check_filled_example(forms_spec: Dict[str, Any]) -> None:
     schema = load_json(SPEC_DIR / "schemas/filled-grammar.schema.json")
-    filled = load_json(SPEC_DIR / "examples/filled-grammar-sample.json")
+    mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
 
-    if jsonschema is not None:
-        jsonschema.validate(instance=filled, schema=schema)
+    for rel_path in FILLED_EXAMPLE_FILES:
+        filled = load_json(SPEC_DIR / rel_path)
 
-    vocab_pools = filled["vocab_pools"]
-    grammar_pools = filled["grammar_pools"]
-    template_ids = {t["id"] for t in filled["templates"]}
-    form_ids = {f["id"] for f in filled["forms"]}
+        if jsonschema is not None:
+            jsonschema.validate(instance=filled, schema=schema)
 
-    for gp_key, gp in grammar_pools.items():
-        if gp["id"] != gp_key:
-            fail(f"Grammar pool key {gp_key!r} != id {gp['id']!r}")
-        parse_bundle_id(forms_spec, gp["role"], gp["bundle_id"])
-        for cand in gp["form_ids"]:
-            if cand not in form_ids:
-                fail(f"Grammar pool {gp_key!r} references unknown form {cand!r}")
+        vocab_pools = filled["vocab_pools"]
+        grammar_pools = filled["grammar_pools"]
+        template_levels = {t["id"]: t["jlpt_level"] for t in filled["templates"]}
+        template_ids = set(template_levels.keys())
+        form_ids = {f["id"] for f in filled["forms"]}
 
-    for form in filled["forms"]:
-        fid = form["id"]
-        if form["template_id"] not in template_ids:
-            fail(f"Form {fid} references unknown template_id {form['template_id']}")
-        slot_ids: Set[str] = set()
-        for slot in form["slots"]:
-            slot_ids.add(slot["id"])
-            if "vocab_pool_id" in slot and slot["vocab_pool_id"] not in vocab_pools:
-                fail(
-                    f"Form {fid} slot {slot['id']} references unknown vocab_pool_id {slot['vocab_pool_id']}"
-                )
-            if "grammar_pool_id" in slot:
-                gp_id = slot["grammar_pool_id"]
-                if gp_id not in grammar_pools:
+        for vp_key, vp in vocab_pools.items():
+            if vp["id"] != vp_key:
+                fail(f"{rel_path}: Vocab pool key {vp_key!r} != id {vp['id']!r}")
+
+        for gp_key, gp in grammar_pools.items():
+            if gp["id"] != gp_key:
+                fail(f"{rel_path}: Grammar pool key {gp_key!r} != id {gp['id']!r}")
+            parse_bundle_id(forms_spec, gp["role"], gp["bundle_id"])
+            for cand in gp["form_ids"]:
+                if cand not in form_ids:
+                    fail(f"{rel_path}: Grammar pool {gp_key!r} references unknown form {cand!r}")
+
+        for form in filled["forms"]:
+            fid = form["id"]
+            tid = form["template_id"]
+            if tid not in template_ids:
+                fail(f"{rel_path}: Form {fid} references unknown template_id {tid}")
+            slots_by_id: Dict[str, Dict[str, Any]] = {}
+            for slot in form["slots"]:
+                sid = slot["id"]
+                slots_by_id[sid] = slot
+                if "vocab_pool_id" in slot and slot["vocab_pool_id"] not in vocab_pools:
                     fail(
-                        f"Form {fid} slot {slot['id']} references unknown grammar_pool_id {gp_id!r}"
+                        f"{rel_path}: Form {fid} slot {sid} references unknown vocab_pool_id {slot['vocab_pool_id']}"
                     )
-                gp = grammar_pools[gp_id]
-                if gp["role"] != slot["role"]:
-                    fail(
-                        f"Form {fid} slot {slot['id']} role {slot['role']!r} != grammar pool role {gp['role']!r}"
-                    )
-                if gp["bundle_id"] != slot.get("bundle_id"):
-                    fail(
-                        f"Form {fid} slot {slot['id']} bundle_id {slot.get('bundle_id')!r} != grammar pool bundle_id {gp['bundle_id']!r}"
-                    )
-            if "features" in slot:
-                expected_bid = compute_bundle_id(forms_spec, slot["features"])
-                if slot.get("bundle_id") != expected_bid:
-                    fail(
-                        f"Form {fid} slot {slot['id']} bundle_id={slot.get('bundle_id')} != {expected_bid}"
-                    )
-        res = form["result"]
-        if "head" in res and res["head"] not in slot_ids:
-            fail(f"Form {fid} result.head={res['head']} not in slot IDs")
-        expected_res_bid = compute_bundle_id(forms_spec, res["features"])
-        if res["bundle_id"] != expected_res_bid:
-            fail(f"Form {fid} result.bundle_id={res['bundle_id']} != {expected_res_bid}")
+                if "grammar_pool_id" in slot:
+                    gp_id = slot["grammar_pool_id"]
+                    if gp_id not in grammar_pools:
+                        fail(
+                            f"{rel_path}: Form {fid} slot {sid} references unknown grammar_pool_id {gp_id!r}"
+                        )
+                    gp = grammar_pools[gp_id]
+                    if gp["role"] != slot["role"]:
+                        fail(
+                            f"{rel_path}: Form {fid} slot {sid} role {slot['role']!r} != grammar pool role {gp['role']!r}"
+                        )
+                    if gp["bundle_id"] != slot.get("bundle_id"):
+                        fail(
+                            f"{rel_path}: Form {fid} slot {sid} bundle_id {slot.get('bundle_id')!r} != grammar pool bundle_id {gp['bundle_id']!r}"
+                        )
+                if "features" in slot:
+                    expected_bid = compute_bundle_id(forms_spec, slot["features"])
+                    if slot.get("bundle_id") != expected_bid:
+                        fail(
+                            f"{rel_path}: Form {fid} slot {sid} bundle_id={slot.get('bundle_id')} != {expected_bid}"
+                        )
 
-    print(f"OK: filled-grammar-sample.json validated ({len(filled['forms'])} forms)")
+            # Second pass: validate collocations regardless of slot order.
+            for slot in form["slots"]:
+                if "collocations" not in slot:
+                    continue
+                sid = slot["id"]
+                if slot["role"] != "Noun":
+                    fail(f"{rel_path}: Form {fid} slot {sid} collocations requires role 'Noun'")
+                if "vocab_pool_id" in slot or "grammar_pool_id" in slot:
+                    fail(f"{rel_path}: Form {fid} slot {sid} with collocations cannot set direct vocab_pool_id or grammar_pool_id")
+                colloc = slot["collocations"]
+                if not isinstance(colloc, dict) or set(colloc.keys()) != {"driver_slot", "by_vocab_id"}:
+                    fail(f"{rel_path}: Form {fid} slot {sid} collocations must have exact keys {{'driver_slot', 'by_vocab_id'}}")
+                driver_id = colloc["driver_slot"]
+                if driver_id == sid or driver_id not in slots_by_id:
+                    fail(f"{rel_path}: Form {fid} slot {sid} references invalid driver_slot {driver_id!r}")
+                driver = slots_by_id[driver_id]
+                if driver["role"] != "Verb":
+                    fail(f"{rel_path}: Form {fid} slot {sid} driver_slot {driver_id!r} must be Verb")
+                if "grammar_pool_id" in driver:
+                    fail(f"{rel_path}: Form {fid} driver_slot {driver_id!r} cannot have grammar_pool_id")
+                driver_vp_id = driver.get("vocab_pool_id")
+                if not driver_vp_id or driver_vp_id not in vocab_pools:
+                    fail(f"{rel_path}: Form {fid} driver_slot {driver_id!r} missing valid vocab_pool_id")
+
+                by_vocab = colloc["by_vocab_id"]
+                if not isinstance(by_vocab, dict) or not by_vocab:
+                    fail(f"{rel_path}: Form {fid} slot {sid} by_vocab_id must be a non-empty object")
+                driver_vocab_ids = set(vocab_pools[driver_vp_id]["vocab_ids"])
+                if set(by_vocab.keys()) != driver_vocab_ids:
+                    fail(
+                        f"{rel_path}: Form {fid} slot {sid} by_vocab_id keys must exactly match driver vocab_pool {driver_vp_id!r}"
+                    )
+
+                form_level_rank = _JLPT_RANK[template_levels[tid]]
+                for driver_vid, ref in by_vocab.items():
+                    if not isinstance(driver_vid, str) or not driver_vid:
+                        fail(f"{rel_path}: Form {fid} slot {sid} has empty driver_vocab_id")
+                    if not isinstance(ref, dict) or not ref or not set(ref.keys()).issubset({"vocab_pool_id", "grammar_pool_id"}):
+                        fail(f"{rel_path}: Form {fid} slot {sid} collocation entry for {driver_vid!r} must set vocab_pool_id and/or grammar_pool_id")
+                    if "vocab_pool_id" in ref:
+                        vp = vocab_pools.get(ref["vocab_pool_id"])
+                        if vp is None or vp["role"] != "Noun":
+                            fail(f"{rel_path}: Form {fid} slot {sid} collocation vocab_pool_id {ref['vocab_pool_id']!r} invalid or non-Noun")
+                    if "grammar_pool_id" in ref:
+                        gp = grammar_pools.get(ref["grammar_pool_id"])
+                        if gp is None or gp["role"] != "Noun":
+                            fail(f"{rel_path}: Form {fid} slot {sid} collocation grammar_pool_id {ref['grammar_pool_id']!r} invalid or non-Noun")
+                        if gp["bundle_id"] != slot.get("bundle_id"):
+                            fail(f"{rel_path}: Form {fid} slot {sid} collocation grammar_pool_id {gp['id']!r} bundle_id mismatch")
+                        if _JLPT_RANK[gp["max_jlpt_level"]] > form_level_rank:
+                            fail(f"{rel_path}: Form {fid} slot {sid} collocation grammar_pool_id {gp['id']!r} exceeds form JLPT level")
+
+            res = form["result"]
+            if "head" in res and res["head"] not in slots_by_id:
+                fail(f"{rel_path}: Form {fid} result.head={res['head']} not in slot IDs")
+            expected_res_bid = compute_bundle_id(forms_spec, res["features"])
+            if res["bundle_id"] != expected_res_bid:
+                fail(f"{rel_path}: Form {fid} result.bundle_id={res['bundle_id']} != {expected_res_bid}")
+
+        print(f"OK: {rel_path} validated ({len(filled['forms'])} forms, {mode})")
 
 
 def parse_bundle_id(forms_spec: Dict[str, Any], role: str, bundle_id: str) -> Dict[str, str]:

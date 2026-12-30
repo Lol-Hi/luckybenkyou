@@ -68,6 +68,12 @@ BEGIN
     RAISE EXCEPTION 'Expected seeded content.vocab.semantic_tags to default to empty array, found % non-empty rows', v_count;
   END IF;
 
+  SELECT count(*) INTO v_count
+  FROM content.slot_collocation_pools;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Expected seeded content.slot_collocation_pools to be empty on seed-v1, found % rows', v_count;
+  END IF;
+
   BEGIN
     INSERT INTO content.vocab (
       dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level
@@ -75,6 +81,17 @@ BEGIN
       'seed-v1', 'denied:noun', 'denied', 1, 'x', 'x', 'x', ARRAY['x'], 'Noun', 'n', 'N5'
     );
     RAISE EXCEPTION 'Expected permission denied when backend_reader inserts into content.vocab';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO content.slot_collocation_pools (
+      dataset_version, form_id, slot_id, driver_vocab_id, vocab_pool_id
+    ) VALUES (
+      'seed-v1', 'n1-no-n2#n1=bare|n2=bare', 'n1', 'ada066edfd:verb', 'noun[n]'
+    );
+    RAISE EXCEPTION 'Expected permission denied when backend_reader inserts into content.slot_collocation_pools';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -97,7 +114,7 @@ BEGIN
 END
 $$;
 
--- 3. Verify anon: SELECT on content.vocab is denied
+-- 3. Verify anon: SELECT on content.vocab and content.slot_collocation_pools is denied
 DO $$
 BEGIN
   SET LOCAL ROLE anon;
@@ -109,11 +126,18 @@ BEGIN
     NULL;
   END;
 
+  BEGIN
+    PERFORM count(*) FROM content.slot_collocation_pools;
+    RAISE EXCEPTION 'Expected permission denied when anon selects from content.slot_collocation_pools';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
   RESET ROLE;
 END
 $$;
 
--- 4. Verify authenticated: SELECT on content.vocab is denied
+-- 4. Verify authenticated: SELECT on content.vocab and content.slot_collocation_pools is denied
 DO $$
 BEGIN
   SET LOCAL ROLE authenticated;
@@ -121,6 +145,13 @@ BEGIN
   BEGIN
     PERFORM count(*) FROM content.vocab;
     RAISE EXCEPTION 'Expected permission denied when authenticated selects from content.vocab';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM count(*) FROM content.slot_collocation_pools;
+    RAISE EXCEPTION 'Expected permission denied when authenticated selects from content.slot_collocation_pools';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -190,6 +221,104 @@ BEGIN
     NULL;
   END;
 
+  -- Insert collocation pools + SOV-ordered grammar slots on test-v2 (n1 inserted before driver v1)
+  INSERT INTO content.vocab (
+    dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level, is_transitive, is_intransitive
+  ) VALUES (
+    'test-v2', 'taberu-test:verb', 'taberu-test', 1381383, '食べる', 'たべる', 'taberu', ARRAY['to eat'], 'Verb', 'v1', 'N5', true, false
+  );
+
+  INSERT INTO content.vocab_candidate_pools (dataset_version, id, role, constraints) VALUES
+    ('test-v2', 'noun[n|food]', 'Noun', '{"valid_subtypes": ["n"], "semantic_tags": ["food"]}'::jsonb),
+    ('test-v2', 'verb[vt]', 'Verb', '{"transitivity": "vt"}'::jsonb);
+
+  INSERT INTO content.vocab_pool_members (dataset_version, vocab_pool_id, vocab_id) VALUES
+    ('test-v2', 'noun[n|food]', 'tagged-test:noun'),
+    ('test-v2', 'verb[vt]', 'taberu-test:verb');
+
+  INSERT INTO content.grammar_templates (dataset_version, id, written, jlpt_level, topics, description)
+  VALUES ('test-v2', 'open-noun-wo-verb', 'N1をV1', 'N5', ARRAY['particles'], 'Test collocation');
+
+  INSERT INTO content.grammar_forms (dataset_version, id, template_id, written, result_role, result_head_slot, result_features)
+  VALUES ('test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 'open-noun-wo-verb', 'N1をV1', 'Verb', 'v1', '{"shape": "predicative"}'::jsonb);
+
+  INSERT INTO content.grammar_slots (
+    dataset_version, form_id, position, slot_id, role, collocates_with_slot, bundle_id, quiz_types
+  ) VALUES (
+    'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 0, 'n1', 'Noun', 'v1', 'bare', ARRAY[]::text[]
+  );
+
+  INSERT INTO content.grammar_slots (
+    dataset_version, form_id, position, slot_id, role, vocab_pool_id, bundle_id, quiz_types
+  ) VALUES (
+    'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 1, 'v1', 'Verb', 'verb[vt]', 'pred.nonpast.aff.plain.active', ARRAY['form']
+  );
+
+  SET CONSTRAINTS ALL IMMEDIATE;
+
+  INSERT INTO content.slot_collocation_pools (
+    dataset_version, form_id, slot_id, driver_vocab_id, vocab_pool_id, grammar_pool_id
+  ) VALUES (
+    'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 'n1', 'taberu-test:verb', 'noun[n|food]', NULL
+  );
+
+  -- Negative tests for deferred self-FK and CHECK constraints on collocations
+  BEGIN
+    INSERT INTO content.grammar_slots (
+      dataset_version, form_id, position, slot_id, role, collocates_with_slot, bundle_id, quiz_types
+    ) VALUES (
+      'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 2, 'n_bad_fk', 'Noun', 'missing_v', 'bare', ARRAY[]::text[]
+    );
+    SET CONSTRAINTS ALL IMMEDIATE;
+    RAISE EXCEPTION 'Expected foreign_key_violation for missing collocates_with_slot target';
+  EXCEPTION WHEN foreign_key_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO content.grammar_slots (
+      dataset_version, form_id, position, slot_id, role, collocates_with_slot, bundle_id, quiz_types
+    ) VALUES (
+      'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 2, 'n_self', 'Noun', 'n_self', 'bare', ARRAY[]::text[]
+    );
+    RAISE EXCEPTION 'Expected check_violation for self-collocation';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO content.grammar_slots (
+      dataset_version, form_id, position, slot_id, role, collocates_with_slot, bundle_id, quiz_types
+    ) VALUES (
+      'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 2, 'v_bad_role', 'Verb', 'v1', 'pred.nonpast.aff.plain.active', ARRAY[]::text[]
+    );
+    RAISE EXCEPTION 'Expected check_violation for non-Noun collocates_with_slot';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO content.grammar_slots (
+      dataset_version, form_id, position, slot_id, role, collocates_with_slot, vocab_pool_id, bundle_id, quiz_types
+    ) VALUES (
+      'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 2, 'n_direct_pool', 'Noun', 'v1', 'noun[n|food]', 'bare', ARRAY[]::text[]
+    );
+    RAISE EXCEPTION 'Expected check_violation for collocated slot with direct vocab_pool_id';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO content.slot_collocation_pools (
+      dataset_version, form_id, slot_id, driver_vocab_id, vocab_pool_id, grammar_pool_id
+    ) VALUES (
+      'test-v2', 'open-noun-wo-verb#n1=bare|v1=plain', 'n1', 'ebec658463:noun', NULL, NULL
+    );
+    RAISE EXCEPTION 'Expected check_violation when both vocab_pool_id and grammar_pool_id are NULL';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
   -- Promote staging -> live atomically
   PERFORM content.promote_dataset_version('test-v2');
 
@@ -230,27 +359,59 @@ BEGIN
     NULL;
   END;
 
-  -- Prune retired versions keeping 0 -> cascades cleanly to child tables of seed-v1
+  -- Insert a retired dataset with slot_collocation_pools rows to verify cascade pruning
+  INSERT INTO content.dataset_versions (id, status, openjlpt_ref)
+  VALUES ('test-retired-colloc', 'retired', 'test-ref');
+
+  INSERT INTO content.vocab (
+    dataset_version, id, openjlpt_id, jmdict_id, word, reading, romaji, meanings, role, conj_class, jlpt_level, noun_subtypes
+  ) VALUES
+    ('test-retired-colloc', 'n1:noun', 'n1', 1, 'パン', 'ぱん', 'pan', ARRAY['bread'], 'Noun', 'n', 'N5', ARRAY['n']),
+    ('test-retired-colloc', 'v1:verb', 'v1', 2, '食べる', 'たべる', 'taberu', ARRAY['to eat'], 'Verb', 'v1', 'N5', NULL);
+
+  INSERT INTO content.vocab_candidate_pools (dataset_version, id, role, constraints) VALUES
+    ('test-retired-colloc', 'noun[n|food]', 'Noun', '{}'::jsonb),
+    ('test-retired-colloc', 'verb[vt]', 'Verb', '{}'::jsonb);
+
+  INSERT INTO content.grammar_templates (dataset_version, id, written, jlpt_level, topics, description)
+  VALUES ('test-retired-colloc', 't1', 'N1をV1', 'N5', ARRAY['particles'], 'Test');
+
+  INSERT INTO content.grammar_forms (dataset_version, id, template_id, written, result_role, result_head_slot, result_features)
+  VALUES ('test-retired-colloc', 't1#1', 't1', 'N1をV1', 'Verb', 'v1', '{"shape": "predicative"}'::jsonb);
+
+  INSERT INTO content.grammar_slots (dataset_version, form_id, position, slot_id, role, vocab_pool_id, bundle_id, quiz_types)
+  VALUES ('test-retired-colloc', 't1#1', 0, 'v1', 'Verb', 'verb[vt]', 'pred.nonpast.aff.plain.active', ARRAY['form']);
+
+  INSERT INTO content.grammar_slots (dataset_version, form_id, position, slot_id, role, collocates_with_slot, bundle_id, quiz_types)
+  VALUES ('test-retired-colloc', 't1#1', 1, 'n1', 'Noun', 'v1', 'bare', ARRAY[]::text[]);
+
+  INSERT INTO content.slot_collocation_pools (dataset_version, form_id, slot_id, driver_vocab_id, vocab_pool_id)
+  VALUES ('test-retired-colloc', 't1#1', 'n1', 'v1:verb', 'noun[n|food]');
+
+  -- Prune retired versions keeping 0 -> cascades cleanly to child tables of seed-v1 and test-retired-colloc
   SELECT content.prune_retired_versions(0) INTO v_pruned;
-  IF v_pruned <> 1 THEN
-    RAISE EXCEPTION 'Expected 1 retired version pruned, got %', v_pruned;
+  IF v_pruned <> 2 THEN
+    RAISE EXCEPTION 'Expected 2 retired versions pruned, got %', v_pruned;
   END IF;
 
   IF EXISTS (SELECT 1 FROM content.vocab_candidate_pools WHERE dataset_version = 'seed-v1')
     OR EXISTS (SELECT 1 FROM content.vocab_pool_members WHERE dataset_version = 'seed-v1')
     OR EXISTS (SELECT 1 FROM content.grammar_candidate_pools WHERE dataset_version = 'seed-v1')
-    OR EXISTS (SELECT 1 FROM content.grammar_pool_members WHERE dataset_version = 'seed-v1') THEN
-    RAISE EXCEPTION 'Expected cascade delete to clear new pool tables for seed-v1';
+    OR EXISTS (SELECT 1 FROM content.grammar_pool_members WHERE dataset_version = 'seed-v1')
+    OR EXISTS (SELECT 1 FROM content.slot_collocation_pools WHERE dataset_version IN ('seed-v1', 'test-retired-colloc')) THEN
+    RAISE EXCEPTION 'Expected cascade delete to clear pool tables for retired versions';
   END IF;
 
   RESET ROLE;
 END
 $$;
 
--- 6. Verify backend_reader can read back both default and non-empty semantic_tags on promoted live dataset
+-- 6. Verify backend_reader can read back semantic_tags, collocates_with_slot, and slot_collocation_pools on live test-v2
 DO $$
 DECLARE
   v_tags text[];
+  v_driver_slot text;
+  v_vocab_pool text;
 BEGIN
   SET LOCAL ROLE backend_reader;
 
@@ -266,6 +427,20 @@ BEGIN
   WHERE dataset_version = 'test-v2' AND id = 'tagged-test:noun';
   IF v_tags <> ARRAY['inanimate', 'object'] THEN
     RAISE EXCEPTION 'backend_reader expected {inanimate,object} on tagged-test:noun, got %', v_tags;
+  END IF;
+
+  SELECT collocates_with_slot INTO v_driver_slot
+  FROM content.grammar_slots
+  WHERE dataset_version = 'test-v2' AND form_id = 'open-noun-wo-verb#n1=bare|v1=plain' AND slot_id = 'n1';
+  IF v_driver_slot <> 'v1' THEN
+    RAISE EXCEPTION 'backend_reader expected collocates_with_slot=v1, got %', v_driver_slot;
+  END IF;
+
+  SELECT vocab_pool_id INTO v_vocab_pool
+  FROM content.slot_collocation_pools
+  WHERE dataset_version = 'test-v2' AND form_id = 'open-noun-wo-verb#n1=bare|v1=plain' AND slot_id = 'n1' AND driver_vocab_id = 'taberu-test:verb';
+  IF v_vocab_pool <> 'noun[n|food]' THEN
+    RAISE EXCEPTION 'backend_reader expected slot_collocation_pools vocab_pool_id=noun[n|food], got %', v_vocab_pool;
   END IF;
 
   RESET ROLE;

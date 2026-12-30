@@ -61,6 +61,7 @@ type ContentGrammarSlot struct {
 	ExcludedDistractors []string    `json:"excluded_distractors"`
 	VocabPoolID         pgtype.Text `json:"vocab_pool_id"`
 	GrammarPoolID       pgtype.Text `json:"grammar_pool_id"`
+	CollocatesWithSlot  pgtype.Text `json:"collocates_with_slot"`
 }
 
 type ContentGrammarTemplate struct {
@@ -71,6 +72,15 @@ type ContentGrammarTemplate struct {
 	Topics         []string `json:"topics"`
 	Description    string   `json:"description"`
 	Source         []byte   `json:"source"`
+}
+
+type ContentSlotCollocationPool struct {
+	DatasetVersion string      `json:"dataset_version"`
+	FormID         string      `json:"form_id"`
+	SlotID         string      `json:"slot_id"`
+	DriverVocabID  string      `json:"driver_vocab_id"`
+	VocabPoolID    pgtype.Text `json:"vocab_pool_id"`
+	GrammarPoolID  pgtype.Text `json:"grammar_pool_id"`
 }
 
 type ContentVocab struct {
