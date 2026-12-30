@@ -261,6 +261,8 @@ flowchart LR
 ```
 *Quiz generation flow across `generator.go`, `fill.go`, and `budget.go` inside `internal/generator/`.*
 
+Each quiz request flows from form filtering into two-pass slot expansion while checking nesting budgets at every step.
+
 ##### Form Selection & Seeding (`generator.go`)
 - **Repeatable quiz seeds:** `Generate` creates a seeded `PCG` (Permuted Congruential Generator) from the request seed and derives a separate seed per item. The same dataset and seed always produce the exact same quiz for testing and review.
 - **Up-front form filtering:** `filterForms` narrows the snapshot's forms to the requested JLPT level, topics, and quiz types. It also calls `formCanFill` to drop any form that cannot fit inside the nesting limits from `NestingPolicy.ForLevel`, so `Generate` never picks an unfillable form.
