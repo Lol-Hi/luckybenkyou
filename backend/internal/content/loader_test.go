@@ -101,7 +101,7 @@ func seedRawData(version string) RawData {
 		GrammarPoolMembers: []store.ContentGrammarPoolMember{
 			{DatasetVersion: version, GrammarPoolID: "noun[n]@bare@N5", CandidateFormID: "n1-no-n2#n1=bare|n2=bare"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			{
 				DatasetVersion: version,
 				FormID:         "n1-no-n2#n1=bare|n2=bare",

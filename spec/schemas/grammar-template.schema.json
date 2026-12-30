@@ -41,6 +41,19 @@
         "text"
       ]
     },
+    "CollocationArg": {
+      "type": "string",
+      "enum": ["object", "subject", "destination", "location", "target", "transport"]
+    },
+    "CollocationSpec": {
+      "type": "object",
+      "required": ["slot", "arg"],
+      "properties": {
+        "slot": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "arg": { "$ref": "#/$defs/CollocationArg" }
+      },
+      "additionalProperties": false
+    },
     "FormSpec": {
       "type": "object",
       "properties": {
@@ -106,6 +119,7 @@
               "items": { "$ref": "#/$defs/SemanticTag" },
               "uniqueItems": true
             },
+            "collocates_with": { "$ref": "#/$defs/CollocationSpec" },
             "form": { "type": "string" },
             "forms": { "type": "array" },
             "vary": {},

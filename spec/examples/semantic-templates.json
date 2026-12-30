@@ -78,5 +78,65 @@
       "valid_subtypes": ["n"],
       "semantic_tags": ["person"]
     }
+  },
+  {
+    "id": "open-noun-wo-verb",
+    "written": "N1をV1",
+    "jlpt_level": "N5",
+    "topics": ["particles", "transitive-verbs", "collocations"],
+    "description": "Open transitive verb paired with a collocated object noun.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "collocates_with": { "slot": "v1", "arg": "object" },
+        "form": "bare"
+      },
+      { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
+      {
+        "id": "v1",
+        "role": "Verb",
+        "transitivity": "vt",
+        "allow_nesting": false,
+        "form": "plain",
+        "vary": ["tense"]
+      }
+    ],
+    "result": { "follows": "v1" }
+  },
+  {
+    "id": "person-ga-object-wo-verb",
+    "written": "N1(person)がN2をV1",
+    "jlpt_level": "N5",
+    "topics": ["particles", "transitive-verbs", "collocations"],
+    "description": "Multi-noun collocation intersecting static person subject tags with verb object constraints.",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "collocates_with": { "slot": "v1", "arg": "subject" },
+        "form": "bare"
+      },
+      { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "collocates_with": { "slot": "v1", "arg": "object" },
+        "form": "bare"
+      },
+      { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
+      {
+        "id": "v1",
+        "role": "Verb",
+        "transitivity": "vt",
+        "allow_nesting": false,
+        "form": "plain"
+      }
+    ],
+    "result": { "follows": "v1" }
   }
 ]

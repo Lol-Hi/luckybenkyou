@@ -113,6 +113,32 @@
       },
       "additionalProperties": false
     },
+    "CollocationPoolRef": {
+      "type": "object",
+      "properties": {
+        "vocab_pool_id": { "type": "string", "minLength": 1 },
+        "grammar_pool_id": { "type": "string", "minLength": 1 }
+      },
+      "anyOf": [
+        { "required": ["vocab_pool_id"] },
+        { "required": ["grammar_pool_id"] }
+      ],
+      "additionalProperties": false
+    },
+    "SlotCollocations": {
+      "type": "object",
+      "required": ["driver_slot", "by_vocab_id"],
+      "properties": {
+        "driver_slot": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+        "by_vocab_id": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/CollocationPoolRef" }
+        }
+      },
+      "additionalProperties": false
+    },
     "ExpandedSlot": {
       "type": "object",
       "required": ["id", "role", "quiz"],
@@ -121,6 +147,7 @@
         "role": { "$ref": "#/$defs/SlotRole" },
         "vocab_pool_id": { "type": "string", "minLength": 1 },
         "grammar_pool_id": { "type": "string", "minLength": 1 },
+        "collocations": { "$ref": "#/$defs/SlotCollocations" },
         "surface": { "type": "string", "minLength": 1 },
         "reading": { "type": "string", "minLength": 1 },
         "lexeme_id": { "type": "string", "minLength": 1 },
@@ -137,6 +164,18 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
+        }
+      },
+      "if": { "required": ["collocations"] },
+      "then": {
+        "properties": {
+          "role": { "const": "Noun" }
+        },
+        "not": {
+          "anyOf": [
+            { "required": ["vocab_pool_id"] },
+            { "required": ["grammar_pool_id"] }
+          ]
         }
       },
       "additionalProperties": false

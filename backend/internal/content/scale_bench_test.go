@@ -149,10 +149,10 @@ func buildN5ToN1RawData() RawData {
 		}
 	}
 
-	slots := make([]store.ContentGrammarSlot, 0, formCount*4)
+	slots := make([]store.ListGrammarSlotsByVersionRow, 0, formCount*4)
 	for _, f := range forms {
 		slots = append(slots,
-			store.ContentGrammarSlot{
+			store.ListGrammarSlotsByVersionRow{
 				DatasetVersion: version,
 				FormID:         f.ID,
 				Position:       0,
@@ -163,7 +163,7 @@ func buildN5ToN1RawData() RawData {
 				BundleID:       pgtype.Text{String: "bare", Valid: true},
 				QuizTypes:      []string{},
 			},
-			store.ContentGrammarSlot{
+			store.ListGrammarSlotsByVersionRow{
 				DatasetVersion: version,
 				FormID:         f.ID,
 				Position:       1,
@@ -173,7 +173,7 @@ func buildN5ToN1RawData() RawData {
 				Reading:        pgtype.Text{String: "の", Valid: true},
 				QuizTypes:      []string{"particle"},
 			},
-			store.ContentGrammarSlot{
+			store.ListGrammarSlotsByVersionRow{
 				DatasetVersion: version,
 				FormID:         f.ID,
 				Position:       2,
@@ -183,7 +183,7 @@ func buildN5ToN1RawData() RawData {
 				BundleID:       pgtype.Text{String: "pred.nonpast.aff.plain.active", Valid: true},
 				QuizTypes:      []string{"form"},
 			},
-			store.ContentGrammarSlot{
+			store.ListGrammarSlotsByVersionRow{
 				DatasetVersion: version,
 				FormID:         f.ID,
 				Position:       3,

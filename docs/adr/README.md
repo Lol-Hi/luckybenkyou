@@ -17,3 +17,4 @@
 | [0013](0013-hosting-and-deployment.md) | Host DB on Supabase (`ap-southeast-1`), API on Cloud Run (`asia-southeast1`), and web on Vercel | Superseded by 0014 |
 | [0014](0014-aws-lambda-backend-hosting.md) | Host Go API on AWS Lambda (`ap-southeast-1`) + Function URL for permanent zero-cost hosting | Accepted |
 | [0015](0015-grammar-candidate-pools.md) | Use symmetric `vocab_*` and `grammar_*` candidate pool tables and fields | Accepted |
+| [0016](0016-verb-collocation-pools.md) | Pre-compute cross-slot verb collocation pools in `data-pipeline/` and `content.slot_collocation_pools` | Accepted |

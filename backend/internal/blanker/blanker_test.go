@@ -47,7 +47,7 @@ func blankerTestSnapshot(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "test-v1", VocabPoolID: "noun[n]", VocabID: "n2"},
 			{DatasetVersion: "test-v1", VocabPoolID: "verb[any]", VocabID: "v1"},
 		},
-		Slots: []store.ContentGrammarSlot{
+		Slots: []store.ListGrammarSlotsByVersionRow{
 			// n1-wa-n2 (excluded_distractors: が, も)
 			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 1, SlotID: "ha", Role: "Particle", Surface: pgtype.Text{String: "は", Valid: true}, Reading: pgtype.Text{String: "は", Valid: true}, QuizTypes: []string{"particle"}, ExcludedDistractors: []string{"が", "も"}},

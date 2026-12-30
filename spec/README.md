@@ -16,8 +16,9 @@ Single source of truth for LuckyBenkyou across Python (`data-pipeline/`), Go (`b
 | `conjugation/golden/*.csv` | Acceptance test tables (`verbs.csv`, `adjectives.csv`, `nouns_adverbs.csv`) |
 | `openapi/quiz-api.v1.yaml` | OpenAPI 3.0.3 REST contract for `/v1/health`, `/v1/meta`, and `/v1/quizzes` |
 | `examples/n5-templates.json` | Migrated N5 templates + `Vたほうがいい` example |
-| `examples/semantic-templates.json` | Example templates using optional `semantic_tags` and `allow_nesting` constraints |
+| `examples/semantic-templates.json` | Example templates using `semantic_tags`, `allow_nesting`, and `collocates_with` constraints |
 | `examples/filled-grammar-sample.json` | Sample filled-grammar output |
+| `examples/collocation-filled-sample.json` | Sample filled-grammar output with verb-narrowed `collocations` mappings |
 | `examples/vocab-sample.json` | Sample normalized vocabulary records across all roles |
 | `scripts/check_spec.py` | Validation script and reference conjugation interpreter |
 
