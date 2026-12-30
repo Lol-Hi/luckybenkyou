@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
-from typing import cast
+from collections.abc import Collection, Mapping, Sequence
+from typing import Any, cast
 
 from luckybenkyou_pipeline.models.filled import (
     ExpandedGrammarForm,
@@ -11,7 +11,7 @@ from luckybenkyou_pipeline.models.filled import (
     GrammarCandidatePool,
     VocabCandidatePool,
 )
-from luckybenkyou_pipeline.models.vocab import JLPTLevel
+from luckybenkyou_pipeline.models.vocab import InflectableRole, JLPTLevel
 from luckybenkyou_pipeline.process.matching import (
     GrammaticalTraits,
     grammar_pool_id,
@@ -19,6 +19,61 @@ from luckybenkyou_pipeline.process.matching import (
     matches_constraints,
     traits_from_result,
 )
+
+
+def index_forms_by_role_bundle(
+    forms: Sequence[ExpandedGrammarForm],
+    template_levels: Mapping[str, str],
+) -> dict[tuple[str, str], list[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]]:
+    """Group expanded forms with their result traits and JLPT level by ``(role, bundle_id)``."""
+    by_role_bundle: dict[
+        tuple[str, str], list[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]
+    ] = {}
+    for form in forms:
+        key = (form.result.role, form.result.bundle_id)
+        cand_level = template_levels[form.template_id]
+        by_role_bundle.setdefault(key, []).append(
+            (form, traits_from_result(form.result), cand_level)
+        )
+    return by_role_bundle
+
+
+def build_grammar_pool_for_constraints(
+    *,
+    role: InflectableRole,
+    slot_constraints: Mapping[str, Any],
+    bundle_id: str,
+    outer_level: JLPTLevel,
+    by_role_bundle: Mapping[
+        tuple[str, str], Sequence[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]
+    ],
+    tag_closures: Mapping[str, frozenset[str]] | None = None,
+    required_tag_groups: Sequence[frozenset[str]] | None = None,
+) -> GrammarCandidatePool | None:
+    """Build a :class:`GrammarCandidatePool` for one slot's constraints, or ``None`` if empty."""
+    matching = sorted(
+        cand.id
+        for cand, cand_traits, cand_level in by_role_bundle.get((role, bundle_id), ())
+        if jlpt_at_most(cand_level, outer_level)
+        and matches_constraints(
+            cand_traits,
+            role,
+            slot_constraints,
+            tag_closures=tag_closures,
+            required_tag_groups=required_tag_groups,
+        )
+    )
+    if not matching:
+        return None
+    gp_id = grammar_pool_id(role, slot_constraints, bundle_id, outer_level)
+    return GrammarCandidatePool(
+        id=gp_id,
+        role=role,
+        constraints=dict(slot_constraints),
+        bundle_id=bundle_id,
+        max_jlpt_level=outer_level,
+        form_ids=matching,
+    )
 
 
 def populate_grammar_pools(
@@ -45,65 +100,46 @@ def populate_grammar_pools(
         slot receives ``grammar_pool_id`` (``None`` when disallowed or zero forms
         match), and ``grammar_pools`` contains all non-empty pools.
     """
-    by_role_bundle: dict[
-        tuple[str, str], list[tuple[ExpandedGrammarForm, GrammaticalTraits, str]]
-    ] = {}
-    for form in forms:
-        key = (form.result.role, form.result.bundle_id)
-        cand_level = template_levels[form.template_id]
-        by_role_bundle.setdefault(key, []).append(
-            (form, traits_from_result(form.result), cand_level)
-        )
+    by_role_bundle = index_forms_by_role_bundle(forms, template_levels)
 
     grammar_pools: dict[str, GrammarCandidatePool] = {}
-    match_cache: dict[str, list[str]] = {}
+    match_cache: dict[str, GrammarCandidatePool | None] = {}
     updated_forms: list[ExpandedGrammarForm] = []
 
     for form in forms:
-        outer_level = template_levels[form.template_id]
+        outer_level = cast(JLPTLevel, template_levels[form.template_id])
         new_slots: list[ExpandedSlot] = []
         for slot in form.slots:
             if no_nesting_slots is not None and (form.template_id, slot.id) in no_nesting_slots:
                 new_slots.append(slot.model_copy(update={"grammar_pool_id": None}))
                 continue
-            if slot.role in ("Noun", "Verb", "Adjective", "Adverb") and slot.bundle_id:
-                pool_key = slot.vocab_pool_id
+            if (
+                slot.role in ("Noun", "Verb", "Adjective", "Adverb")
+                and slot.bundle_id
+                and slot.vocab_pool_id is not None
+            ):
                 slot_constraints = (
-                    vocab_pools[pool_key].constraints
-                    if pool_key and pool_key in vocab_pools
+                    vocab_pools[slot.vocab_pool_id].constraints
+                    if slot.vocab_pool_id in vocab_pools
                     else {}
                 )
-                gp_id = grammar_pool_id(
-                    slot.role, slot_constraints, slot.bundle_id, cast(JLPTLevel, outer_level)
-                )
-                matching = match_cache.get(gp_id)
-                if matching is None:
-                    matching = sorted(
-                        cand.id
-                        for cand, cand_traits, cand_level in by_role_bundle.get(
-                            (slot.role, slot.bundle_id), []
-                        )
-                        if jlpt_at_most(cand_level, outer_level)
-                        and matches_constraints(
-                            cand_traits,
-                            slot.role,
-                            slot_constraints,
-                            tag_closures=tag_closures,
-                        )
+                gp_id = grammar_pool_id(slot.role, slot_constraints, slot.bundle_id, outer_level)
+                if gp_id not in match_cache:
+                    pool = build_grammar_pool_for_constraints(
+                        role=slot.role,
+                        slot_constraints=slot_constraints,
+                        bundle_id=slot.bundle_id,
+                        outer_level=outer_level,
+                        by_role_bundle=by_role_bundle,
+                        tag_closures=tag_closures,
                     )
-                    match_cache[gp_id] = matching
-                    if matching:
-                        grammar_pools[gp_id] = GrammarCandidatePool(
-                            id=gp_id,
-                            role=slot.role,
-                            constraints=slot_constraints,
-                            bundle_id=slot.bundle_id,
-                            max_jlpt_level=cast(JLPTLevel, outer_level),
-                            form_ids=matching,
-                        )
+                    match_cache[gp_id] = pool
+                    if pool is not None:
+                        grammar_pools[gp_id] = pool
+                cached_pool = match_cache[gp_id]
                 new_slots.append(
                     slot.model_copy(
-                        update={"grammar_pool_id": gp_id if matching else None}
+                        update={"grammar_pool_id": gp_id if cached_pool is not None else None}
                     )
                 )
             else:

@@ -4,7 +4,7 @@
 - **Reads (do not edit):** `spec/`, `supabase/migrations/`.
 - **Invariants:**
   - Never commit generated files under `data-pipeline/data/` (ADR 0009); keep only `data-pipeline/data/.gitkeep` tracked.
-  - Keep version-controlled configuration files (such as `config/wn_anchor_map.json` and `config/semantic_overrides.json`) under `data-pipeline/config/`, never inside `data-pipeline/data/`.
+  - Keep version-controlled configuration files (such as `config/wn_noun_anchor_map.json`, `config/noun_semantic_overrides.json`, `config/wn_verb_anchor_map.json`, and `config/verb_collocation_overrides.json`) under `data-pipeline/config/`, never inside `data-pipeline/data/`.
   - Unit and golden tests must never make live HTTP requests or download WordNet lexicons; use frozen fixtures (`tests/fixtures/`).
   - Validate every template and output bundle against `spec/forms.yaml`, `spec/conjugation/rules.yaml`, and `spec/schemas/*.schema.json`.
   - Enforce PEP 257 / Google-style docstrings via Ruff `D` rules in `src/` (`tests/` is exempted).

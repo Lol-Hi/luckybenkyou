@@ -7,7 +7,7 @@ from wn._config import config as wn_config
 
 from luckybenkyou_pipeline.fetch.wordnet import wn_data_dir
 from luckybenkyou_pipeline.models.vocab import NounRecord, VerbRecord
-from luckybenkyou_pipeline.process.semantic import (
+from luckybenkyou_pipeline.process.noun_semantics import (
     FixtureLookup,
     MissingWordNetError,
     WnJaLookup,

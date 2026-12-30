@@ -21,7 +21,7 @@ from luckybenkyou_pipeline.fetch.wordnet import (
     wn_data_dir,
 )
 from luckybenkyou_pipeline.models.vocab import NounRecord, VocabRecord
-from luckybenkyou_pipeline.process.semantic_overrides import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
     LoadedSemanticOverrides,
     SemanticOverride,
 )
@@ -47,22 +47,22 @@ class SemanticLookup(Protocol):
         ...
 
 
-def default_anchor_map_path() -> Path:
-    """Resolve ``data-pipeline/config/wn_anchor_map.json`` from CWD or package location."""
+def default_noun_anchor_map_path() -> Path:
+    """Resolve ``data-pipeline/config/wn_noun_anchor_map.json`` from CWD or package location."""
     for candidate in (
-        Path("config/wn_anchor_map.json"),
-        Path("data-pipeline/config/wn_anchor_map.json"),
+        Path("config/wn_noun_anchor_map.json"),
+        Path("data-pipeline/config/wn_noun_anchor_map.json"),
     ):
         if candidate.is_file():
             return candidate.resolve()
-    return (Path(__file__).resolve().parents[3] / "config/wn_anchor_map.json").resolve()
+    return (Path(__file__).resolve().parents[3] / "config/wn_noun_anchor_map.json").resolve()
 
 
 def load_anchor_map(path: Path, valid_tags: frozenset[str]) -> dict[str, tuple[str, ...]]:
     """Load and validate an OEWN synset-to-semantic-tags anchor mapping file.
 
     Args:
-        path: Path to ``wn_anchor_map.json``.
+        path: Path to ``wn_noun_anchor_map.json``.
         valid_tags: Canonical tag names from ``spec/semantic-tags.yaml``.
 
     Returns:
@@ -114,7 +114,7 @@ class WnJaLookup:
         self._ja_lexicon = ja_lexicon
         self._expand_lexicon = expand_lexicon
 
-        resolved_map = anchor_map_path or default_anchor_map_path()
+        resolved_map = anchor_map_path or default_noun_anchor_map_path()
         self._anchors = load_anchor_map(resolved_map, spec.semantic_tags)
         self._anchor_map_sha256 = hashlib.sha256(resolved_map.read_bytes()).hexdigest()
         self._wn_version = importlib.metadata.version("wn")
@@ -195,13 +195,13 @@ class WnJaLookup:
             return frozenset(tags)
 
     def provenance(self) -> dict[str, Any]:
-        """Return pinned WordNet lexicon and anchor-map provenance."""
+        """Return pinned WordNet lexicon and noun anchor-map provenance."""
         return {
             "source": "wn-ja",
             "ja_lexicon": self._ja_lexicon,
             "expand_lexicon": self._expand_lexicon,
             "wn_version": self._wn_version,
-            "anchor_map_sha256": self._anchor_map_sha256,
+            "noun_anchor_map_sha256": self._anchor_map_sha256,
         }
 
 

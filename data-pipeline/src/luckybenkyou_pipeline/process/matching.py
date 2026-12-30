@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -154,12 +154,31 @@ def _matches_trait_set(
     return bool(actual) and actual <= allowed
 
 
+def _matches_semantic_group(
+    traits: GrammaticalTraits,
+    allowed_sem_set: frozenset[str],
+    tag_closures: Mapping[str, frozenset[str]] | None,
+) -> bool:
+    if traits.match_mode == "any_of":
+        return bool(traits.semantic_tags & allowed_sem_set)
+    if not traits.semantic_tags:
+        return False
+    return all(
+        bool(
+            (tag_closures.get(tag, frozenset({tag})) if tag_closures else frozenset({tag}))
+            & allowed_sem_set
+        )
+        for tag in traits.semantic_tags
+    )
+
+
 def matches_constraints(
     traits: GrammaticalTraits,
     role: InflectableRole,
     constraints: Mapping[str, Any],
     *,
     tag_closures: Mapping[str, frozenset[str]] | None = None,
+    required_tag_groups: Sequence[frozenset[str]] | None = None,
 ) -> bool:
     """Return whether normalized ``traits`` satisfy a slot's ``role`` and ``constraints``.
 
@@ -170,6 +189,8 @@ def matches_constraints(
             ``transitivity``, ``adj_classes``).
         tag_closures: Optional transitive closure map used for ``all_of`` semantic
             entailment on nested grammar results.
+        required_tag_groups: Optional conjunctive sequence of disjunctive semantic tag
+            sets used when intersecting orthogonal slot and verb collocation tags.
 
     Returns:
         ``True`` if ``traits`` satisfy ``role`` and all active constraints.
@@ -184,23 +205,15 @@ def matches_constraints(
         ):
             return False
 
+        if required_tag_groups is not None:
+            return all(
+                _matches_semantic_group(traits, group, tag_closures)
+                for group in required_tag_groups
+            )
+
         allowed_sem = constraints.get("semantic_tags")
         if allowed_sem is not None:
-            allowed_sem_set = frozenset(allowed_sem)
-            if traits.match_mode == "any_of":
-                # Fail closed: untagged nouns (empty semantic_tags) never match a tagged slot.
-                return bool(traits.semantic_tags & allowed_sem_set)
-            # For nested grammar results (all_of), use taxonomy entailment so a
-            # `person` result satisfies an outer `animate` slot without breaking exact matches.
-            if not traits.semantic_tags:
-                return False
-            return all(
-                bool(
-                    (tag_closures.get(tag, frozenset({tag})) if tag_closures else frozenset({tag}))
-                    & allowed_sem_set
-                )
-                for tag in traits.semantic_tags
-            )
+            return _matches_semantic_group(traits, frozenset(allowed_sem), tag_closures)
         return True
 
     if role == "Verb":

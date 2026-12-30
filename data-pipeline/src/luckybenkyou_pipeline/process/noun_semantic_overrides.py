@@ -292,7 +292,7 @@ SemanticOverride = Annotated[
 
 
 class SemanticOverridesFile(BaseModel):
-    """Top-level schema for ``data-pipeline/config/semantic_overrides.json``."""
+    """Top-level schema for ``data-pipeline/config/noun_semantic_overrides.json``."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -315,15 +315,17 @@ class LoadedSemanticOverrides:
     path: Path | None = None
 
 
-def default_overrides_path() -> Path:
-    """Resolve ``data-pipeline/config/semantic_overrides.json`` from CWD or package root."""
+def default_noun_overrides_path() -> Path:
+    """Resolve ``data-pipeline/config/noun_semantic_overrides.json`` from CWD or package root."""
     for candidate in (
-        Path("config/semantic_overrides.json"),
-        Path("data-pipeline/config/semantic_overrides.json"),
+        Path("config/noun_semantic_overrides.json"),
+        Path("data-pipeline/config/noun_semantic_overrides.json"),
     ):
         if candidate.is_file():
             return candidate.resolve()
-    return (Path(__file__).resolve().parents[3] / "config/semantic_overrides.json").resolve()
+    return (
+        Path(__file__).resolve().parents[3] / "config/noun_semantic_overrides.json"
+    ).resolve()
 
 
 def _validate_override_rules(
@@ -358,8 +360,8 @@ def _validate_override_rules(
         ov.validate_against_spec(spec)
 
 
-def load_semantic_overrides(path: Path, spec: LoadedSpec) -> LoadedSemanticOverrides:
-    """Load, validate, and hash a ``semantic_overrides.json`` file against ``spec``.
+def load_noun_semantic_overrides(path: Path, spec: LoadedSpec) -> LoadedSemanticOverrides:
+    """Load, validate, and hash a ``noun_semantic_overrides.json`` file against ``spec``.
 
     Args:
         path: Path to the overrides JSON file.

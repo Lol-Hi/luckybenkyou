@@ -27,7 +27,7 @@ def test_golden_build_matches_checked_in_snapshot() -> None:
 
 
 def test_semantic_build_narrows_vocab_and_grammar_pools_deterministically() -> None:
-    from luckybenkyou_pipeline.process.semantic import FixtureLookup
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
 
     spec = load_spec(REPO_ROOT / "spec")
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
@@ -66,12 +66,12 @@ def test_semantic_build_narrows_vocab_and_grammar_pools_deterministically() -> N
 
 
 def test_split_override_separates_dual_animacy_noun_pools(tmp_path: Path) -> None:
-    from luckybenkyou_pipeline.process.semantic import FixtureLookup
-    from luckybenkyou_pipeline.process.semantic_overrides import (
+    from luckybenkyou_pipeline.process.noun_semantic_overrides import (
         SplitOverride,
         SplitSense,
         overrides_from_models,
     )
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
 
     spec = load_spec(REPO_ROOT / "spec")
     templates_dir = tmp_path / "templates"
@@ -156,7 +156,7 @@ def test_split_override_separates_dual_animacy_noun_pools(tmp_path: Path) -> Non
     assert "fish000001:noun#food" in vocab_pools["noun[n,semantic_tags=food]"].vocab_ids
     assert "fish000001:noun#animal" not in vocab_pools["noun[n,semantic_tags=food]"].vocab_ids
     assert artifact.semantic is not None
-    assert artifact.semantic["overrides_sha256"] == overrides.sha256
+    assert artifact.semantic["noun_overrides_sha256"] == overrides.sha256
     assert artifact.semantic["report"]["split_nouns"] == 1
 
 

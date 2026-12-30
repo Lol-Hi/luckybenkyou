@@ -21,18 +21,28 @@ from luckybenkyou_pipeline.load.postgres import (
 from luckybenkyou_pipeline.models.filled import FilledGrammarOutput
 from luckybenkyou_pipeline.models.vocab import VocabRecord
 from luckybenkyou_pipeline.process.build import BuildArtifact, build_dataset
-from luckybenkyou_pipeline.process.semantic import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
+    LoadedSemanticOverrides,
+    default_noun_overrides_path,
+    load_noun_semantic_overrides,
+)
+from luckybenkyou_pipeline.process.noun_semantics import (
     MissingWordNetError,
     SemanticLookup,
     WnJaLookup,
 )
-from luckybenkyou_pipeline.process.semantic_overrides import (
-    LoadedSemanticOverrides,
-    default_overrides_path,
-    load_semantic_overrides,
+from luckybenkyou_pipeline.process.verb_collocation_overrides import (
+    VerbOverrideTable,
+    default_verb_overrides_path,
+    load_verb_overrides,
+)
+from luckybenkyou_pipeline.process.verb_collocations import (
+    VerbCollocationLookup,
+    WnJaVerbLookup,
 )
 from luckybenkyou_pipeline.spec import LoadedSpec, default_spec_dir, load_spec
 from luckybenkyou_pipeline.validate.validator import (
+    lint_fixed_verb_collocations,
     load_and_validate_templates,
     validate_filled_output,
     validate_vocab,
@@ -186,16 +196,40 @@ def _build_default_tagger(data_dir: Path, spec: LoadedSpec) -> SemanticLookup:
         ) from exc
 
 
-def _load_overrides_or_fail(
-    overrides_path: Path | None,
+def _load_noun_overrides_or_fail(
+    noun_overrides_path: Path | None,
     spec: LoadedSpec,
 ) -> LoadedSemanticOverrides:
-    """Load semantic overrides from disk or raise a CLI-friendly validation error."""
-    resolved = overrides_path or default_overrides_path()
+    """Load noun semantic overrides from disk or raise a CLI-friendly validation error."""
+    resolved = noun_overrides_path or default_noun_overrides_path()
     try:
-        return load_semantic_overrides(resolved, spec)
+        return load_noun_semantic_overrides(resolved, spec)
     except (OSError, ValueError) as exc:
-        raise typer.BadParameter(f"Invalid semantic overrides at {resolved}: {exc}") from exc
+        raise typer.BadParameter(f"Invalid noun semantic overrides at {resolved}: {exc}") from exc
+
+
+def _build_default_verb_lookup(data_dir: Path, spec: LoadedSpec) -> VerbCollocationLookup:
+    """Construct the default WN-JA verb lookup or raise a CLI-friendly error if missing."""
+    try:
+        return WnJaVerbLookup(wn_dir=data_dir / "wn", spec=spec)
+    except MissingWordNetError as exc:
+        raise typer.BadParameter(
+            f"{exc}; run `pipeline fetch` first or pass --skip-semantic"
+        ) from exc
+
+
+def _load_verb_overrides_or_fail(
+    verb_overrides_path: Path | None,
+    spec: LoadedSpec,
+) -> VerbOverrideTable:
+    """Load verb collocation overrides from disk or raise a CLI-friendly error."""
+    resolved = verb_overrides_path or default_verb_overrides_path()
+    try:
+        return load_verb_overrides(resolved, spec)
+    except (OSError, ValueError) as exc:
+        raise typer.BadParameter(
+            f"Invalid verb collocation overrides at {resolved}: {exc}"
+        ) from exc
 
 
 def _echo_semantic_summary(artifact: BuildArtifact) -> None:
@@ -208,6 +242,12 @@ def _echo_semantic_summary(artifact: BuildArtifact) -> None:
             f"(overridden={rep.get('overridden_nouns', 0)}, "
             f"split={rep.get('split_nouns', 0)}, "
             f"unmatched={rep['unmatched_nouns']}, conflicts={rep['conflict_nouns']})"
+        )
+    if "semantic" in manifest and "verb_report" in manifest["semantic"]:
+        vrep = manifest["semantic"]["verb_report"]
+        typer.echo(
+            f"Verb collocations: {vrep['mapped_verbs']}/{vrep['total_verbs']} verbs mapped "
+            f"(split={vrep['split_verbs_expanded']}, unmapped={vrep['unmapped_verbs']})"
         )
     report = artifact.tagging_report
     if report is not None and report.unmatched_overrides:
@@ -267,9 +307,13 @@ def cmd_build(
         bool,
         typer.Option("--skip-semantic", help="Skip offline WN-JA semantic tagging"),
     ] = False,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
+    ] = None,
+    verb_overrides_path: Annotated[
+        Path | None,
+        typer.Option("--verb-overrides-path", help="Path to verb_collocation_overrides.json"),
     ] = None,
 ) -> None:
     """Normalize vocab, expand templates, compute pools/candidates/siblings, and validate."""
@@ -284,9 +328,13 @@ def cmd_build(
         typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
         tagger: SemanticLookup | None = None
         overrides: LoadedSemanticOverrides | None = None
+        verb_lookup: VerbCollocationLookup | None = None
+        verb_overrides: VerbOverrideTable | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_overrides_or_fail(overrides_path, spec)
+        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
+        verb_lookup = _build_default_verb_lookup(resolved_data, spec)
+        verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
 
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
@@ -296,6 +344,8 @@ def cmd_build(
         openjlpt_ref=openjlpt_ref,
         tagger=tagger,
         overrides=overrides,
+        verb_lookup=verb_lookup,
+        verb_overrides=verb_overrides,
     )
     _write_build_outputs(artifact, resolved_data)
     manifest = artifact.manifest()
@@ -319,9 +369,13 @@ def cmd_validate(
     spec_dir: Annotated[
         Path | None, typer.Option("--spec-dir", help="Shared spec directory")
     ] = None,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
+    ] = None,
+    verb_overrides_path: Annotated[
+        Path | None,
+        typer.Option("--verb-overrides-path", help="Path to verb_collocation_overrides.json"),
     ] = None,
 ) -> None:
     """Validate all templates and built artifacts (if present) against spec/."""
@@ -330,8 +384,21 @@ def cmd_validate(
     resolved_spec = spec_dir or default_spec_dir()
 
     spec = load_spec(resolved_spec)
-    _load_overrides_or_fail(overrides_path, spec)
+    _load_noun_overrides_or_fail(noun_overrides_path, spec)
+    verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
     templates, _ = load_and_validate_templates(resolved_templates, spec)
+
+    verb_lookup: VerbCollocationLookup | None = None
+    try:
+        verb_lookup = WnJaVerbLookup(wn_dir=resolved_data / "wn", spec=spec)
+    except MissingWordNetError:
+        verb_lookup = None
+    lint_fixed_verb_collocations(
+        templates=templates,
+        spec=spec,
+        verb_lookup=verb_lookup,
+        verb_overrides=verb_overrides,
+    )
 
     vocab_records: list[VocabRecord] | None = None
     vocab_path = resolved_data / "vocab.json"
@@ -461,9 +528,13 @@ def cmd_all(
         bool,
         typer.Option("--skip-semantic", help="Skip WordNet fetch and offline semantic tagging"),
     ] = False,
-    overrides_path: Annotated[
+    noun_overrides_path: Annotated[
         Path | None,
-        typer.Option("--overrides-path", help="Path to semantic_overrides.json"),
+        typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
+    ] = None,
+    verb_overrides_path: Annotated[
+        Path | None,
+        typer.Option("--verb-overrides-path", help="Path to verb_collocation_overrides.json"),
     ] = None,
 ) -> None:
     """Run fetch -> build -> validate, and optionally load -> diff -> promote if db-url is set."""
@@ -488,9 +559,13 @@ def cmd_all(
         typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
         tagger: SemanticLookup | None = None
         overrides: LoadedSemanticOverrides | None = None
+        verb_lookup: VerbCollocationLookup | None = None
+        verb_overrides: VerbOverrideTable | None = None
     else:
         tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_overrides_or_fail(overrides_path, spec)
+        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
+        verb_lookup = _build_default_verb_lookup(resolved_data, spec)
+        verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
         templates_dir=resolved_templates,
@@ -499,6 +574,8 @@ def cmd_all(
         openjlpt_ref=fetch_result.openjlpt_ref,
         tagger=tagger,
         overrides=overrides,
+        verb_lookup=verb_lookup,
+        verb_overrides=verb_overrides,
     )
     _write_build_outputs(artifact, resolved_data)
     _echo_semantic_summary(artifact)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jsonschema
 
@@ -22,11 +22,13 @@ from luckybenkyou_pipeline.models.template import (
     FixedSurfaceSlot,
     FollowResult,
     GrammarTemplate,
+    InlineLexemeSpec,
     NounSlot,
     ParticleSlot,
     TemplateSlot,
+    VerbSlot,
 )
-from luckybenkyou_pipeline.models.vocab import NounRecord, VocabRecord
+from luckybenkyou_pipeline.models.vocab import NounRecord, VerbRecord, VocabRecord
 from luckybenkyou_pipeline.process.expand import (
     compute_bundle_id,
     expand_templates,
@@ -37,7 +39,14 @@ from luckybenkyou_pipeline.process.matching import (
     matches_constraints,
     traits_from_result,
 )
+from luckybenkyou_pipeline.process.verb_collocation_overrides import VerbOverrideTable
 from luckybenkyou_pipeline.spec import LoadedSpec
+
+if TYPE_CHECKING:
+    from luckybenkyou_pipeline.process.verb_collocations import (
+        VerbCollocationLookup,
+        VerbCollocationTable,
+    )
 
 
 class ValidationIssueError(ValueError):
@@ -162,11 +171,48 @@ def _validate_template_result(
             ) from exc
 
 
+def _validate_template_collocations(
+    tmpl: GrammarTemplate,
+    slot_map: dict[str, TemplateSlot],
+    spec: LoadedSpec,
+) -> None:
+    for slot in tmpl.slots:
+        if not isinstance(slot, NounSlot) or slot.collocates_with is None:
+            continue
+        colloc = slot.collocates_with
+        if colloc.slot == slot.id:
+            raise ValidationIssueError(
+                f"Template {tmpl.id!r} slot {slot.id!r} cannot self-collocate"
+            )
+        target = slot_map.get(colloc.slot)
+        if target is None:
+            raise ValidationIssueError(
+                f"Template {tmpl.id!r} slot {slot.id!r} collocates_with.slot={colloc.slot!r} "
+                "does not exist in slots"
+            )
+        if not isinstance(target, VerbSlot):
+            raise ValidationIssueError(
+                f"Template {tmpl.id!r} slot {slot.id!r} collocates_with.slot={colloc.slot!r} "
+                "must target a VerbSlot"
+            )
+        if target.allow_nesting:
+            raise ValidationIssueError(
+                f"Template {tmpl.id!r} slot {slot.id!r} collocates_with.slot={colloc.slot!r} "
+                "requires target VerbSlot.allow_nesting to be false"
+            )
+        if colloc.arg not in spec.collocation_args:
+            raise ValidationIssueError(
+                f"Template {tmpl.id!r} slot {slot.id!r} collocates_with.arg={colloc.arg!r} "
+                "is not a valid collocation arg"
+            )
+
+
 def _validate_single_template(
     tmpl: GrammarTemplate,
     spec: LoadedSpec,
 ) -> None:
     slot_map = _validate_template_slots(tmpl, spec)
+    _validate_template_collocations(tmpl, slot_map, spec)
     _validate_template_result(tmpl, slot_map, spec)
     try:
         expand_templates([tmpl], [], spec)
@@ -465,6 +511,69 @@ def _validate_slot(
         )
 
 
+def _validate_slot_collocations(
+    form_id: str,
+    outer_level: str,
+    slot: ExpandedSlot,
+    slots_by_id: dict[str, ExpandedSlot],
+    vocab_pools: dict[str, VocabCandidatePool],
+    grammar_pools: dict[str, GrammarCandidatePool],
+) -> None:
+    if slot.collocations is None:
+        return
+    if slot.role != "Noun":
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} collocations is only allowed on Noun slots"
+        )
+    if slot.vocab_pool_id is not None or slot.grammar_pool_id is not None:
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} with collocations must have null direct pools"
+        )
+    driver_id = slot.collocations.driver_slot
+    if driver_id == slot.id:
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} collocations cannot target itself"
+        )
+    driver = slots_by_id.get(driver_id)
+    if driver is None or driver.role != "Verb" or driver.vocab_pool_id is None:
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} driver_slot {driver_id!r} must be a Verb "
+            "slot with vocab_pool_id"
+        )
+    driver_pool = vocab_pools.get(driver.vocab_pool_id)
+    if driver_pool is None:
+        raise ValidationIssueError(
+            f"Form {form_id!r} driver slot {driver_id!r} references missing vocab_pool_id "
+            f"{driver.vocab_pool_id!r}"
+        )
+    if set(slot.collocations.by_vocab_id.keys()) != set(driver_pool.vocab_ids):
+        raise ValidationIssueError(
+            f"Form {form_id!r} slot {slot.id!r} collocations.by_vocab_id keys must exactly "
+            f"match driver vocab_pool {driver.vocab_pool_id!r}"
+        )
+    for vid, ref in slot.collocations.by_vocab_id.items():
+        if ref.vocab_pool_id is not None:
+            vp = vocab_pools.get(ref.vocab_pool_id)
+            if vp is None or vp.role != "Noun" or not vp.vocab_ids:
+                raise ValidationIssueError(
+                    f"Form {form_id!r} slot {slot.id!r} collocations[{vid!r}] references "
+                    f"invalid or empty vocab_pool_id {ref.vocab_pool_id!r}"
+                )
+        if ref.grammar_pool_id is not None:
+            gp = grammar_pools.get(ref.grammar_pool_id)
+            if (
+                gp is None
+                or gp.role != "Noun"
+                or gp.bundle_id != slot.bundle_id
+                or not gp.form_ids
+                or not jlpt_at_most(gp.max_jlpt_level, outer_level)
+            ):
+                raise ValidationIssueError(
+                    f"Form {form_id!r} slot {slot.id!r} collocations[{vid!r}] references "
+                    f"invalid grammar_pool_id {ref.grammar_pool_id!r}"
+                )
+
+
 def _validate_form(
     form: ExpandedGrammarForm,
     output: FilledGrammarOutput,
@@ -479,10 +588,12 @@ def _validate_form(
 
     outer_level = template_levels[form.template_id]
     slot_ids: set[str] = set()
+    slots_by_id: dict[str, ExpandedSlot] = {}
     for slot in form.slots:
         if slot.id in slot_ids:
             raise ValidationIssueError(f"Form {form.id!r} has duplicate slot id {slot.id!r}")
         slot_ids.add(slot.id)
+        slots_by_id[slot.id] = slot
         _validate_slot(
             form.id,
             outer_level,
@@ -491,6 +602,16 @@ def _validate_form(
             output.grammar_pools,
             vocab_ids,
             spec,
+        )
+
+    for slot in form.slots:
+        _validate_slot_collocations(
+            form.id,
+            outer_level,
+            slot,
+            slots_by_id,
+            output.vocab_pools,
+            output.grammar_pools,
         )
 
     res = form.result
@@ -565,3 +686,207 @@ def validate_filled_output(
         _validate_form(form, output, template_levels, vocab_ids, spec)
 
     return output
+
+
+_CLAUSE_BOUNDARY_PARTICLES = frozenset({"から", "ので", "けど", "けれど", "ても", "なら", "ば"})
+
+
+def _mapped_args_for_particle(surface: str, noun_tags: Sequence[str]) -> tuple[str, ...]:
+    noun_set = set(noun_tags)
+    if surface == "を":
+        return ("object",)
+    if surface == "へ":
+        return ("destination",)
+    if surface == "が":
+        return ("subject",)
+    if surface == "に":
+        if "time" in noun_set:
+            return ()
+        return ("destination", "location", "target")
+    if surface == "で":
+        if "object" in noun_set or "abstract" in noun_set:
+            return ()
+        return ("location", "transport")
+    return ()
+
+
+def _fixed_verb_uses_potential(slot: FixedLexemeSlot, spec: LoadedSpec) -> bool:
+    exprs = [slot.form] if slot.form is not None else (slot.forms or [])
+    for expr in exprs:
+        try:
+            bundle = resolve_alias_expr(spec, "Verb", expr)
+            if bundle.get("voice") == "potential":
+                return True
+        except ValueError:
+            continue
+    if isinstance(slot.vary, dict) and "potential" in slot.vary.get("voice", ()):
+        return True
+    return isinstance(slot.vary, list) and "voice" in slot.vary
+
+
+def _fixed_verb_info(slot: FixedLexemeSlot) -> tuple[str, str | None, str] | None:
+    if isinstance(slot.lexeme, InlineLexemeSpec):
+        if slot.lexeme.role != "Verb":
+            return None
+        return slot.lexeme.word, slot.lexeme.reading, slot.lexeme.conj_class
+    word, conj_class = slot.lexeme.split(":", 1)
+    if not conj_class.startswith("v"):
+        return None
+    return word, None, conj_class
+
+
+def _collect_verb_expected_tags(
+    *,
+    word: str,
+    reading: str | None,
+    conj_class: str,
+    mapped_args: Sequence[str],
+    collocation_table: VerbCollocationTable | None,
+    vocab: Sequence[VocabRecord] | None,
+    verb_lookup: VerbCollocationLookup | None,
+    verb_overrides: VerbOverrideTable | None,
+) -> set[str]:
+    expected: set[str] = set()
+    if collocation_table is not None and vocab is not None:
+        matches = [
+            rec
+            for rec in vocab
+            if isinstance(rec, VerbRecord)
+            and rec.word == word
+            and rec.conj_class == conj_class
+            and (reading is None or rec.reading == reading)
+        ]
+        for rec in matches:
+            all_tags = collocation_table.all_tags_for(rec.id, driver_features=None)
+            for arg in mapped_args:
+                expected.update(all_tags.get(arg, ()))
+        return expected
+
+    if verb_overrides is not None:
+        for split_rule in verb_overrides.split_rules:
+            if split_rule.word == word and (reading is None or split_rule.reading == reading):
+                for sense in split_rule.senses:
+                    for arg in mapped_args:
+                        expected.update(sense.collocations.get(arg, ()))
+                return expected
+
+    synthetic = VerbRecord(
+        id=f"lint:{word}",
+        openjlpt_id=f"lint:{word}",
+        jmdict_id=1,
+        word=word,
+        reading=reading or word,
+        romaji=reading or word,
+        meanings=[word],
+        jlpt_level="N5",
+        conj_class=conj_class,
+        is_transitive=True,
+        is_intransitive=True,
+    )
+    wn_tags: dict[str, tuple[str, ...]] = (
+        verb_lookup.lookup(synthetic) if verb_lookup is not None else {}
+    )
+    if verb_overrides is not None:
+        if verb_lookup is None:
+            # Offline override-only fallback: apply explicit VerbSetOverride rules only,
+            # skipping add/remove rules that depend on the missing WordNet base.
+            for rule in verb_overrides.explicit_set_rules_for_word(word, reading):
+                for arg in mapped_args:
+                    expected.update(rule.collocations.get(arg, ()))
+            return expected
+
+        resolved = verb_overrides.apply_for_verb(
+            word=word,
+            reading=reading or word,
+            jmdict_id=1,
+            wn_tags=wn_tags,
+            driver_features=None,
+        )
+        for arg in mapped_args:
+            expected.update(resolved.get(arg, ()))
+        return expected
+
+    for arg in mapped_args:
+        expected.update(wn_tags.get(arg, ()))
+    return expected
+
+
+def lint_fixed_verb_collocations(
+    *,
+    templates: Sequence[GrammarTemplate],
+    spec: LoadedSpec,
+    collocation_table: VerbCollocationTable | None = None,
+    vocab: Sequence[VocabRecord] | None = None,
+    verb_lookup: VerbCollocationLookup | None = None,
+    verb_overrides: VerbOverrideTable | None = None,
+) -> None:
+    """Lint explicit NounSlot semantic_tags paired with FixedLexemeSlot verbs.
+
+    Raises:
+        ValidationIssueError: When an unambiguous particle + fixed verb expects
+            semantic tags that have zero taxonomy-closure overlap with the noun slot.
+    """
+    for tmpl in templates:
+        slots = tmpl.slots
+        for idx, slot in enumerate(slots):
+            if not isinstance(slot, NounSlot) or not slot.semantic_tags:
+                continue
+            if slot.collocates_with is not None or idx + 1 >= len(slots):
+                continue
+            next_slot = slots[idx + 1]
+            if not isinstance(next_slot, ParticleSlot):
+                continue
+            mapped_args = _mapped_args_for_particle(next_slot.surface, slot.semantic_tags)
+            if not mapped_args:
+                continue
+
+            fixed_verb_slot: FixedLexemeSlot | None = None
+            fixed_info: tuple[str, str | None, str] | None = None
+            for look_slot in slots[idx + 2 :]:
+                if isinstance(look_slot, VerbSlot):
+                    break
+                if (
+                    isinstance(look_slot, ParticleSlot)
+                    and look_slot.surface in _CLAUSE_BOUNDARY_PARTICLES
+                ):
+                    break
+                if isinstance(look_slot, FixedLexemeSlot):
+                    info = _fixed_verb_info(look_slot)
+                    if info is not None:
+                        fixed_verb_slot = look_slot
+                        fixed_info = info
+                        break
+
+            if fixed_verb_slot is None or fixed_info is None:
+                continue
+            if next_slot.surface == "が" and _fixed_verb_uses_potential(fixed_verb_slot, spec):
+                continue
+
+            word, reading, conj_class = fixed_info
+            expected_tags = _collect_verb_expected_tags(
+                word=word,
+                reading=reading,
+                conj_class=conj_class,
+                mapped_args=mapped_args,
+                collocation_table=collocation_table,
+                vocab=vocab,
+                verb_lookup=verb_lookup,
+                verb_overrides=verb_overrides,
+            )
+            if not expected_tags:
+                continue
+
+            slot_tag_set = set(slot.semantic_tags)
+            noun_closure: set[str] = set()
+            for tag in slot_tag_set:
+                noun_closure.update(spec.semantic_closures.get(tag, frozenset({tag})))
+            expected_closure: set[str] = set()
+            for tag in expected_tags:
+                expected_closure.update(spec.semantic_closures.get(tag, frozenset({tag})))
+
+            if not (noun_closure & expected_tags) and not (slot_tag_set & expected_closure):
+                raise ValidationIssueError(
+                    f"Template {tmpl.id!r} slot {slot.id!r} (semantic_tags={sorted(slot_tag_set)}) "
+                    f"before particle {next_slot.surface!r} + fixed verb {word!r} conflicts with "
+                    f"expected collocation tags {sorted(expected_tags)}"
+                )

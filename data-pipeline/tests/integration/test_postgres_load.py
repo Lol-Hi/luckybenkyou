@@ -13,12 +13,13 @@ from luckybenkyou_pipeline.load.postgres import (
     prune_retired_versions,
 )
 from luckybenkyou_pipeline.process.build import build_dataset
-from luckybenkyou_pipeline.process.semantic import FixtureLookup
-from luckybenkyou_pipeline.process.semantic_overrides import (
+from luckybenkyou_pipeline.process.noun_semantic_overrides import (
     SplitOverride,
     SplitSense,
     overrides_from_models,
 )
+from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
 from luckybenkyou_pipeline.spec import load_spec
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -109,7 +110,7 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
             assert row is not None
             assert (row[0], row[1]) == ("staging", "integration-fixture-v1")
             assert row[2]["semantic"]["source"] == "fixture"
-            assert row[2]["semantic"]["overrides_sha256"] == overrides.sha256
+            assert row[2]["semantic"]["noun_overrides_sha256"] == overrides.sha256
             assert row[2]["semantic"]["report"]["split_nouns"] == 1
 
             vocab_count = conn.execute(
@@ -212,6 +213,146 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
                 ("fish000001:noun#animal", ["animate"]),
                 ("fish000001:noun#food", ["food", "inanimate"]),
             ]
+    finally:
+        with psycopg.connect(db_url) as conn, conn.transaction():
+            conn.execute(
+                "UPDATE content.dataset_versions SET status = 'retired' WHERE id = %s",
+                (test_version,),
+            )
+            if prior_live_id is not None:
+                conn.execute(
+                    "UPDATE content.dataset_versions SET status = 'live' WHERE id = %s",
+                    (prior_live_id,),
+                )
+            conn.execute(
+                "DELETE FROM content.dataset_versions WHERE id = %s",
+                (test_version,),
+            )
+            conn.execute("DROP ROLE IF EXISTS it_pipeline_writer")
+
+
+@pytest.mark.integration
+def test_postgres_load_collocation_pools_and_reader(tmp_path: Path) -> None:
+    db_url = os.environ.get("PIPELINE_DB_URL", DEFAULT_DB_URL)
+    spec = load_spec(REPO_ROOT / "spec")
+    templates_dir = tmp_path / "templates"
+    n5_dir = templates_dir / "n5"
+    n5_dir.mkdir(parents=True)
+    (n5_dir / "colloc.json").write_text(
+        json.dumps(
+            [
+                {
+                    "id": "it-noun-wo-verb",
+                    "written": "NをV",
+                    "jlpt_level": "N5",
+                    "topics": ["collocation"],
+                    "description": "Integration collocation test template",
+                    "slots": [
+                        {
+                            "id": "obj",
+                            "role": "Noun",
+                            "valid_subtypes": ["n"],
+                            "collocates_with": {"slot": "verb", "arg": "object"},
+                            "allow_nesting": False,
+                            "form": "bare",
+                        },
+                        {"id": "p", "role": "Particle", "surface": "を"},
+                        {
+                            "id": "verb",
+                            "role": "Verb",
+                            "transitivity": "vt",
+                            "allow_nesting": False,
+                            "form": "nonpast",
+                        },
+                    ],
+                    "result": {"follows": "verb"},
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    raw_vocab = [
+        {
+            "id": "it-pan",
+            "jmdict_id": 2000001,
+            "word": "パン",
+            "reading": "パン",
+            "romaji": "pan",
+            "meanings": ["bread"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "it-taberu",
+            "jmdict_id": 1358280,
+            "word": "食べる",
+            "reading": "たべる",
+            "romaji": "taberu",
+            "meanings": ["to eat"],
+            "pos": ["v1", "vt"],
+            "level": "N5",
+        },
+    ]
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=templates_dir,
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="integration-colloc-v1",
+        tagger=FixtureLookup({"パン": ["food", "inanimate"]}),
+        verb_lookup=FixtureVerbLookup({"食べる": {"object": ["food"]}}),
+    )
+
+    test_version = "it-colloc-v1"
+    with psycopg.connect(db_url) as conn, conn.transaction():
+        prior_live = conn.execute(
+            "SELECT id FROM content.dataset_versions WHERE status = 'live'"
+        ).fetchone()
+        prior_live_id = prior_live[0] if prior_live else None
+        conn.execute(
+            """
+            DO $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'it_pipeline_writer') THEN
+                    CREATE ROLE it_pipeline_writer
+                        WITH LOGIN PASSWORD 'it_pipeline_pw' NOSUPERUSER NOBYPASSRLS;
+                END IF;
+            END
+            $$;
+            """
+        )
+        conn.execute("GRANT pipeline_writer TO it_pipeline_writer;")
+
+    pipeline_url = _with_credentials(db_url, "it_pipeline_writer", "it_pipeline_pw")
+    try:
+        loaded_id = load_to_staging(pipeline_url, artifact, version_id=test_version)
+        assert loaded_id == test_version
+
+        diff_md = compute_diff_markdown(pipeline_url, staging_version_id=test_version)
+        assert "slot_collocation_pools" in diff_md
+
+        promote_version(pipeline_url, test_version)
+
+        with psycopg.connect(db_url) as conn, conn.transaction():
+            conn.execute("SET LOCAL ROLE backend_reader")
+            slot_row = conn.execute(
+                "SELECT collocates_with_slot, vocab_pool_id, grammar_pool_id "
+                "FROM content.grammar_slots "
+                "WHERE dataset_version = %s AND slot_id = 'obj'",
+                (test_version,),
+            ).fetchone()
+            assert slot_row == ("verb", None, None)
+
+            pool_rows = conn.execute(
+                "SELECT slot_id, driver_vocab_id, vocab_pool_id, grammar_pool_id "
+                "FROM content.slot_collocation_pools WHERE dataset_version = %s",
+                (test_version,),
+            ).fetchall()
+            assert len(pool_rows) == 1
+            assert pool_rows[0][0] == "obj"
+            assert pool_rows[0][1] == "it-taberu:verb"
+            assert pool_rows[0][2] is not None
     finally:
         with psycopg.connect(db_url) as conn, conn.transaction():
             conn.execute(

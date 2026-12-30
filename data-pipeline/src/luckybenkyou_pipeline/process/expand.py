@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -304,7 +305,7 @@ def _display_slot_name(slot_id: str) -> str:
 
 def _resolve_fixed_lexeme(
     lexeme: str | InlineLexemeSpec,
-    vocab_index: dict[tuple[str, str], VocabRecord],
+    vocab_index: Mapping[tuple[str, str], Sequence[VocabRecord]],
 ) -> _ResolvedLexeme:
     """Resolve a FixedLexemeSlot reference to a vocab_id or inline lexeme fallback."""
     if isinstance(lexeme, InlineLexemeSpec):
@@ -322,13 +323,34 @@ def _resolve_fixed_lexeme(
         )
 
     word, conj_class = lexeme.split(":", 1)
-    matched = vocab_index.get((word, conj_class))
-    if matched is not None:
+    matches = vocab_index.get((word, conj_class), ())
+    if len(matches) == 1:
+        matched = matches[0]
         return _ResolvedLexeme(
             lexeme_id=matched.id,
             inline=None,
             role=matched.role,
             display_word=matched.word,
+        )
+    if len(matches) > 1:
+        readings = {m.reading for m in matches}
+        if len(readings) != 1:
+            raise ValueError(
+                f"Fixed lexeme {lexeme!r} matches multiple entries with conflicting readings: "
+                f"{sorted(readings)}"
+            )
+        shared_reading = next(iter(readings))
+        inline = InlineLexeme(
+            word=word,
+            reading=shared_reading,
+            conj_class=conj_class,
+            role=matches[0].role,
+        )
+        return _ResolvedLexeme(
+            lexeme_id=None,
+            inline=inline,
+            role=matches[0].role,
+            display_word=word,
         )
 
     inferred_role = _infer_role_from_conj_class(conj_class)
@@ -348,7 +370,7 @@ def _resolve_fixed_lexeme(
 
 def _expand_fixed_lexeme_slot(
     slot: FixedLexemeSlot,
-    vocab_index: dict[tuple[str, str], VocabRecord],
+    vocab_index: Mapping[tuple[str, str], Sequence[VocabRecord]],
     spec: LoadedSpec,
 ) -> list[_ResolvedSlotVariant]:
     resolved = _resolve_fixed_lexeme(slot.lexeme, vocab_index)
@@ -379,6 +401,7 @@ def _expand_inflectable_slot(
     spec: LoadedSpec,
 ) -> list[_ResolvedSlotVariant]:
     pool_spec = vocab_pool_spec_for_slot(slot)
+    is_collocated = isinstance(slot, NounSlot) and slot.collocates_with is not None
     bundles = _expand_slot_bundles(spec, slot.role, slot.form, slot.forms, slot.vary)
     slot_title = _display_slot_name(slot.id)
     variants: list[_ResolvedSlotVariant] = []
@@ -393,7 +416,7 @@ def _expand_inflectable_slot(
                 slot=ExpandedSlot(
                     id=slot.id,
                     role=slot.role,
-                    vocab_pool_id=pool_spec.vocab_pool_id,
+                    vocab_pool_id=None if is_collocated else pool_spec.vocab_pool_id,
                     features=FeatureBundle.model_validate(eb.bundle),
                     bundle_id=eb.bundle_id,
                     alias=eb.alias,
@@ -409,7 +432,7 @@ def _expand_inflectable_slot(
 
 def _expand_single_slot(
     slot: TemplateSlot,
-    vocab_index: dict[tuple[str, str], VocabRecord],
+    vocab_index: Mapping[tuple[str, str], Sequence[VocabRecord]],
     spec: LoadedSpec,
 ) -> list[_ResolvedSlotVariant]:
     if isinstance(slot, ParticleSlot):
@@ -524,9 +547,9 @@ def expand_templates(
         ValueError: If two expanded forms produce colliding IDs or a template's
             result declaration is invalid.
     """
-    vocab_index: dict[tuple[str, str], VocabRecord] = {
-        (v.word, v.conj_class): v for v in vocab
-    }
+    vocab_index: dict[tuple[str, str], list[VocabRecord]] = defaultdict(list)
+    for v in vocab:
+        vocab_index[(v.word, v.conj_class)].append(v)
     forms: list[ExpandedGrammarForm] = []
     seen_form_ids: set[str] = set()
 

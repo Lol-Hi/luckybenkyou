@@ -69,6 +69,97 @@
       "reason": "WN-JA pulls nationality demonym person sense for 'English'"
     },
     {
+      "word": "足",
+      "reading": "あし",
+      "op": "remove",
+      "tags": ["food"],
+      "reason": "Remove noisy food sense from WN-JA for body part 'foot/leg'"
+    },
+    {
+      "word": "お皿",
+      "reading": "おさら",
+      "op": "remove",
+      "tags": ["food"],
+      "reason": "Remove noisy food sense from WN-JA for dish/plate object"
+    },
+    {
+      "word": "テーブル",
+      "reading": "テーブル",
+      "op": "remove",
+      "tags": ["food"],
+      "reason": "Remove noisy food sense from WN-JA for furniture object"
+    },
+    {
+      "word": "雨",
+      "reading": "あめ",
+      "op": "remove",
+      "tags": ["drink"],
+      "reason": "Remove noisy drink sense from WN-JA for weather noun 'rain'"
+    },
+    {
+      "word": "カップ",
+      "reading": "カップ",
+      "op": "remove",
+      "tags": ["drink"],
+      "reason": "Remove noisy drink sense from WN-JA for container object 'cup'"
+    },
+    {
+      "word": "コート",
+      "reading": "コート",
+      "op": "set",
+      "tags": ["upper_wear"],
+      "reason": "N5 primary learner sense is coat (upper_wear), not tennis court place"
+    },
+    {
+      "word": "セーター",
+      "reading": "セーター",
+      "op": "add",
+      "tags": ["upper_wear"],
+      "reason": "Narrow upper_wear tag absent from WN-JA hypernym chain"
+    },
+    {
+      "word": "服",
+      "reading": "ふく",
+      "op": "add",
+      "tags": ["upper_wear"],
+      "reason": "Narrow upper_wear tag for clothes"
+    },
+    {
+      "word": "洋服",
+      "reading": "ようふく",
+      "op": "add",
+      "tags": ["upper_wear"],
+      "reason": "Narrow upper_wear tag for western-style clothes"
+    },
+    {
+      "word": "背広",
+      "reading": "せびろ",
+      "op": "add",
+      "tags": ["upper_wear"],
+      "reason": "Narrow upper_wear tag for business suit"
+    },
+    {
+      "word": "新聞",
+      "reading": "しんぶん",
+      "op": "add",
+      "tags": ["text"],
+      "reason": "Narrow text tag for newspaper"
+    },
+    {
+      "word": "葉書",
+      "reading": "はがき",
+      "op": "add",
+      "tags": ["text"],
+      "reason": "Narrow text tag for postcard"
+    },
+    {
+      "word": "作文",
+      "reading": "さくぶん",
+      "op": "add",
+      "tags": ["text"],
+      "reason": "Narrow text tag for composition/writing"
+    },
+    {
       "word": "頭",
       "reading": "あたま",
       "op": "set",

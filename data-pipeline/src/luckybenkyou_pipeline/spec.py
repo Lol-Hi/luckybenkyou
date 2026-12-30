@@ -26,6 +26,8 @@ class LoadedSpec:
         animacy_tags: Subset of ``semantic_tags`` belonging to the ``animacy`` axis.
         semantic_closures: Transitive ``implies`` closure (including the tag itself)
             for every semantic tag.
+        collocation_args: Valid verb-argument collocation roles from
+            ``grammar-template.schema.json``.
         spec_hash: Combined SHA-256 hex digest of all loaded spec files.
     """
 
@@ -36,6 +38,7 @@ class LoadedSpec:
     semantic_tags: frozenset[str]
     animacy_tags: frozenset[str]
     semantic_closures: dict[str, frozenset[str]]
+    collocation_args: frozenset[str]
     spec_hash: str
 
 
@@ -109,6 +112,15 @@ def load_spec(spec_dir: Path | None = None) -> LoadedSpec:
     semantic_tags, animacy_tags, semantic_closures = _compute_semantic_closures(
         semantic_data["tags"]
     )
+    raw_args = (
+        schemas["grammar-template"]
+        .get("$defs", {})
+        .get("CollocationArg", {})
+        .get("enum")
+    )
+    if not isinstance(raw_args, list) or not raw_args:
+        raise ValueError("grammar-template.schema.json missing non-empty $defs.CollocationArg.enum")
+    collocation_args = frozenset(str(arg) for arg in raw_args)
 
     hasher = hashlib.sha256()
     for blob in (
@@ -129,5 +141,6 @@ def load_spec(spec_dir: Path | None = None) -> LoadedSpec:
         semantic_tags=semantic_tags,
         animacy_tags=animacy_tags,
         semantic_closures=semantic_closures,
+        collocation_args=collocation_args,
         spec_hash=hasher.hexdigest(),
     )

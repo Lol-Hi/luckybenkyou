@@ -15,9 +15,15 @@ def _slot_signature(slot: ExpandedSlot) -> tuple[object, ...]:
         if slot.lexeme is not None
         else None
     )
+    colloc_json = (
+        json.dumps(slot.collocations.model_dump(), sort_keys=True, ensure_ascii=False)
+        if slot.collocations is not None
+        else None
+    )
     return (
         slot.role,
         slot.vocab_pool_id,
+        colloc_json,
         slot.surface,
         slot.reading,
         slot.lexeme_id,
