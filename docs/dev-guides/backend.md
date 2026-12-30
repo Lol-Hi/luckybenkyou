@@ -233,16 +233,32 @@ Because Japanese places verbs at the end of a clause (SOV order), naive left-to-
 
 ```mermaid
 flowchart LR
-    Slots["Form Slots"] --> Units["`Build Fill
-    Units`"]
-    Units --> Pick["`Filter & Pick
-    Driver Verb`"]
-    Pick --> Dep["`Fill Dependent
-    Nouns`"]
-    Dep --> Order["`Reassemble
-    0..n-1`"]
+    subgraph gen["generator.go"]
+        Filter["`Filter & Sample
+        Forms`"]
+    end
+    subgraph fill["fill.go"]
+        Units["`Build Fill
+        Units`"]
+        Pick["`Filter & Pick
+        Driver Verb`"]
+        Dep["`Fill Dependent
+        Nouns`"]
+        Order["`Reassemble
+        0..n-1`"]
+        Units --> Pick --> Dep --> Order
+    end
+    subgraph budget["budget.go"]
+        Cost["`Cost Lookahead
+        & Cycle Checks`"]
+    end
+
+    Filter --> Units
+    Filter -.->|"can fill?"| Cost
+    Pick -.->|"verb budget"| Cost
+    Dep -.->|"nested budget"| Cost
 ```
-*Two-pass driver-first slot expansion inside `internal/generator/`.*
+*Quiz generation flow across `generator.go`, `fill.go`, and `budget.go` inside `internal/generator/`.*
 
 1. **Pick driver verbs that fit the budget:** Group each driver verb with the nouns that depend on it, and pick a verb first so it guides the noun choices. Before picking, check the remaining nesting budget and skip any verb whose noun options cannot fit. For example, if no nesting budget remains, the generator skips a verb whose only matching nouns are nested clauses.
 2. **Fill dependent nouns and restore sentence order:** Fill each dependent noun from the chosen verb's narrowed pool, reserving nesting budget so earlier slots never starve later ones. For example, picking `はく` limits the object noun to footwear like `くつ`, while picking `着る` limits it to clothing like `シャツ`. Once every unit is filled, lay the results back into the sentence's original `0..n-1` order so downstream blanking needs no collocation logic.
