@@ -197,10 +197,23 @@ flowchart LR
 ```
 *Offline noun tagging, verb collocation lookup, fixed-verb linting, and narrowed pool pre-computation.*
 
-- **Noun tagging (`noun_semantics.py`, `noun_semantic_overrides.py`):** Maps nouns through exact Open English WordNet noun anchors and enforces one animacy tag per tagged noun. It also applies `set`, `add`, `remove`, and `split` overrides for dual-sense nouns like `魚`.
-- **Verb collocations (`verb_collocations.py`, `verb_collocation_overrides.py`):** Queries Japanese WordNet (including `stem+する` forms) and climbs exact verb anchors with zero `lexfile` fallback, then applies `set`, `add`, `remove`, `split`, and feature-filtered `when` overrides.
-- **Fixed-verb linting (`validator.py`):** Checks tagged `NounSlot` items paired with a following `FixedLexemeSlot` verb via unambiguous particles (`を`, `へ`, non-potential `が`, non-time `に`, non-instrument `で`). When WordNet data is absent, it falls back to explicit `set` and `split` overrides.
-- **Narrowed pool building (`collocations.py`):** Intersects slot and verb tags via taxonomy closures (evaluating orthogonal pairs conjunctively), drops driver verbs with empty noun pools, narrows driver pools, and prunes unreachable pools.
+- **Noun tagging (`noun_semantics.py`, `noun_semantic_overrides.py`):** Maps nouns through exact Open English WordNet noun anchors and enforces one animacy tag per tagged noun. Overrides fill WordNet gaps (kana words, pronouns, calendar days), strip noisy senses, and separate dual-meaning nouns.
+- **Verb collocations (`verb_collocations.py`, `verb_collocation_overrides.py`):** Queries Japanese WordNet (including `stem+する` forms) and climbs exact verb anchors without broad domain guesses. Overrides encode Japanese-specific verb distinctions that English WordNet collapses (such as `着る` vs. `はく`, or `いる` vs. `ある`).
+- **Fixed-verb linting (`validator.py`):** Checks tagged `NounSlot` items paired with a following `FixedLexemeSlot` verb via unambiguous particles (`を`, `へ`, non-potential `が`, non-time `に`, non-instrument `で`). When WordNet data is absent, it still checks templates using self-contained overrides.
+- **Narrowed pool building (`collocations.py`):** Intersects slot and verb tags through tag implication rules, drops driver verbs that leave an empty noun pool, narrows driver pools, and prunes unused pools.
+
+##### Override Operations
+Overrides in [`noun_semantic_overrides.json`](../../data-pipeline/config/noun_semantic_overrides.json) and [`verb_collocation_overrides.json`](../../data-pipeline/config/verb_collocation_overrides.json) adjust WordNet output deterministically before pool building:
+
+| Operation / Filter | Why It Exists | Noun Example | Verb Example |
+|---|---|---|---|
+| `set` | Replace missing, wrong, or noisy WordNet entries with an exact tag set | `あなた` → `["person"]` (absent from WordNet); `コート` → `["upper_wear"]` | `はく` → `{"object": ["footwear"]}`; `いる` (`jmdict_id=1577980`) → `{"subject": ["animate"], "location": ["place"]}` |
+| `add` | Keep valid WordNet tags and supply missing narrow or argument tags | `セーター` + `["upper_wear"]`; `新聞` + `["text"]` | Add `{"location": ["place"]}` to a verb's WordNet `object` tag |
+| `remove` | Strip noisy English polysemy inherited from WordNet | `スリッパ` − `["person"]`; `足` − `["food"]`; `雨` − `["drink"]` | Remove an unwanted inherited argument tag without replacing the whole entry |
+| `split` | Separate one entry whose distinct meanings require different pools (`<id>#<sense>`) | `魚` → `魚#animal` (`animate`) and `魚#food` (`food`, `inanimate`) | Polysemous verb senses such as `かける` (`phone` → `target: person` vs. `glasses` → `object: eyewear`) |
+| `when` *(verbs)* | Adjust argument tags when inflection features (such as voice) change case marking | — | `{"voice": "potential"}` adding `{"subject": ["food"]}` for `食べられる` |
+
+Homographs sharing the same written word and reading (such as animate `いる` vs. `要る`) can be disambiguated with `jmdict_id`.
 
 #### 3. Template Loading & Pre-Validation
 **Purpose:** Loads hand-authored grammar templates and catches structural or expansion errors before processing starts.

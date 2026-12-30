@@ -68,7 +68,7 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 - [`config/wn_noun_anchor_map.json`](config/wn_noun_anchor_map.json): Maps WordNet noun concept anchors to LuckyBenkyou semantic tags.
 - [`config/noun_semantic_overrides.json`](config/noun_semantic_overrides.json): Temporary overrides and sense splits for nouns missing or conflicting in WordNet.
 - [`config/wn_verb_anchor_map.json`](config/wn_verb_anchor_map.json): Maps WordNet verb concept anchors to argument collocation tags.
-- [`config/verb_collocation_overrides.json`](config/verb_collocation_overrides.json): Temporary overrides, feature filters, and sense splits for verb collocations.
+- [`config/verb_collocation_overrides.json`](config/verb_collocation_overrides.json): Overrides for Japanese-specific verb collocations and feature-dependent rules missing from WordNet.
 - [`templates/grammar/`](templates/grammar/n5/core.json): Hand-authored grammar templates (`n5/core.json`).
 - [`spec/`](../spec/README.md): Read-only schemas, `forms.yaml`, and conjugation rules used for validation.
 - [`backend/`](../backend/README.md): Consumes the promoted `live` dataset snapshot from [`supabase/`](../supabase/README.md).
