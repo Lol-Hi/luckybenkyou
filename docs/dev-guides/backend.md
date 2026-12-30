@@ -240,10 +240,11 @@ flowchart LR
     subgraph fill["fill.go"]
         Units["`Build Fill
         Units`"]
-        Pick["`Filter & Pick
-        Driver Verb`"]
-        Dep["`Fill Dependent
-        Nouns`"]
+        Pick["`1. Filter &
+        Pick Driver
+        Verb`"]
+        Dep["`2. Fill
+        Dependent Nouns`"]
         Order["`Reassemble
         0..n-1`"]
         Units --> Pick --> Dep --> Order
@@ -260,8 +261,8 @@ flowchart LR
 ```
 *Quiz generation flow across `generator.go`, `fill.go`, and `budget.go` inside `internal/generator/`.*
 
-1. **Pick driver verbs that fit the budget:** Group each driver verb with the nouns that depend on it, and pick a verb first so it guides the noun choices. Before picking, check the remaining nesting budget and skip any verb whose noun options cannot fit. For example, if no nesting budget remains, the generator skips a verb whose only matching nouns are nested clauses.
-2. **Fill dependent nouns and restore sentence order:** Fill each dependent noun from the chosen verb's narrowed pool, reserving nesting budget so earlier slots never starve later ones. For example, picking `はく` limits the object noun to footwear like `くつ`, while picking `着る` limits it to clothing like `シャツ`. Once every unit is filled, lay the results back into the sentence's original `0..n-1` order so downstream blanking needs no collocation logic.
+1. **Pick driver verbs that fit the budget:** `buildFillUnits` groups each driver verb with the nouns that depend on it, and `fillDriverGroup` picks a verb first to guide noun choices. Before picking, it checks the remaining nesting budget with `driverVerbMinCost` and skips any verb whose noun options cannot fit. For example, if no nesting budget remains, it skips a verb whose only matching nouns are nested clauses.
+2. **Fill dependent nouns and restore sentence order:** `fillDriverGroup` fills each dependent noun via `fillSlotWithPools` using the chosen verb's narrowed pool, reserving nesting budget so earlier slots never starve later ones. For example, picking `はく` limits the object noun to footwear like `くつ`, while picking `着る` limits it to clothing like `シャツ`. Once every unit is filled, `fillFormRecursive` lays the results back into the sentence's original `0..n-1` order so downstream blanking needs no collocation logic.
 
 #### Conjugation Engine
 **Purpose:** Compiles YAML conjugation specs into Go lookup tables at build time and inflects words with furigana alignment at request time.
