@@ -34,9 +34,10 @@ type RawData struct {
 	Forms              []store.ContentGrammarForm
 	VocabPools         []store.ContentVocabCandidatePool
 	VocabPoolMembers   []store.ContentVocabPoolMember
-	GrammarPools       []store.ContentGrammarCandidatePool
-	GrammarPoolMembers []store.ContentGrammarPoolMember
-	Slots              []store.ListGrammarSlotsByVersionRow
+	GrammarPools         []store.ContentGrammarCandidatePool
+	GrammarPoolMembers   []store.ContentGrammarPoolMember
+	Slots                []store.ContentGrammarSlot
+	SlotCollocationPools []store.ContentSlotCollocationPool
 }
 
 // Vocab represents an immutable vocabulary entry in a snapshot.
@@ -66,6 +67,12 @@ type InlineLexeme struct {
 	Role      string `json:"role"`
 }
 
+// CollocationPoolRef holds narrowed candidate pool IDs for one driver verb on a collocated Noun slot.
+type CollocationPoolRef struct {
+	VocabPoolID   string
+	GrammarPoolID string
+}
+
 // Slot represents an ordered slot inside a grammar [Form].
 type Slot struct {
 	FormID              string
@@ -79,6 +86,8 @@ type Slot struct {
 	LexemeInline        *InlineLexeme
 	VocabPoolID         string
 	GrammarPoolID       string
+	CollocatesWithSlot  string
+	Collocations        map[string]CollocationPoolRef
 	Alias               string
 	BundleID            string
 	HasBundle           bool
@@ -202,7 +211,8 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		return nil, err
 	}
 
-	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, vocabPools, grammarPools, poolClasses)
+	validatedPoolBundles := make(map[poolBundleKey]struct{})
+	slotsByForm, particleSet, err := buildFormSlots(raw.Slots, formsByID, vocabByID, vocabPools, grammarPools, poolClasses, validatedPoolBundles)
 	if err != nil {
 		return nil, err
 	}
@@ -218,6 +228,17 @@ func BuildSnapshot(raw RawData) (*Snapshot, error) {
 		})
 		f.Slots = slots
 		formsByLevel[f.JLPTLevel] = append(formsByLevel[f.JLPTLevel], f)
+	}
+
+	if err := attachAndValidateCollocations(
+		forms,
+		raw.SlotCollocationPools,
+		vocabPools,
+		grammarPools,
+		poolClasses,
+		validatedPoolBundles,
+	); err != nil {
+		return nil, err
 	}
 
 	levels, topics, particles := collectMetadata(levelSet, topicSet, particleSet)
@@ -397,16 +418,16 @@ func indexGrammarPools(
 
 // buildFormSlots constructs and validates all [Slot] entries per form and collects distinct particles.
 func buildFormSlots(
-	rows []store.ListGrammarSlotsByVersionRow,
+	rows []store.ContentGrammarSlot,
 	formsByID map[string]*Form,
 	vocabByID map[string]Vocab,
 	vocabPools map[string]*VocabPool,
 	grammarPools map[string]*GrammarPool,
 	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
 ) (map[string][]Slot, map[Particle]struct{}, error) {
 	particleSet := make(map[Particle]struct{})
 	slotsByForm := make(map[string][]Slot)
-	validatedPoolBundles := make(map[poolBundleKey]struct{})
 	for _, row := range rows {
 		parentForm, ok := formsByID[row.FormID]
 		if !ok {
@@ -458,7 +479,7 @@ func collectMetadata(
 
 // buildAndValidateSlot decodes a raw slot row and dispatches role-specific validation.
 func buildAndValidateSlot(
-	row store.ListGrammarSlotsByVersionRow,
+	row store.ContentGrammarSlot,
 	parentJLPTLevel string,
 	vocabByID map[string]Vocab,
 	vocabPools map[string]*VocabPool,
@@ -476,10 +497,15 @@ func buildAndValidateSlot(
 		LexemeID:            row.LexemeID.String,
 		VocabPoolID:         row.VocabPoolID.String,
 		GrammarPoolID:       row.GrammarPoolID.String,
+		CollocatesWithSlot:  row.CollocatesWithSlot.String,
 		Alias:               row.Alias.String,
 		BundleID:            row.BundleID.String,
 		QuizTypes:           slices.Clone(row.QuizTypes),
 		ExcludedDistractors: slices.Clone(row.ExcludedDistractors),
+	}
+
+	if slot.CollocatesWithSlot != "" && slot.Role != RoleNoun {
+		return Slot{}, fmt.Errorf("collocates_with_slot is only allowed on Noun slots, got %q", slot.Role)
 	}
 
 	if len(row.LexemeInline) > 0 && strings.TrimSpace(string(row.LexemeInline)) != "null" {
@@ -567,39 +593,24 @@ func validateInflectableSlot(
 	slot.Bundle = bundle
 	slot.HasBundle = true
 
+	if slot.CollocatesWithSlot != "" {
+		if slot.VocabPoolID != "" || slot.GrammarPoolID != "" {
+			return Slot{}, fmt.Errorf("collocated slot must have empty vocab_pool_id and grammar_pool_id")
+		}
+		return slot, nil
+	}
+
 	if slot.VocabPoolID != "" {
-		vpool, ok := vocabPools[slot.VocabPoolID]
-		if !ok {
-			return Slot{}, fmt.Errorf("references unknown vocab_pool %q", slot.VocabPoolID)
-		}
-		if vpool.Role != slot.Role {
-			return Slot{}, fmt.Errorf("slot role %s does not match vocab_pool %q role %s", slot.Role, vpool.ID, vpool.Role)
-		}
-		cacheKey := poolBundleKey{poolID: slot.VocabPoolID, bundleID: slot.BundleID}
-		if _, ok := validatedPoolBundles[cacheKey]; !ok {
-			for _, cls := range poolClasses[slot.VocabPoolID] {
-				if !conjugation.Supports(vpool.Role, cls.conjClass, bundle) {
-					return Slot{}, fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, cls.vocabID, vpool.Role, cls.conjClass, slot.BundleID)
-				}
-			}
-			validatedPoolBundles[cacheKey] = struct{}{}
+		if err := validateSlotVocabPool(slot, vocabPools, poolClasses, validatedPoolBundles); err != nil {
+			return Slot{}, err
 		}
 	}
 
 	var gpFormCount int
 	if slot.GrammarPoolID != "" {
-		gp, ok := grammarPools[slot.GrammarPoolID]
-		if !ok {
-			return Slot{}, fmt.Errorf("references unknown grammar_pool %q", slot.GrammarPoolID)
-		}
-		if gp.Role != slot.Role {
-			return Slot{}, fmt.Errorf("slot role %s does not match grammar_pool %q role %s", slot.Role, gp.ID, gp.Role)
-		}
-		if gp.BundleID != slot.BundleID {
-			return Slot{}, fmt.Errorf("slot bundle_id %q does not match grammar_pool %q bundle_id %q", slot.BundleID, gp.ID, gp.BundleID)
-		}
-		if compareLevels(gp.MaxJLPTLevel, parentJLPTLevel) > 0 {
-			return Slot{}, fmt.Errorf("grammar_pool %q max_jlpt_level %s exceeds form JLPT level %s", gp.ID, gp.MaxJLPTLevel, parentJLPTLevel)
+		gp, err := validateSlotGrammarPool(slot, parentJLPTLevel, grammarPools)
+		if err != nil {
+			return Slot{}, err
 		}
 		gpFormCount = len(gp.FormIDs)
 	}
@@ -608,4 +619,157 @@ func validateInflectableSlot(
 		return Slot{}, fmt.Errorf("inflectable slot has neither vocab_pool_id nor non-empty grammar_pool_id")
 	}
 	return slot, nil
+}
+
+func validateSlotVocabPool(
+	slot Slot,
+	vocabPools map[string]*VocabPool,
+	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
+) error {
+	vpool, ok := vocabPools[slot.VocabPoolID]
+	if !ok {
+		return fmt.Errorf("references unknown vocab_pool %q", slot.VocabPoolID)
+	}
+	if vpool.Role != slot.Role {
+		return fmt.Errorf("slot role %s does not match vocab_pool %q role %s", slot.Role, vpool.ID, vpool.Role)
+	}
+	cacheKey := poolBundleKey{poolID: slot.VocabPoolID, bundleID: slot.BundleID}
+	if _, ok := validatedPoolBundles[cacheKey]; !ok {
+		for _, cls := range poolClasses[slot.VocabPoolID] {
+			if !conjugation.Supports(vpool.Role, cls.conjClass, slot.Bundle) {
+				return fmt.Errorf("%w: vocab %q (%s, %s) does not support bundle %q", conjugation.ErrUnsupportedClass, cls.vocabID, vpool.Role, cls.conjClass, slot.BundleID)
+			}
+		}
+		validatedPoolBundles[cacheKey] = struct{}{}
+	}
+	return nil
+}
+
+func validateSlotGrammarPool(
+	slot Slot,
+	parentJLPTLevel string,
+	grammarPools map[string]*GrammarPool,
+) (*GrammarPool, error) {
+	gp, ok := grammarPools[slot.GrammarPoolID]
+	if !ok {
+		return nil, fmt.Errorf("references unknown grammar_pool %q", slot.GrammarPoolID)
+	}
+	if gp.Role != slot.Role {
+		return nil, fmt.Errorf("slot role %s does not match grammar_pool %q role %s", slot.Role, gp.ID, gp.Role)
+	}
+	if gp.BundleID != slot.BundleID {
+		return nil, fmt.Errorf("slot bundle_id %q does not match grammar_pool %q bundle_id %q", slot.BundleID, gp.ID, gp.BundleID)
+	}
+	if compareLevels(gp.MaxJLPTLevel, parentJLPTLevel) > 0 {
+		return nil, fmt.Errorf("grammar_pool %q max_jlpt_level %s exceeds form JLPT level %s", gp.ID, gp.MaxJLPTLevel, parentJLPTLevel)
+	}
+	return gp, nil
+}
+
+type slotKey struct {
+	formID string
+	slotID string
+}
+
+// attachAndValidateCollocations indexes collocation pool rows and enforces all five ADR 0016 invariants.
+func attachAndValidateCollocations(
+	forms []*Form,
+	rows []store.ContentSlotCollocationPool,
+	vocabPools map[string]*VocabPool,
+	grammarPools map[string]*GrammarPool,
+	poolClasses map[string][]poolClassSample,
+	validatedPoolBundles map[poolBundleKey]struct{},
+) error {
+	collocsBySlot := make(map[slotKey]map[string]CollocationPoolRef)
+	for _, row := range rows {
+		ref := CollocationPoolRef{
+			VocabPoolID:   row.VocabPoolID.String,
+			GrammarPoolID: row.GrammarPoolID.String,
+		}
+		if ref.VocabPoolID == "" && ref.GrammarPoolID == "" {
+			return fmt.Errorf("form %q slot %q driver %q: collocation pool ref must set vocab_pool_id or grammar_pool_id", row.FormID, row.SlotID, row.DriverVocabID)
+		}
+		k := slotKey{formID: row.FormID, slotID: row.SlotID}
+		byDriver := collocsBySlot[k]
+		if byDriver == nil {
+			byDriver = make(map[string]CollocationPoolRef)
+			collocsBySlot[k] = byDriver
+		}
+		if _, dup := byDriver[row.DriverVocabID]; dup {
+			return fmt.Errorf("form %q slot %q: duplicate collocation driver_vocab_id %q", row.FormID, row.SlotID, row.DriverVocabID)
+		}
+		byDriver[row.DriverVocabID] = ref
+	}
+
+	validCollocSlots := make(map[slotKey]struct{})
+	for _, f := range forms {
+		slotsByID := make(map[string]Slot, len(f.Slots))
+		for _, s := range f.Slots {
+			slotsByID[s.SlotID] = s
+		}
+		for i := range f.Slots {
+			slot := &f.Slots[i]
+			if slot.CollocatesWithSlot == "" {
+				continue
+			}
+			k := slotKey{formID: f.ID, slotID: slot.SlotID}
+			validCollocSlots[k] = struct{}{}
+
+			if slot.CollocatesWithSlot == slot.SlotID {
+				return fmt.Errorf("form %q slot %q: cannot self-collocate", f.ID, slot.SlotID)
+			}
+			driver, ok := slotsByID[slot.CollocatesWithSlot]
+			if !ok {
+				return fmt.Errorf("form %q slot %q: collocates_with_slot %q does not exist", f.ID, slot.SlotID, slot.CollocatesWithSlot)
+			}
+			if driver.Role != RoleVerb || driver.VocabPoolID == "" || driver.GrammarPoolID != "" {
+				return fmt.Errorf("form %q slot %q: driver slot %q must be a non-nested Verb slot with vocab_pool_id", f.ID, slot.SlotID, driver.SlotID)
+			}
+			driverPool := vocabPools[driver.VocabPoolID]
+			if driverPool == nil || len(driverPool.VocabIDs) == 0 {
+				return fmt.Errorf("form %q slot %q: driver vocab_pool %q must be non-empty", f.ID, slot.SlotID, driver.VocabPoolID)
+			}
+			collocMap := collocsBySlot[k]
+			if len(collocMap) != len(driverPool.VocabIDs) {
+				return fmt.Errorf("form %q slot %q: collocation coverage mismatch (%d rows vs %d driver verbs)", f.ID, slot.SlotID, len(collocMap), len(driverPool.VocabIDs))
+			}
+			for _, driverVid := range driverPool.VocabIDs {
+				if _, exists := collocMap[driverVid]; !exists {
+					return fmt.Errorf("form %q slot %q: missing collocation entry for driver verb %q", f.ID, slot.SlotID, driverVid)
+				}
+			}
+			for driverVid, ref := range collocMap {
+				if ref.VocabPoolID != "" {
+					checkSlot := *slot
+					checkSlot.VocabPoolID = ref.VocabPoolID
+					if err := validateSlotVocabPool(checkSlot, vocabPools, poolClasses, validatedPoolBundles); err != nil {
+						return fmt.Errorf("form %q slot %q driver %q: %w", f.ID, slot.SlotID, driverVid, err)
+					}
+					if len(vocabPools[ref.VocabPoolID].VocabIDs) == 0 {
+						return fmt.Errorf("form %q slot %q driver %q: vocab_pool %q is empty", f.ID, slot.SlotID, driverVid, ref.VocabPoolID)
+					}
+				}
+				if ref.GrammarPoolID != "" {
+					checkSlot := *slot
+					checkSlot.GrammarPoolID = ref.GrammarPoolID
+					gp, err := validateSlotGrammarPool(checkSlot, f.JLPTLevel, grammarPools)
+					if err != nil {
+						return fmt.Errorf("form %q slot %q driver %q: %w", f.ID, slot.SlotID, driverVid, err)
+					}
+					if len(gp.FormIDs) == 0 {
+						return fmt.Errorf("form %q slot %q driver %q: grammar_pool %q is empty", f.ID, slot.SlotID, driverVid, ref.GrammarPoolID)
+					}
+				}
+			}
+			slot.Collocations = collocMap
+		}
+	}
+
+	for k := range collocsBySlot {
+		if _, ok := validCollocSlots[k]; !ok {
+			return fmt.Errorf("orphan slot_collocation_pools rows for unknown or non-collocated slot (%q, %q)", k.formID, k.slotID)
+		}
+	}
+	return nil
 }

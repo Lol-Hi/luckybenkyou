@@ -137,7 +137,34 @@ func FillForm(snap *content.Snapshot, form *content.Form, itemSeed int64, limits
 	return fillFormRecursive(snap, form, rng, 0, limits.MaxDepth, &remaining, 0, ancestors)
 }
 
-// fillFormRecursive expands every slot of form in order, reserving budget for later mandatory slots.
+type fillUnit struct {
+	slotIdx int
+	depIdxs []int
+}
+
+func buildFillUnits(form *content.Form) []fillUnit {
+	depsByDriver := make(map[string][]int)
+	for i, slot := range form.Slots {
+		if slot.CollocatesWithSlot != "" {
+			depsByDriver[slot.CollocatesWithSlot] = append(depsByDriver[slot.CollocatesWithSlot], i)
+		}
+	}
+
+	units := make([]fillUnit, 0, len(form.Slots))
+	for i, slot := range form.Slots {
+		if slot.CollocatesWithSlot != "" {
+			continue
+		}
+		units = append(units, fillUnit{
+			slotIdx: i,
+			depIdxs: depsByDriver[slot.SlotID],
+		})
+	}
+	return units
+}
+
+// fillFormRecursive expands every execution unit of form, filling driver verb groups before their
+// collocated noun slots and reassembling leaf results in original 0..n-1 slot order.
 func fillFormRecursive(
 	snap *content.Snapshot,
 	form *content.Form,
@@ -148,43 +175,128 @@ func fillFormRecursive(
 	reservedByAncestors int,
 	ancestors []string,
 ) ([]FilledSlot, error) {
-	suffix, err := computeSuffixMinCosts(snap, form, depth, maxDepth, ancestors, *remainingNested-reservedByAncestors)
+	units := buildFillUnits(form)
+	unitSuffix, err := computeUnitSuffixMinCosts(snap, form, units, depth, maxDepth, ancestors, *remainingNested-reservedByAncestors)
 	if err != nil {
 		return nil, fmt.Errorf("form %q unfillable at depth %d: %w", form.ID, depth, err)
 	}
 
-	var out []FilledSlot
-	for i, slot := range form.Slots {
+	filledBySlot := make([][]FilledSlot, len(form.Slots))
+	for uIdx, unit := range units {
+		slot := form.Slots[unit.slotIdx]
+		totalReservedAfter := reservedByAncestors + unitSuffix[uIdx]
+
+		if len(unit.depIdxs) > 0 {
+			if err := fillDriverGroup(snap, form, unit, rng, depth, maxDepth, remainingNested, totalReservedAfter, ancestors, filledBySlot); err != nil {
+				return nil, err
+			}
+			continue
+		}
+
 		switch slot.Role {
 		case content.RoleParticle:
-			out = append(out, FilledSlot{
+			filledBySlot[unit.slotIdx] = []FilledSlot{{
 				Slot:     slot,
 				Depth:    depth,
 				Surface:  slot.Surface,
 				Reading:  slot.Reading,
 				Segments: []conjugation.Segment{{Text: slot.Surface}},
-			})
+			}}
 
 		case content.RoleFixed:
 			filled, err := fillFixedSlot(snap, slot, depth)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, filled)
+			filledBySlot[unit.slotIdx] = []FilledSlot{filled}
 
 		case content.RoleNoun, content.RoleVerb, content.RoleAdjective, content.RoleAdverb:
-			totalReservedAfter := reservedByAncestors + suffix[i]
-			filled, err := fillInflectableSlot(snap, slot, rng, depth, maxDepth, remainingNested, totalReservedAfter, ancestors)
+			filled, err := fillSlotWithPools(snap, slot, slot.VocabPoolID, slot.GrammarPoolID, rng, depth, maxDepth, remainingNested, totalReservedAfter, ancestors)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, filled...)
+			filledBySlot[unit.slotIdx] = filled
 
 		default:
 			return nil, fmt.Errorf("unsupported slot role %q", slot.Role)
 		}
 	}
+
+	var out []FilledSlot
+	for _, group := range filledBySlot {
+		out = append(out, group...)
+	}
 	return out, nil
+}
+
+func fillDriverGroup(
+	snap *content.Snapshot,
+	form *content.Form,
+	unit fillUnit,
+	rng *rand.Rand,
+	depth int,
+	maxDepth int,
+	remainingNested *int,
+	totalReservedAfter int,
+	ancestors []string,
+	filledBySlot [][]FilledSlot,
+) error {
+	driverSlot := form.Slots[unit.slotIdx]
+	driverPool := snap.VocabPools[driverSlot.VocabPoolID]
+	if driverPool == nil || len(driverPool.VocabIDs) == 0 {
+		return fmt.Errorf("driver slot %q has empty vocab pool %q", driverSlot.SlotID, driverSlot.VocabPoolID)
+	}
+
+	availForUnit := *remainingNested - totalReservedAfter
+	fillable := make([]string, 0, len(driverPool.VocabIDs))
+	for _, vid := range driverPool.VocabIDs {
+		if _, ok := driverVerbMinCost(snap, form, unit.depIdxs, vid, depth, maxDepth, ancestors, availForUnit); ok {
+			fillable = append(fillable, vid)
+		}
+	}
+	if len(fillable) == 0 {
+		return fmt.Errorf("driver slot %q has no fillable verb within nested budget %d", driverSlot.SlotID, availForUnit)
+	}
+
+	chosenVid := fillable[rng.IntN(len(fillable))]
+	v, ok := snap.VocabByID[chosenVid]
+	if !ok {
+		return fmt.Errorf("missing vocab %q in driver vocab_pool %q", chosenVid, driverSlot.VocabPoolID)
+	}
+	driverFilled, err := conjugateToSlot(driverSlot, depth, v.Word, v.Reading, v.Role, v.ConjClass)
+	if err != nil {
+		return fmt.Errorf("vocab %q: %w", v.ID, err)
+	}
+	filledBySlot[unit.slotIdx] = []FilledSlot{driverFilled}
+
+	depSuffix, err := computeDepSuffixMinCosts(snap, form, unit.depIdxs, chosenVid, depth, maxDepth, ancestors, availForUnit)
+	if err != nil {
+		return err
+	}
+	for k, depIdx := range unit.depIdxs {
+		depSlot := form.Slots[depIdx]
+		ref, ok := depSlot.Collocations[chosenVid]
+		if !ok {
+			return fmt.Errorf("slot %q missing collocation ref for driver verb %q", depSlot.SlotID, chosenVid)
+		}
+		filled, err := fillSlotWithPools(
+			snap,
+			depSlot,
+			ref.VocabPoolID,
+			ref.GrammarPoolID,
+			rng,
+			depth,
+			maxDepth,
+			remainingNested,
+			totalReservedAfter+depSuffix[k],
+			ancestors,
+		)
+		if err != nil {
+			return err
+		}
+		filledBySlot[depIdx] = filled
+	}
+	return nil
 }
 
 // fillFixedSlot resolves a Fixed slot from its static surface or by conjugating its referenced lexeme.
@@ -205,23 +317,26 @@ func fillFixedSlot(snap *content.Snapshot, slot content.Slot, depth int) (Filled
 	return conjugateToSlot(slot, depth, word, reading, role, conjClass)
 }
 
-// slotGrammarCandidates returns the nested candidate form IDs from slot's shared grammar pool.
-func slotGrammarCandidates(snap *content.Snapshot, slot content.Slot) []string {
-	if slot.GrammarPoolID == "" {
+// poolGrammarCandidates returns the nested candidate form IDs from grammarPoolID.
+func poolGrammarCandidates(snap *content.Snapshot, grammarPoolID string) []string {
+	if grammarPoolID == "" {
 		return nil
 	}
-	gp := snap.GrammarPools[slot.GrammarPoolID]
+	gp := snap.GrammarPools[grammarPoolID]
 	if gp == nil {
 		return nil
 	}
 	return gp.FormIDs
 }
 
-// fillInflectableSlot fills an inflectable slot either by expanding a nested grammar candidate (with
-// probability 1/nestedFormChanceDenom when depth < maxDepth and budget allows) or by conjugating a pool vocab item.
-func fillInflectableSlot(
+// fillSlotWithPools fills an inflectable slot using explicit vocabPoolID and grammarPoolID
+// either by expanding a nested grammar candidate (with probability 1/nestedFormChanceDenom when
+// depth < maxDepth and budget allows) or by conjugating a vocab item from vocabPoolID.
+func fillSlotWithPools(
 	snap *content.Snapshot,
 	slot content.Slot,
+	vocabPoolID string,
+	grammarPoolID string,
 	rng *rand.Rand,
 	depth int,
 	maxDepth int,
@@ -229,9 +344,9 @@ func fillInflectableSlot(
 	totalReservedAfter int,
 	ancestors []string,
 ) ([]FilledSlot, error) {
-	hasPool := slotHasVocabPool(snap, slot)
+	hasPool := vocabPoolHasMembers(snap, vocabPoolID)
 	availForSlot := *remainingNested - totalReservedAfter
-	usableCands := usableCandidates(snap, slotGrammarCandidates(snap, slot), depth+1, maxDepth, availForSlot-1, ancestors)
+	usableCands := usableCandidates(snap, poolGrammarCandidates(snap, grammarPoolID), depth+1, maxDepth, availForSlot-1, ancestors)
 
 	if depth < maxDepth && len(usableCands) > 0 && (!hasPool || rng.IntN(nestedFormChanceDenom) == 0) {
 		candForm := usableCands[rng.IntN(len(usableCands))]
@@ -246,11 +361,11 @@ func fillInflectableSlot(
 	if !hasPool {
 		return nil, fmt.Errorf("slot %q has no fillable vocab pool or grammar candidates at depth %d", slot.SlotID, depth)
 	}
-	vpool := snap.VocabPools[slot.VocabPoolID]
+	vpool := snap.VocabPools[vocabPoolID]
 	vid := vpool.VocabIDs[rng.IntN(len(vpool.VocabIDs))]
 	v, ok := snap.VocabByID[vid]
 	if !ok {
-		return nil, fmt.Errorf("missing vocab %q in vocab_pool %q", vid, slot.VocabPoolID)
+		return nil, fmt.Errorf("missing vocab %q in vocab_pool %q", vid, vocabPoolID)
 	}
 	filled, err := conjugateToSlot(slot, depth, v.Word, v.Reading, v.Role, v.ConjClass)
 	if err != nil {
@@ -350,15 +465,16 @@ func isAncestorTemplate(ancestors []string, templateID string) bool {
 	return templateID != "" && slices.Contains(ancestors, templateID)
 }
 
-func slotHasVocabPool(snap *content.Snapshot, slot content.Slot) bool {
-	vpool := snap.VocabPools[slot.VocabPoolID]
+func vocabPoolHasMembers(snap *content.Snapshot, vocabPoolID string) bool {
+	vpool := snap.VocabPools[vocabPoolID]
 	return vpool != nil && len(vpool.VocabIDs) > 0
 }
 
-// slotMinNestedCost returns the minimum nested expansions needed to fill slot within maxDepth and maxCost.
-func slotMinNestedCost(
+// poolRefMinNestedCost returns the minimum nested expansions needed to fill a pool reference within maxDepth and maxCost.
+func poolRefMinNestedCost(
 	snap *content.Snapshot,
-	slot content.Slot,
+	vocabPoolID string,
+	grammarPoolID string,
 	depth int,
 	maxDepth int,
 	ancestors []string,
@@ -367,7 +483,7 @@ func slotMinNestedCost(
 	if maxCost < 0 {
 		return 0, false
 	}
-	if slotHasVocabPool(snap, slot) {
+	if vocabPoolHasMembers(snap, vocabPoolID) {
 		return 0, true
 	}
 	if depth >= maxDepth || maxCost < 1 {
@@ -376,7 +492,7 @@ func slotMinNestedCost(
 
 	found := false
 	best := 0
-	for _, id := range slotGrammarCandidates(snap, slot) {
+	for _, id := range poolGrammarCandidates(snap, grammarPoolID) {
 		cf := snap.FormsByID[id]
 		if cf == nil || isAncestorTemplate(ancestors, cf.TemplateID) {
 			continue
@@ -408,7 +524,88 @@ func slotMinNestedCost(
 	return best, true
 }
 
-// minNestedCost returns the minimum nested expansions needed to fill every inflectable slot of form.
+func driverVerbMinCost(
+	snap *content.Snapshot,
+	form *content.Form,
+	depIdxs []int,
+	driverVocabID string,
+	depth int,
+	maxDepth int,
+	ancestors []string,
+	maxCost int,
+) (int, bool) {
+	if maxCost < 0 {
+		return 0, false
+	}
+	total := 0
+	for _, depIdx := range depIdxs {
+		depSlot := form.Slots[depIdx]
+		ref, ok := depSlot.Collocations[driverVocabID]
+		if !ok {
+			return 0, false
+		}
+		cost, ok := poolRefMinNestedCost(snap, ref.VocabPoolID, ref.GrammarPoolID, depth, maxDepth, ancestors, maxCost-total)
+		if !ok {
+			return 0, false
+		}
+		total += cost
+	}
+	return total, true
+}
+
+func unitMinNestedCost(
+	snap *content.Snapshot,
+	form *content.Form,
+	unit fillUnit,
+	depth int,
+	maxDepth int,
+	ancestors []string,
+	maxCost int,
+) (int, bool) {
+	if maxCost < 0 {
+		return 0, false
+	}
+	slot := form.Slots[unit.slotIdx]
+	if !slices.Contains(inflectableRoles, slot.Role) {
+		return 0, true
+	}
+	if len(unit.depIdxs) == 0 {
+		return poolRefMinNestedCost(snap, slot.VocabPoolID, slot.GrammarPoolID, depth, maxDepth, ancestors, maxCost)
+	}
+
+	driverPool := snap.VocabPools[slot.VocabPoolID]
+	if driverPool == nil || len(driverPool.VocabIDs) == 0 {
+		return 0, false
+	}
+	found := false
+	best := 0
+	for _, vid := range driverPool.VocabIDs {
+		verbMax := maxCost
+		if found {
+			verbMax = best - 1
+		}
+		if verbMax < 0 {
+			break
+		}
+		cost, ok := driverVerbMinCost(snap, form, unit.depIdxs, vid, depth, maxDepth, ancestors, verbMax)
+		if !ok {
+			continue
+		}
+		if !found || cost < best {
+			found = true
+			best = cost
+			if best == 0 {
+				break
+			}
+		}
+	}
+	if !found {
+		return 0, false
+	}
+	return best, true
+}
+
+// minNestedCost returns the minimum nested expansions needed to fill every execution unit of form.
 func minNestedCost(
 	snap *content.Snapshot,
 	form *content.Form,
@@ -421,11 +618,8 @@ func minNestedCost(
 		return 0, false
 	}
 	total := 0
-	for _, slot := range form.Slots {
-		if !slices.Contains(inflectableRoles, slot.Role) {
-			continue
-		}
-		cost, ok := slotMinNestedCost(snap, slot, depth, maxDepth, ancestors, maxCost-total)
+	for _, unit := range buildFillUnits(form) {
+		cost, ok := unitMinNestedCost(snap, form, unit, depth, maxDepth, ancestors, maxCost-total)
 		if !ok {
 			return 0, false
 		}
@@ -434,32 +628,63 @@ func minNestedCost(
 	return total, true
 }
 
-// computeSuffixMinCosts returns, for each slot i, the minimum nested budget required by slots after i.
-func computeSuffixMinCosts(
+// computeUnitSuffixMinCosts returns, for each unit u, the minimum nested budget required by units after u.
+func computeUnitSuffixMinCosts(
 	snap *content.Snapshot,
 	form *content.Form,
+	units []fillUnit,
 	depth int,
 	maxDepth int,
 	ancestors []string,
 	availableBudget int,
 ) ([]int, error) {
-	slotCosts := make([]int, len(form.Slots))
+	unitCosts := make([]int, len(units))
 	usedMin := 0
-	for i, slot := range form.Slots {
-		if !slices.Contains(inflectableRoles, slot.Role) {
-			continue
-		}
-		cost, ok := slotMinNestedCost(snap, slot, depth, maxDepth, ancestors, availableBudget-usedMin)
+	for i, unit := range units {
+		cost, ok := unitMinNestedCost(snap, form, unit, depth, maxDepth, ancestors, availableBudget-usedMin)
 		if !ok {
-			return nil, fmt.Errorf("slot %q exceeds remaining nested budget %d", slot.SlotID, availableBudget-usedMin)
+			return nil, fmt.Errorf("slot %q exceeds remaining nested budget %d", form.Slots[unit.slotIdx].SlotID, availableBudget-usedMin)
 		}
-		slotCosts[i] = cost
+		unitCosts[i] = cost
 		usedMin += cost
 	}
 
-	suffix := make([]int, len(form.Slots))
-	for i := len(form.Slots) - 2; i >= 0; i-- {
-		suffix[i] = suffix[i+1] + slotCosts[i+1]
+	suffix := make([]int, len(units))
+	for i := len(units) - 2; i >= 0; i-- {
+		suffix[i] = suffix[i+1] + unitCosts[i+1]
+	}
+	return suffix, nil
+}
+
+func computeDepSuffixMinCosts(
+	snap *content.Snapshot,
+	form *content.Form,
+	depIdxs []int,
+	driverVocabID string,
+	depth int,
+	maxDepth int,
+	ancestors []string,
+	availableBudget int,
+) ([]int, error) {
+	depCosts := make([]int, len(depIdxs))
+	usedMin := 0
+	for i, depIdx := range depIdxs {
+		depSlot := form.Slots[depIdx]
+		ref, ok := depSlot.Collocations[driverVocabID]
+		if !ok {
+			return nil, fmt.Errorf("slot %q missing collocation ref for driver verb %q", depSlot.SlotID, driverVocabID)
+		}
+		cost, ok := poolRefMinNestedCost(snap, ref.VocabPoolID, ref.GrammarPoolID, depth, maxDepth, ancestors, availableBudget-usedMin)
+		if !ok {
+			return nil, fmt.Errorf("collocated slot %q exceeds remaining nested budget %d", depSlot.SlotID, availableBudget-usedMin)
+		}
+		depCosts[i] = cost
+		usedMin += cost
+	}
+
+	suffix := make([]int, len(depIdxs))
+	for i := len(depIdxs) - 2; i >= 0; i-- {
+		suffix[i] = suffix[i+1] + depCosts[i+1]
 	}
 	return suffix, nil
 }

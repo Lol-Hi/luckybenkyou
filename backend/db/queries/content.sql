@@ -115,7 +115,20 @@ SELECT
   quiz_types,
   excluded_distractors,
   vocab_pool_id,
-  grammar_pool_id
+  grammar_pool_id,
+  collocates_with_slot
 FROM content.grammar_slots
 WHERE dataset_version = $1
 ORDER BY form_id ASC, position ASC;
+
+-- name: ListSlotCollocationPoolsByVersion :many
+SELECT
+  dataset_version,
+  form_id,
+  slot_id,
+  driver_vocab_id,
+  vocab_pool_id,
+  grammar_pool_id
+FROM content.slot_collocation_pools
+WHERE dataset_version = $1
+ORDER BY form_id ASC, slot_id ASC, driver_vocab_id ASC;

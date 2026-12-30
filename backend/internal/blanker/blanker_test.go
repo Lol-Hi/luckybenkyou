@@ -47,7 +47,7 @@ func blankerTestSnapshot(t *testing.T) *content.Snapshot {
 			{DatasetVersion: "test-v1", VocabPoolID: "noun[n]", VocabID: "n2"},
 			{DatasetVersion: "test-v1", VocabPoolID: "verb[any]", VocabID: "v1"},
 		},
-		Slots: []store.ListGrammarSlotsByVersionRow{
+		Slots: []store.ContentGrammarSlot{
 			// n1-wa-n2 (excluded_distractors: が, も)
 			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[n]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
 			{DatasetVersion: "test-v1", FormID: "n1-wa-n2#n1=bare|n2=bare", Position: 1, SlotID: "ha", Role: "Particle", Surface: pgtype.Text{String: "は", Valid: true}, Reading: pgtype.Text{String: "は", Valid: true}, QuizTypes: []string{"particle"}, ExcludedDistractors: []string{"が", "も"}},
@@ -259,4 +259,60 @@ func TestBlank(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestBlankCollocatedItem(t *testing.T) {
+	raw := content.RawData{
+		Version: store.ContentDatasetVersion{ID: "blank-colloc", Status: "live"},
+		Vocab: []store.ListVocabByVersionRow{
+			{DatasetVersion: "blank-colloc", ID: "kutsu:noun", Word: "靴", Reading: "くつ", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
+			{DatasetVersion: "blank-colloc", ID: "haku:verb", Word: "はく", Reading: "はく", Role: "Verb", ConjClass: "v5k", JlptLevel: "N5"},
+		},
+		Templates: []store.ContentGrammarTemplate{
+			{DatasetVersion: "blank-colloc", ID: "n-wo-v", Written: "NをV", JlptLevel: "N5", Topics: []string{"collocation"}, Description: "Wear"},
+		},
+		Forms: []store.ContentGrammarForm{
+			{DatasetVersion: "blank-colloc", ID: "n-wo-v#1", TemplateID: "n-wo-v", Written: "NをV", ResultRole: "Verb", ResultHeadSlot: pgtype.Text{String: "v", Valid: true}},
+		},
+		VocabPools: []store.ContentVocabCandidatePool{
+			{DatasetVersion: "blank-colloc", ID: "noun[footwear]", Role: "Noun"},
+			{DatasetVersion: "blank-colloc", ID: "verb[wear]", Role: "Verb"},
+		},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: "blank-colloc", VocabPoolID: "noun[footwear]", VocabID: "kutsu:noun"},
+			{DatasetVersion: "blank-colloc", VocabPoolID: "verb[wear]", VocabID: "haku:verb"},
+		},
+		Slots: []store.ContentGrammarSlot{
+			{DatasetVersion: "blank-colloc", FormID: "n-wo-v#1", Position: 0, SlotID: "n", Role: "Noun", CollocatesWithSlot: pgtype.Text{String: "v", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{}},
+			{DatasetVersion: "blank-colloc", FormID: "n-wo-v#1", Position: 1, SlotID: "wo", Role: "Particle", Surface: pgtype.Text{String: "を", Valid: true}, Reading: pgtype.Text{String: "を", Valid: true}, QuizTypes: []string{"particle"}},
+			{DatasetVersion: "blank-colloc", FormID: "n-wo-v#1", Position: 2, SlotID: "v", Role: "Verb", VocabPoolID: pgtype.Text{String: "verb[wear]", Valid: true}, Alias: pgtype.Text{String: "masu", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.aff.polite.active", Valid: true}, QuizTypes: []string{"form"}},
+		},
+		SlotCollocationPools: []store.ContentSlotCollocationPool{
+			{DatasetVersion: "blank-colloc", FormID: "n-wo-v#1", SlotID: "n", DriverVocabID: "haku:verb", VocabPoolID: pgtype.Text{String: "noun[footwear]", Valid: true}},
+		},
+	}
+	snap, err := content.BuildSnapshot(raw)
+	if err != nil {
+		t.Fatalf("BuildSnapshot failed: %v", err)
+	}
+	items, err := generator.Generate(snap, generator.Request{Level: "N5", Count: 1, Seed: 7}, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
+	if err != nil {
+		t.Fatalf("Generate failed: %v", err)
+	}
+
+	blankedForm, err := Blank(snap, items[0], []string{QuizTypeForm}, ModeMultipleChoice)
+	if err != nil {
+		t.Fatalf("Blank(form) failed: %v", err)
+	}
+	if blankedForm.Blanks[0].Answer != "はきます" || blankedForm.Blanks[0].Hint == nil || blankedForm.Blanks[0].Hint.DictionaryForm != "はく" {
+		t.Fatalf("unexpected form blank: %+v", blankedForm.Blanks[0])
+	}
+
+	blankedParticle, err := Blank(snap, items[0], []string{QuizTypeParticle}, ModeTyped)
+	if err != nil {
+		t.Fatalf("Blank(particle) failed: %v", err)
+	}
+	if blankedParticle.Blanks[0].Answer != "を" {
+		t.Fatalf("unexpected particle blank: %+v", blankedParticle.Blanks[0])
+	}
 }

@@ -123,6 +123,10 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 	if err != nil {
 		return nil, fmt.Errorf("list grammar pool members: %w", err)
 	}
+	slotCollocationPools, err := q.ListSlotCollocationPoolsByVersion(ctx, version)
+	if err != nil {
+		return nil, fmt.Errorf("list slot collocation pools: %w", err)
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("commit load version %q tx: %w", version, err)
@@ -135,8 +139,9 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 		Forms:              forms,
 		VocabPools:         vocabPools,
 		VocabPoolMembers:   vocabPoolMembers,
-		GrammarPools:       grammarPools,
-		GrammarPoolMembers: grammarPoolMembers,
-		Slots:              slots,
+		GrammarPools:         grammarPools,
+		GrammarPoolMembers:   grammarPoolMembers,
+		Slots:                slots,
+		SlotCollocationPools: slotCollocationPools,
 	})
 }
