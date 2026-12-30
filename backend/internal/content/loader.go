@@ -133,12 +133,12 @@ func (l *PostgresLoader) LoadVersion(ctx context.Context, version string) (*Snap
 	}
 
 	return BuildSnapshot(RawData{
-		Version:            ver,
-		Vocab:              vocab,
-		Templates:          templates,
-		Forms:              forms,
-		VocabPools:         vocabPools,
-		VocabPoolMembers:   vocabPoolMembers,
+		Version:              ver,
+		Vocab:                vocab,
+		Templates:            templates,
+		Forms:                forms,
+		VocabPools:           vocabPools,
+		VocabPoolMembers:     vocabPoolMembers,
 		GrammarPools:         grammarPools,
 		GrammarPoolMembers:   grammarPoolMembers,
 		Slots:                slots,
