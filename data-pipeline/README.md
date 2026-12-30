@@ -22,8 +22,7 @@ uv run pipeline fetch --levels N5
 
 # 2. Normalize vocab, tag nouns/verbs via WN-JA, expand templates, compute pools/collocations/siblings, validate
 uv run pipeline build --levels N5
-# (Pass --skip-semantic for offline non-semantic runs without WordNet;
-#  pass --noun-overrides-path or --verb-overrides-path to override defaults)
+# (Pass --noun-overrides-path or --verb-overrides-path to override defaults)
 
 # 3. Validate templates and built artifacts against spec/
 uv run pipeline validate
@@ -87,10 +86,11 @@ Production dataset refreshes run via [`.github/workflows/pipeline-refresh.yml`](
 ## Roadmap
 
 ### Next
-- Rewrite N5 grammar templates with semantic tags and verb collocations once `backend/` supports collocation pools.
+- Expand grammar templates to cover JLPT N4 through N1 and beyond.
 
 ### Later
 - Add adjective-noun attribute pairing using WN-JA adjective `attribute` relations.
-- Expand grammar templates to cover JLPT N4 through N1 and beyond.
+- Evaluate a Japanese syntactic valency resource for complex particle patterns (`へ`, `で`, open `に`) and point-in-time vs. relative time modeling.
+- Explore build-time template shorthand (such as multi-surface particles) before expanding N4–N1 templates.
 - Evaluate `omw-ja:2.0` and `ja-ginza` to improve N4–N1 lexical coverage and reduce overrides.
 - Support additional syllabi such as Minna no Nihongo and Genki.

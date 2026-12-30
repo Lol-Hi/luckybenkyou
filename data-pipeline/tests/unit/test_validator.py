@@ -24,16 +24,19 @@ def test_all_repo_templates_validate_against_schema_and_spec() -> None:
     assert len(template_files) >= 1
 
     templates, raw_by_id = load_and_validate_templates(templates_dir, spec)
-    assert len(templates) == 8
+    assert len(templates) == 11
     assert set(raw_by_id.keys()) == {
         "n1-wa-n2",
         "n1-ga-n2",
         "n1-mo-n2",
+        "person-no-person",
         "n1-no-n2",
         "n1-wo-v1",
         "n1-wa-adj1",
         "n1-ga-adj1",
         "v-hou-ga-ii",
+        "place-ni-animate-ga-iru",
+        "place-ni-inanimate-ga-aru",
     }
 
 
@@ -66,7 +69,13 @@ def test_validator_rejects_bad_template_follows_and_conj_class() -> None:
             "topics": ["test"],
             "description": "Follows particle",
             "slots": [
-                {"id": "n1", "role": "Noun", "valid_subtypes": ["n"], "form": "bare"},
+                {
+                    "id": "n1",
+                    "role": "Noun",
+                    "valid_subtypes": ["n"],
+                    "semantic_tags": ["person"],
+                    "form": "bare",
+                },
                 {"id": "ha", "role": "Particle", "surface": "は", "reading": "は"},
             ],
             "result": {"follows": "ha"},
@@ -165,6 +174,21 @@ def test_validator_rejects_empty_semantic_vocab_pool_without_vocab_arg() -> None
         "id": "noun[n,semantic_tags=food]",
         "role": "Noun",
         "constraints": {"valid_subtypes": ["n"], "semantic_tags": ["food"]},
+        "vocab_ids": [],
+    }
+    with pytest.raises(ValidationIssueError, match="matched 0 vocabulary records"):
+        validate_filled_output(sample, spec)
+
+
+def test_validator_rejects_empty_non_semantic_vocab_pool() -> None:
+    spec = load_spec(REPO_ROOT / "spec")
+    sample = json.loads(
+        (REPO_ROOT / "spec/examples/filled-grammar-sample.json").read_text(encoding="utf-8")
+    )
+    sample["vocab_pools"]["verb[vt]"] = {
+        "id": "verb[vt]",
+        "role": "Verb",
+        "constraints": {"transitivity": "vt"},
         "vocab_ids": [],
     }
     with pytest.raises(ValidationIssueError, match="matched 0 vocabulary records"):

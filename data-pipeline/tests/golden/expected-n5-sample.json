@@ -11,37 +11,107 @@
         "eda751e069:adj"
       ]
     },
-    "noun[n]": {
-      "id": "noun[n]",
+    "noun[n,semantic_tags=object]": {
+      "id": "noun[n,semantic_tags=object]",
       "role": "Noun",
       "constraints": {
         "valid_subtypes": [
           "n"
+        ],
+        "semantic_tags": [
+          "object"
         ]
       },
       "vocab_ids": [
         "2dacb910b2:noun",
-        "9f074820b1:noun",
-        "cb29ccdd2a:noun",
-        "ebec658463:noun",
+        "ebec658463:noun"
+      ]
+    },
+    "noun[n,semantic_tags=person]": {
+      "id": "noun[n,semantic_tags=person]",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "person"
+        ]
+      },
+      "vocab_ids": [
         "sensei0001:noun"
       ]
     },
-    "noun[n|pn]": {
-      "id": "noun[n|pn]",
+    "noun[n|pn,semantic_tags=animate|inanimate]": {
+      "id": "noun[n|pn,semantic_tags=animate|inanimate]",
       "role": "Noun",
       "constraints": {
         "valid_subtypes": [
           "n",
           "pn"
+        ],
+        "semantic_tags": [
+          "animate",
+          "inanimate"
         ]
       },
       "vocab_ids": [
         "2dacb910b2:noun",
         "9f074820b1:noun",
-        "cb29ccdd2a:noun",
         "d727a76b22:noun",
         "ebec658463:noun",
+        "sensei0001:noun"
+      ]
+    },
+    "noun[n|pn,semantic_tags=object]": {
+      "id": "noun[n|pn,semantic_tags=object]",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "object"
+        ]
+      },
+      "vocab_ids": [
+        "2dacb910b2:noun",
+        "d727a76b22:noun",
+        "ebec658463:noun"
+      ]
+    },
+    "noun[n|pn,semantic_tags=person]": {
+      "id": "noun[n|pn,semantic_tags=person]",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "person"
+        ]
+      },
+      "vocab_ids": [
+        "sensei0001:noun"
+      ]
+    },
+    "noun[n|pn,semantic_tags=person|place]": {
+      "id": "noun[n|pn,semantic_tags=person|place]",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "person",
+          "place"
+        ]
+      },
+      "vocab_ids": [
+        "9f074820b1:noun",
         "sensei0001:noun"
       ]
     },
@@ -133,12 +203,125 @@
         "n1-wa-adj1#n1=bare|adj1=pred.past.aff.polite"
       ]
     },
-    "noun[n]@bare@N5": {
-      "id": "noun[n]@bare@N5",
+    "noun[n,semantic_tags=object]@bare@N5": {
+      "id": "noun[n,semantic_tags=object]@bare@N5",
       "role": "Noun",
       "constraints": {
         "valid_subtypes": [
           "n"
+        ],
+        "semantic_tags": [
+          "object"
+        ]
+      },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-no-n2#n1=bare|n2=bare"
+      ]
+    },
+    "noun[n,semantic_tags=object]@pred.nonpast.aff.plain@N5": {
+      "id": "noun[n,semantic_tags=object]@pred.nonpast.aff.plain@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "object"
+        ]
+      },
+      "bundle_id": "pred.nonpast.aff.plain",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-no-n2#n1=bare|n2=pred.nonpast.aff.plain"
+      ]
+    },
+    "noun[n,semantic_tags=object]@pred.past.aff.plain@N5": {
+      "id": "noun[n,semantic_tags=object]@pred.past.aff.plain@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "object"
+        ]
+      },
+      "bundle_id": "pred.past.aff.plain",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-no-n2#n1=bare|n2=pred.past.aff.plain"
+      ]
+    },
+    "noun[n,semantic_tags=person]@bare@N5": {
+      "id": "noun[n,semantic_tags=person]@bare@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "person"
+        ]
+      },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-ga-n2#n1=bare|n2=bare",
+        "n1-mo-n2#n1=bare|n2=bare",
+        "n1-wa-n2#n1=bare|n2=bare"
+      ]
+    },
+    "noun[n,semantic_tags=person]@pred.nonpast.aff.plain@N5": {
+      "id": "noun[n,semantic_tags=person]@pred.nonpast.aff.plain@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "person"
+        ]
+      },
+      "bundle_id": "pred.nonpast.aff.plain",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-ga-n2#n1=bare|n2=pred.nonpast.aff.plain",
+        "n1-mo-n2#n1=bare|n2=pred.nonpast.aff.plain",
+        "n1-wa-n2#n1=bare|n2=pred.nonpast.aff.plain"
+      ]
+    },
+    "noun[n,semantic_tags=person]@pred.past.aff.plain@N5": {
+      "id": "noun[n,semantic_tags=person]@pred.past.aff.plain@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n"
+        ],
+        "semantic_tags": [
+          "person"
+        ]
+      },
+      "bundle_id": "pred.past.aff.plain",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-ga-n2#n1=bare|n2=pred.past.aff.plain",
+        "n1-mo-n2#n1=bare|n2=pred.past.aff.plain",
+        "n1-wa-n2#n1=bare|n2=pred.past.aff.plain"
+      ]
+    },
+    "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5": {
+      "id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "animate",
+          "inanimate"
         ]
       },
       "bundle_id": "bare",
@@ -150,47 +333,34 @@
         "n1-wa-n2#n1=bare|n2=bare"
       ]
     },
-    "noun[n]@pred.nonpast.aff.plain@N5": {
-      "id": "noun[n]@pred.nonpast.aff.plain@N5",
-      "role": "Noun",
-      "constraints": {
-        "valid_subtypes": [
-          "n"
-        ]
-      },
-      "bundle_id": "pred.nonpast.aff.plain",
-      "max_jlpt_level": "N5",
-      "form_ids": [
-        "n1-ga-n2#n1=bare|n2=pred.nonpast.aff.plain",
-        "n1-mo-n2#n1=bare|n2=pred.nonpast.aff.plain",
-        "n1-no-n2#n1=bare|n2=pred.nonpast.aff.plain",
-        "n1-wa-n2#n1=bare|n2=pred.nonpast.aff.plain"
-      ]
-    },
-    "noun[n]@pred.past.aff.plain@N5": {
-      "id": "noun[n]@pred.past.aff.plain@N5",
-      "role": "Noun",
-      "constraints": {
-        "valid_subtypes": [
-          "n"
-        ]
-      },
-      "bundle_id": "pred.past.aff.plain",
-      "max_jlpt_level": "N5",
-      "form_ids": [
-        "n1-ga-n2#n1=bare|n2=pred.past.aff.plain",
-        "n1-mo-n2#n1=bare|n2=pred.past.aff.plain",
-        "n1-no-n2#n1=bare|n2=pred.past.aff.plain",
-        "n1-wa-n2#n1=bare|n2=pred.past.aff.plain"
-      ]
-    },
-    "noun[n|pn]@bare@N5": {
-      "id": "noun[n|pn]@bare@N5",
+    "noun[n|pn,semantic_tags=object]@bare@N5": {
+      "id": "noun[n|pn,semantic_tags=object]@bare@N5",
       "role": "Noun",
       "constraints": {
         "valid_subtypes": [
           "n",
           "pn"
+        ],
+        "semantic_tags": [
+          "object"
+        ]
+      },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-no-n2#n1=bare|n2=bare"
+      ]
+    },
+    "noun[n|pn,semantic_tags=person]@bare@N5": {
+      "id": "noun[n|pn,semantic_tags=person]@bare@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "person"
         ]
       },
       "bundle_id": "bare",
@@ -198,7 +368,27 @@
       "form_ids": [
         "n1-ga-n2#n1=bare|n2=bare",
         "n1-mo-n2#n1=bare|n2=bare",
-        "n1-no-n2#n1=bare|n2=bare",
+        "n1-wa-n2#n1=bare|n2=bare"
+      ]
+    },
+    "noun[n|pn,semantic_tags=person|place]@bare@N5": {
+      "id": "noun[n|pn,semantic_tags=person|place]@bare@N5",
+      "role": "Noun",
+      "constraints": {
+        "valid_subtypes": [
+          "n",
+          "pn"
+        ],
+        "semantic_tags": [
+          "person",
+          "place"
+        ]
+      },
+      "bundle_id": "bare",
+      "max_jlpt_level": "N5",
+      "form_ids": [
+        "n1-ga-n2#n1=bare|n2=bare",
+        "n1-mo-n2#n1=bare|n2=bare",
         "n1-wa-n2#n1=bare|n2=bare"
       ]
     },
@@ -317,8 +507,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -336,15 +526,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "も"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@bare@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -363,6 +552,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -375,8 +567,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -394,15 +586,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "も"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.nonpast.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.nonpast.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "nonpast",
@@ -429,6 +620,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -441,8 +635,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -460,15 +654,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "も"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.past.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.past.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "past",
@@ -495,6 +688,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -507,8 +703,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -525,7 +721,6 @@
             "particle"
           ],
           "excluded_distractors": [
-            "の",
             "は",
             "も"
           ]
@@ -533,8 +728,8 @@
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@bare@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -553,6 +748,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -565,8 +763,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -583,7 +781,6 @@
             "particle"
           ],
           "excluded_distractors": [
-            "の",
             "は",
             "も"
           ]
@@ -591,8 +788,8 @@
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.nonpast.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.nonpast.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "nonpast",
@@ -619,6 +816,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -631,8 +831,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -649,7 +849,6 @@
             "particle"
           ],
           "excluded_distractors": [
-            "の",
             "は",
             "も"
           ]
@@ -657,8 +856,8 @@
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.past.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.past.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "past",
@@ -685,6 +884,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -697,8 +899,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -716,15 +918,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "は"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@bare@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -743,6 +944,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -755,8 +959,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -774,15 +978,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "は"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.nonpast.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.nonpast.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "nonpast",
@@ -809,6 +1012,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -821,8 +1027,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -840,15 +1046,14 @@
           ],
           "excluded_distractors": [
             "が",
-            "の",
             "は"
           ]
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.past.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=person]",
+          "grammar_pool_id": "noun[n,semantic_tags=person]@pred.past.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "past",
@@ -875,6 +1080,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "person"
           ]
         }
       }
@@ -887,8 +1095,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person|place]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person|place]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -904,17 +1112,13 @@
           "quiz": [
             "particle"
           ],
-          "excluded_distractors": [
-            "が",
-            "は",
-            "も"
-          ]
+          "excluded_distractors": []
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@bare@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=object]",
+          "grammar_pool_id": "noun[n,semantic_tags=object]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -933,6 +1137,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "object"
           ]
         }
       }
@@ -945,8 +1152,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person|place]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person|place]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -962,17 +1169,13 @@
           "quiz": [
             "particle"
           ],
-          "excluded_distractors": [
-            "が",
-            "は",
-            "も"
-          ]
+          "excluded_distractors": []
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.nonpast.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=object]",
+          "grammar_pool_id": "noun[n,semantic_tags=object]@pred.nonpast.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "nonpast",
@@ -999,6 +1202,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "object"
           ]
         }
       }
@@ -1011,8 +1217,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=person|place]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=person|place]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1028,17 +1234,13 @@
           "quiz": [
             "particle"
           ],
-          "excluded_distractors": [
-            "が",
-            "は",
-            "も"
-          ]
+          "excluded_distractors": []
         },
         {
           "id": "n2",
           "role": "Noun",
-          "vocab_pool_id": "noun[n]",
-          "grammar_pool_id": "noun[n]@pred.past.aff.plain@N5",
+          "vocab_pool_id": "noun[n,semantic_tags=object]",
+          "grammar_pool_id": "noun[n,semantic_tags=object]@pred.past.aff.plain@N5",
           "features": {
             "shape": "predicative",
             "tense": "past",
@@ -1065,6 +1267,9 @@
         "constraints": {
           "valid_subtypes": [
             "n"
+          ],
+          "semantic_tags": [
+            "object"
           ]
         }
       }
@@ -1077,8 +1282,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=object]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=object]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1139,8 +1344,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=object]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=object]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1201,8 +1406,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1261,8 +1466,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1321,8 +1526,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1381,8 +1586,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1440,8 +1645,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1500,8 +1705,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1560,8 +1765,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },
@@ -1620,8 +1825,8 @@
         {
           "id": "n1",
           "role": "Noun",
-          "vocab_pool_id": "noun[n|pn]",
-          "grammar_pool_id": "noun[n|pn]@bare@N5",
+          "vocab_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]",
+          "grammar_pool_id": "noun[n|pn,semantic_tags=animate|inanimate]@bare@N5",
           "features": {
             "shape": "bare"
           },

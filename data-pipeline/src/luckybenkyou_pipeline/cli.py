@@ -163,26 +163,22 @@ def _fetch_all_sources(
     levels: list[str],
     data_dir: Path,
     ref: str,
-    *,
-    include_wordnet: bool = True,
-) -> tuple[FetchResult, WordNetProvenance | None]:
-    """Fetch OpenJLPT vocabulary and (unless skipped) pinned WordNet lexicons."""
+) -> tuple[FetchResult, WordNetProvenance]:
+    """Fetch OpenJLPT vocabulary and pinned WordNet lexicons."""
     result = fetch_openjlpt(levels=levels, data_dir=data_dir, ref=ref)
-    wn_prov: WordNetProvenance | None = None
-    if include_wordnet:
-        wn_prov = ensure_wn_ja(data_dir)
-        meta_path = data_dir / "raw" / "metadata.json"
-        if meta_path.is_file():
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-            meta["wordnet"] = {
-                "wn_ja_lexicon": wn_prov.wn_ja_lexicon,
-                "oewn_lexicon": wn_prov.oewn_lexicon,
-                "wn_package_version": wn_prov.wn_package_version,
-            }
-            meta_path.write_text(
-                json.dumps(meta, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
+    wn_prov = ensure_wn_ja(data_dir)
+    meta_path = data_dir / "raw" / "metadata.json"
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["wordnet"] = {
+            "wn_ja_lexicon": wn_prov.wn_ja_lexicon,
+            "oewn_lexicon": wn_prov.oewn_lexicon,
+            "wn_package_version": wn_prov.wn_package_version,
+        }
+        meta_path.write_text(
+            json.dumps(meta, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
     return result, wn_prov
 
 
@@ -191,9 +187,7 @@ def _build_default_tagger(data_dir: Path, spec: LoadedSpec) -> SemanticLookup:
     try:
         return WnJaLookup(wn_dir=data_dir / "wn", spec=spec)
     except MissingWordNetError as exc:
-        raise typer.BadParameter(
-            f"{exc}; run `pipeline fetch` first or pass --skip-semantic"
-        ) from exc
+        raise typer.BadParameter(f"{exc}; run `pipeline fetch` first") from exc
 
 
 def _load_noun_overrides_or_fail(
@@ -213,9 +207,7 @@ def _build_default_verb_lookup(data_dir: Path, spec: LoadedSpec) -> VerbCollocat
     try:
         return WnJaVerbLookup(wn_dir=data_dir / "wn", spec=spec)
     except MissingWordNetError as exc:
-        raise typer.BadParameter(
-            f"{exc}; run `pipeline fetch` first or pass --skip-semantic"
-        ) from exc
+        raise typer.BadParameter(f"{exc}; run `pipeline fetch` first") from exc
 
 
 def _load_verb_overrides_or_fail(
@@ -278,13 +270,8 @@ def cmd_fetch(
         levels=_parse_levels(levels),
         data_dir=resolved_data,
         ref=ref,
-        include_wordnet=True,
     )
-    wn_msg = (
-        f" + WordNet ({wn_prov.wn_ja_lexicon}, {wn_prov.oewn_lexicon})"
-        if wn_prov is not None
-        else ""
-    )
+    wn_msg = f" + WordNet ({wn_prov.wn_ja_lexicon}, {wn_prov.oewn_lexicon})"
     typer.echo(
         f"Fetched {', '.join(result.levels)} "
         f"(openjlpt_ref={result.openjlpt_ref}) into {resolved_data / 'raw'}{wn_msg}"
@@ -303,10 +290,6 @@ def cmd_build(
     spec_dir: Annotated[
         Path | None, typer.Option("--spec-dir", help="Shared spec directory")
     ] = None,
-    skip_semantic: Annotated[
-        bool,
-        typer.Option("--skip-semantic", help="Skip offline WN-JA semantic tagging"),
-    ] = False,
     noun_overrides_path: Annotated[
         Path | None,
         typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
@@ -324,17 +307,10 @@ def cmd_build(
 
     spec = load_spec(resolved_spec)
     raw_entries, openjlpt_ref = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
-    if skip_semantic:
-        typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
-        tagger: SemanticLookup | None = None
-        overrides: LoadedSemanticOverrides | None = None
-        verb_lookup: VerbCollocationLookup | None = None
-        verb_overrides: VerbOverrideTable | None = None
-    else:
-        tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
-        verb_lookup = _build_default_verb_lookup(resolved_data, spec)
-        verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
+    tagger = _build_default_tagger(resolved_data, spec)
+    overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
+    verb_lookup = _build_default_verb_lookup(resolved_data, spec)
+    verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
 
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
@@ -524,10 +500,6 @@ def cmd_all(
     promote: Annotated[
         bool, typer.Option("--promote", help="Promote loaded staging version to live")
     ] = False,
-    skip_semantic: Annotated[
-        bool,
-        typer.Option("--skip-semantic", help="Skip WordNet fetch and offline semantic tagging"),
-    ] = False,
     noun_overrides_path: Annotated[
         Path | None,
         typer.Option("--noun-overrides-path", help="Path to noun_semantic_overrides.json"),
@@ -551,21 +523,13 @@ def cmd_all(
         levels=parsed_levels,
         data_dir=resolved_data,
         ref=ref,
-        include_wordnet=not skip_semantic,
     )
     spec = load_spec(resolved_spec)
     raw_entries, _ = _read_raw_vocab_and_ref(resolved_data, parsed_levels)
-    if skip_semantic:
-        typer.echo("WARNING: --skip-semantic enabled; nouns will remain untagged", err=True)
-        tagger: SemanticLookup | None = None
-        overrides: LoadedSemanticOverrides | None = None
-        verb_lookup: VerbCollocationLookup | None = None
-        verb_overrides: VerbOverrideTable | None = None
-    else:
-        tagger = _build_default_tagger(resolved_data, spec)
-        overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
-        verb_lookup = _build_default_verb_lookup(resolved_data, spec)
-        verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
+    tagger = _build_default_tagger(resolved_data, spec)
+    overrides = _load_noun_overrides_or_fail(noun_overrides_path, spec)
+    verb_lookup = _build_default_verb_lookup(resolved_data, spec)
+    verb_overrides = _load_verb_overrides_or_fail(verb_overrides_path, spec)
     artifact = build_dataset(
         raw_vocab_entries=raw_entries,
         templates_dir=resolved_templates,

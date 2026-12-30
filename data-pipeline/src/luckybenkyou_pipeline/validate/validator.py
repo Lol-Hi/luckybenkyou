@@ -335,9 +335,9 @@ def _validate_vocab_pools(
     vocab_ids: set[str] | None,
 ) -> None:
     for vpool in vocab_pools.values():
-        if "semantic_tags" in vpool.constraints and not vpool.vocab_ids:
+        if not vpool.vocab_ids:
             raise ValidationIssueError(
-                f"Semantic vocab pool {vpool.id!r} matched 0 vocabulary records"
+                f"Vocab pool {vpool.id!r} matched 0 vocabulary records"
             )
         if vocab_ids is not None:
             missing = set(vpool.vocab_ids) - vocab_ids
