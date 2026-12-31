@@ -11,14 +11,26 @@ GOLDEN_PATH = PIPELINE_ROOT / "tests/golden/expected-n5-sample.json"
 
 
 def test_golden_build_matches_checked_in_snapshot() -> None:
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+
     spec = load_spec(REPO_ROOT / "spec")
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+    tagger = FixtureLookup(
+        {
+            "先生": ["person"],
+            "家": ["place"],
+            "青": ["object"],
+            "赤": ["object"],
+            "あれ": ["object"],
+        }
+    )
     artifact = build_dataset(
         raw_vocab_entries=raw_vocab,
-        templates_dir=PIPELINE_ROOT / "templates/grammar",
+        templates_dir=PIPELINE_ROOT / "tests/fixtures/templates-frozen-n5",
         spec=spec,
         levels=["N5"],
         openjlpt_ref="fixture-n5-v1",
+        tagger=tagger,
     )
 
     actual_dict = artifact.filled.model_dump(exclude_none=True)
@@ -162,6 +174,8 @@ def test_split_override_separates_dual_animacy_noun_pools(tmp_path: Path) -> Non
 
 
 def test_build_dataset_honors_allow_nesting_false_on_inflectable_slot(tmp_path: Path) -> None:
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+
     spec = load_spec(REPO_ROOT / "spec")
     templates_dir = tmp_path / "templates"
     templates_dir.mkdir()
@@ -177,11 +191,18 @@ def test_build_dataset_honors_allow_nesting_false_on_inflectable_slot(tmp_path: 
                     "id": "n1",
                     "role": "Noun",
                     "valid_subtypes": ["n"],
+                    "semantic_tags": ["object"],
                     "form": "bare",
                     "allow_nesting": False,
                 },
                 {"id": "no", "role": "Particle", "surface": "の"},
-                {"id": "n2", "role": "Noun", "valid_subtypes": ["n"], "form": "bare"},
+                {
+                    "id": "n2",
+                    "role": "Noun",
+                    "valid_subtypes": ["n"],
+                    "semantic_tags": ["object"],
+                    "form": "bare",
+                },
             ],
             "result": {"follows": "n2"},
         }
@@ -198,7 +219,259 @@ def test_build_dataset_honors_allow_nesting_false_on_inflectable_slot(tmp_path: 
         spec=spec,
         levels=["N5"],
         openjlpt_ref="fixture-no-nest-v1",
+        tagger=FixtureLookup({"青": ["object"], "赤": ["object"]}),
     )
     form = artifact.filled.forms[0]
     assert form.slots[0].grammar_pool_id is None
-    assert form.slots[2].grammar_pool_id == "noun[n]@bare@N5"
+    assert form.slots[2].grammar_pool_id == "noun[n,semantic_tags=object]@bare@N5"
+
+
+def test_live_n5_core_templates_semantic_pools_nesting_and_siblings() -> None:
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+    from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
+
+    spec = load_spec(REPO_ROOT / "spec")
+    raw_vocab = [
+        {
+            "id": "sensei0001",
+            "jmdict_id": 1387000,
+            "word": "先生",
+            "reading": "せんせい",
+            "romaji": "sensei",
+            "meanings": ["teacher"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "gakkou0001",
+            "jmdict_id": 1207610,
+            "word": "学校",
+            "reading": "がっこう",
+            "romaji": "gakkou",
+            "meanings": ["school"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "kasa000001",
+            "jmdict_id": 1299470,
+            "word": "傘",
+            "reading": "かさ",
+            "romaji": "kasa",
+            "meanings": ["umbrella"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "pan0000001",
+            "jmdict_id": 1099730,
+            "word": "パン",
+            "reading": "パン",
+            "romaji": "pan",
+            "meanings": ["bread"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "taberu0001",
+            "jmdict_id": 1358280,
+            "word": "食べる",
+            "reading": "たべる",
+            "romaji": "taberu",
+            "meanings": ["to eat"],
+            "pos": ["v1", "vt"],
+            "level": "N5",
+        },
+        {
+            "id": "iru0000001",
+            "jmdict_id": 1577980,
+            "word": "いる",
+            "reading": "いる",
+            "romaji": "iru",
+            "meanings": ["to be (animate)"],
+            "pos": ["v1", "vi"],
+            "level": "N5",
+        },
+        {
+            "id": "aru0000001",
+            "jmdict_id": 1296400,
+            "word": "ある",
+            "reading": "ある",
+            "romaji": "aru",
+            "meanings": ["to be (inanimate)"],
+            "pos": ["v5r-i", "vi"],
+            "level": "N5",
+        },
+        {
+            "id": "ii00000001",
+            "jmdict_id": 2820690,
+            "word": "いい",
+            "reading": "いい",
+            "romaji": "ii",
+            "meanings": ["good"],
+            "pos": ["adj-ix"],
+            "level": "N5",
+        },
+    ]
+    tagger = FixtureLookup(
+        {
+            "先生": ["person"],
+            "学校": ["place"],
+            "傘": ["object"],
+            "パン": ["food", "inanimate"],
+        }
+    )
+    verb_lookup = FixtureVerbLookup({"食べる": {"object": ["food"]}})
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=PIPELINE_ROOT / "templates/grammar",
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="fixture-live-core-v1",
+        tagger=tagger,
+        verb_lookup=verb_lookup,
+    )
+
+    assert all(vp.vocab_ids for vp in artifact.filled.vocab_pools.values())
+    by_tmpl: dict[str, list] = {}
+    for form in artifact.filled.forms:
+        by_tmpl.setdefault(form.template_id, []).append(form)
+    assert len(by_tmpl) == 11
+
+    for tid in ("n1-wa-n2", "n1-ga-n2", "n1-mo-n2"):
+        for f in by_tmpl[tid]:
+            assert f.slots[2].grammar_pool_id is None
+            assert f.slots[1].excluded_distractors
+            assert "の" in f.slots[1].excluded_distractors
+
+    for tid in ("person-no-person", "n1-no-n2"):
+        for f in by_tmpl[tid]:
+            assert f.slots[0].grammar_pool_id is None
+            assert f.slots[2].grammar_pool_id is None
+
+    # n1-no-n2 (object) must not suppress or be suppressed by person copulas
+    assert by_tmpl["n1-no-n2"][0].slots[1].excluded_distractors == []
+
+    for f in by_tmpl["n1-wo-v1"]:
+        assert f.slots[2].grammar_pool_id is None
+        assert f.slots[0].collocations is not None
+
+    for tid in ("n1-wa-adj1", "n1-ga-adj1"):
+        for f in by_tmpl[tid]:
+            assert f.slots[2].grammar_pool_id is None
+            assert len(f.slots[1].excluded_distractors) == 1
+
+    for f in by_tmpl["v-hou-ga-ii"]:
+        assert f.slots[0].grammar_pool_id is None
+
+
+def test_siblings_distinguishes_semantic_tags_on_same_particle(tmp_path: Path) -> None:
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+
+    spec = load_spec(REPO_ROOT / "spec")
+    templates_dir = tmp_path / "templates"
+    templates_dir.mkdir()
+    (templates_dir / "sibs.json").write_text(
+        json.dumps(
+            [
+                {
+                    "id": "place-ni-iku",
+                    "written": "N1(place)に行く",
+                    "jlpt_level": "N5",
+                    "topics": ["particles"],
+                    "description": "Place with に",
+                    "slots": [
+                        {
+                            "id": "n1",
+                            "role": "Noun",
+                            "valid_subtypes": ["n"],
+                            "semantic_tags": ["place"],
+                            "form": "bare",
+                        },
+                        {"id": "p", "role": "Particle", "surface": "に"},
+                        {"id": "v", "role": "Fixed", "surface": "行く", "reading": "いく"},
+                    ],
+                    "result": {"role": "Verb", "form": "plain", "transitivity": "vi"},
+                },
+                {
+                    "id": "place-he-iku",
+                    "written": "N1(place)へ行く",
+                    "jlpt_level": "N5",
+                    "topics": ["particles"],
+                    "description": "Place with へ",
+                    "slots": [
+                        {
+                            "id": "n1",
+                            "role": "Noun",
+                            "valid_subtypes": ["n"],
+                            "semantic_tags": ["place"],
+                            "form": "bare",
+                        },
+                        {"id": "p", "role": "Particle", "surface": "へ"},
+                        {"id": "v", "role": "Fixed", "surface": "行く", "reading": "いく"},
+                    ],
+                    "result": {"role": "Verb", "form": "plain", "transitivity": "vi"},
+                },
+                {
+                    "id": "time-ni-iku",
+                    "written": "N1(time)に行く",
+                    "jlpt_level": "N5",
+                    "topics": ["particles"],
+                    "description": "Time with に",
+                    "slots": [
+                        {
+                            "id": "n1",
+                            "role": "Noun",
+                            "valid_subtypes": ["n"],
+                            "semantic_tags": ["time"],
+                            "form": "bare",
+                        },
+                        {"id": "p", "role": "Particle", "surface": "に"},
+                        {"id": "v", "role": "Fixed", "surface": "行く", "reading": "いく"},
+                    ],
+                    "result": {"role": "Verb", "form": "plain", "transitivity": "vi"},
+                },
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    raw_vocab = [
+        {
+            "id": "gakkou0001",
+            "jmdict_id": 1207610,
+            "word": "学校",
+            "reading": "がっこう",
+            "romaji": "gakkou",
+            "meanings": ["school"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+        {
+            "id": "asa0000001",
+            "jmdict_id": 1419110,
+            "word": "朝",
+            "reading": "あさ",
+            "romaji": "asa",
+            "meanings": ["morning"],
+            "pos": ["n"],
+            "level": "N5",
+        },
+    ]
+    artifact = build_dataset(
+        raw_vocab_entries=raw_vocab,
+        templates_dir=templates_dir,
+        spec=spec,
+        levels=["N5"],
+        openjlpt_ref="fixture-sib-v1",
+        tagger=FixtureLookup({"学校": ["place"], "朝": ["time"]}),
+    )
+    by_id = {f.template_id: f for f in artifact.filled.forms}
+    assert (
+        by_id["place-ni-iku"].slots[0].vocab_pool_id
+        != by_id["time-ni-iku"].slots[0].vocab_pool_id
+    )
+    assert by_id["place-ni-iku"].slots[1].excluded_distractors == ["へ"]
+    assert by_id["place-he-iku"].slots[1].excluded_distractors == ["に"]
+    assert by_id["time-ni-iku"].slots[1].excluded_distractors == []

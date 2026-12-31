@@ -68,7 +68,13 @@ def test_format_diff_markdown_renders_counts_and_deltas() -> None:
     assert "old:noun" in md
 
 
-def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
+def test_cli_build_and_validate_offline_with_fixture(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from luckybenkyou_pipeline.process.noun_semantics import FixtureLookup
+    from luckybenkyou_pipeline.process.verb_collocations import FixtureVerbLookup
+
     raw_dir = tmp_path / "data" / "raw"
     raw_dir.mkdir(parents=True)
     raw_dir.joinpath("n5.json").write_text(
@@ -80,6 +86,19 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
+    monkeypatch.setattr(
+        cli_module,
+        "_build_default_tagger",
+        lambda data_dir, spec: FixtureLookup(
+            {"家": ["place"], "先生": ["person"], "青": ["object"]}
+        ),
+    )
+    monkeypatch.setattr(
+        cli_module,
+        "_build_default_verb_lookup",
+        lambda data_dir, spec: FixtureVerbLookup({}),
+    )
+
     runner = CliRunner()
     build_res = runner.invoke(
         app,
@@ -88,12 +107,11 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
             "--levels",
             "N5",
             "--templates-dir",
-            str(PIPELINE_ROOT / "templates/grammar"),
+            str(PIPELINE_ROOT / "tests/fixtures/templates-semantic"),
             "--data-dir",
             str(tmp_path / "data"),
             "--spec-dir",
             str(REPO_ROOT / "spec"),
-            "--skip-semantic",
         ],
     )
     assert build_res.exit_code == 0, build_res.output
@@ -106,7 +124,7 @@ def test_cli_build_and_validate_offline_with_fixture(tmp_path: Path) -> None:
         [
             "validate",
             "--templates-dir",
-            str(PIPELINE_ROOT / "templates/grammar"),
+            str(PIPELINE_ROOT / "tests/fixtures/templates-semantic"),
             "--data-dir",
             str(tmp_path / "data"),
             "--spec-dir",
@@ -158,7 +176,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
             "--levels",
             "N5",
             "--templates-dir",
-            str(PIPELINE_ROOT / "templates/grammar"),
+            str(PIPELINE_ROOT / "tests/fixtures/templates-semantic"),
             "--data-dir",
             str(tmp_path / "data"),
             "--spec-dir",
@@ -171,7 +189,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     monkeypatch.setattr(
         cli_module,
         "_build_default_tagger",
-        lambda data_dir, spec: FixtureLookup({"青": ["inanimate"], "犬": ["animate"]}),
+        lambda data_dir, spec: FixtureLookup({"青": ["inanimate"], "先生": ["person"]}),
     )
     monkeypatch.setattr(
         cli_module,
@@ -199,7 +217,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
             "--levels",
             "N5",
             "--templates-dir",
-            str(PIPELINE_ROOT / "templates/grammar"),
+            str(PIPELINE_ROOT / "tests/fixtures/templates-semantic"),
             "--data-dir",
             str(tmp_path / "data"),
             "--spec-dir",
@@ -212,7 +230,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
     assert "WARNING: 1 unmatched semantic override(s)" in ok_res.output
     loaded = cli_module._load_artifact_from_disk(
         tmp_path / "data",
-        PIPELINE_ROOT / "templates/grammar",
+        PIPELINE_ROOT / "tests/fixtures/templates-semantic",
         REPO_ROOT / "spec",
     )
     assert loaded.semantic is not None
@@ -239,7 +257,7 @@ def test_cli_build_without_wordnet_fails_and_tagger_roundtrips_provenance(
         [
             "validate",
             "--templates-dir",
-            str(PIPELINE_ROOT / "templates/grammar"),
+            str(PIPELINE_ROOT / "tests/fixtures/templates-semantic"),
             "--data-dir",
             str(tmp_path / "data"),
             "--spec-dir",

@@ -6,9 +6,22 @@
     "topics": ["copula", "particles"],
     "description": "Topic-marked noun predicate (N1 is N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "form": "bare"
+      },
       { "id": "ha", "role": "Particle", "surface": "は", "reading": "は" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "allow_nesting": false,
+        "forms": ["nonpast", "past"]
+      }
     ],
     "result": { "follows": "n2" }
   },
@@ -19,9 +32,22 @@
     "topics": ["copula", "particles"],
     "description": "Subject-marked noun predicate (N1 is N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "form": "bare"
+      },
       { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "allow_nesting": false,
+        "forms": ["nonpast", "past"]
+      }
     ],
     "result": { "follows": "n2" }
   },
@@ -32,9 +58,49 @@
     "topics": ["copula", "particles"],
     "description": "Inclusive topic noun predicate (N1 is also N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "form": "bare"
+      },
       { "id": "mo", "role": "Particle", "surface": "も", "reading": "も" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "allow_nesting": false,
+        "forms": ["nonpast", "past"]
+      }
+    ],
+    "result": { "follows": "n2" }
+  },
+  {
+    "id": "person-no-person",
+    "written": "N1のN2",
+    "jlpt_level": "N5",
+    "topics": ["particles", "noun-modification"],
+    "description": "Noun modification / possession for people (N1's N2).",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "allow_nesting": false,
+        "form": "bare"
+      },
+      { "id": "no", "role": "Particle", "surface": "の", "reading": "の" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person"],
+        "allow_nesting": false,
+        "forms": ["bare", "nonpast", "past"]
+      }
     ],
     "result": { "follows": "n2" }
   },
@@ -43,11 +109,25 @@
     "written": "N1のN2",
     "jlpt_level": "N5",
     "topics": ["particles", "noun-modification"],
-    "description": "Noun modification / possession (N1's N2).",
+    "description": "Noun modification / possession for objects (N1's N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["person", "place"],
+        "allow_nesting": false,
+        "form": "bare"
+      },
       { "id": "no", "role": "Particle", "surface": "の", "reading": "の" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["object"],
+        "allow_nesting": false,
+        "forms": ["bare", "nonpast", "past"]
+      }
     ],
     "result": { "follows": "n2" }
   },
@@ -56,11 +136,24 @@
     "written": "N1をV1",
     "jlpt_level": "N5",
     "topics": ["particles", "transitive-verbs"],
-    "description": "Direct object marker を with transitive verb.",
+    "description": "Direct object marker を with collocated transitive verb.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "collocates_with": { "slot": "v1", "arg": "object" },
+        "form": "bare"
+      },
       { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
-      { "id": "v1", "role": "Verb", "transitivity": "vt", "form": "plain", "vary": ["tense"] }
+      {
+        "id": "v1",
+        "role": "Verb",
+        "transitivity": "vt",
+        "allow_nesting": false,
+        "form": "plain",
+        "vary": ["tense"]
+      }
     ],
     "result": { "follows": "v1" }
   },
@@ -71,9 +164,21 @@
     "topics": ["adjectives", "particles"],
     "description": "Topic-marked adjective predicate.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["animate", "inanimate"],
+        "form": "bare"
+      },
       { "id": "ha", "role": "Particle", "surface": "は", "reading": "は" },
-      { "id": "adj1", "role": "Adjective", "form": "plain", "vary": ["tense", "politeness"] }
+      {
+        "id": "adj1",
+        "role": "Adjective",
+        "allow_nesting": false,
+        "form": "plain",
+        "vary": ["tense", "politeness"]
+      }
     ],
     "result": { "follows": "adj1" }
   },
@@ -84,9 +189,21 @@
     "topics": ["adjectives", "particles"],
     "description": "Subject-marked adjective predicate.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["animate", "inanimate"],
+        "form": "bare"
+      },
       { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
-      { "id": "adj1", "role": "Adjective", "form": "plain", "vary": ["tense", "politeness"] }
+      {
+        "id": "adj1",
+        "role": "Adjective",
+        "allow_nesting": false,
+        "form": "plain",
+        "vary": ["tense", "politeness"]
+      }
     ],
     "result": { "follows": "adj1" }
   },
@@ -97,7 +214,13 @@
     "topics": ["advice"],
     "description": "Giving advice (it is better to do / not do V).",
     "slots": [
-      { "id": "v1", "role": "Verb", "transitivity": "any", "forms": ["ta", "nai"] },
+      {
+        "id": "v1",
+        "role": "Verb",
+        "transitivity": "any",
+        "allow_nesting": false,
+        "forms": ["ta", "nai"]
+      },
       { "id": "hou", "role": "Fixed", "surface": "ほう", "reading": "ほう" },
       { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
       {
@@ -109,5 +232,71 @@
       }
     ],
     "result": { "follows": "ii" }
+  },
+  {
+    "id": "place-ni-animate-ga-iru",
+    "written": "N1にN2がいる",
+    "jlpt_level": "N5",
+    "topics": ["existence", "particles"],
+    "description": "Animate existence at a location (there is N2 at N1).",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["place"],
+        "form": "bare"
+      },
+      { "id": "ni", "role": "Particle", "surface": "に", "reading": "に" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["animate"],
+        "form": "bare"
+      },
+      { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
+      {
+        "id": "v1",
+        "role": "Fixed",
+        "lexeme": "いる:v1",
+        "form": "plain",
+        "vary": ["tense", "politeness"]
+      }
+    ],
+    "result": { "follows": "v1" }
+  },
+  {
+    "id": "place-ni-inanimate-ga-aru",
+    "written": "N1にN2がある",
+    "jlpt_level": "N5",
+    "topics": ["existence", "particles"],
+    "description": "Inanimate existence at a location (there is N2 at N1).",
+    "slots": [
+      {
+        "id": "n1",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["place"],
+        "form": "bare"
+      },
+      { "id": "ni", "role": "Particle", "surface": "に", "reading": "に" },
+      {
+        "id": "n2",
+        "role": "Noun",
+        "valid_subtypes": ["n"],
+        "semantic_tags": ["inanimate"],
+        "form": "bare"
+      },
+      { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
+      {
+        "id": "v1",
+        "role": "Fixed",
+        "lexeme": "ある:v5r-i",
+        "form": "plain",
+        "vary": ["tense", "politeness"]
+      }
+    ],
+    "result": { "follows": "v1" }
   }
 ]

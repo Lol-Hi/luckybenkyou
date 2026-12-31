@@ -235,9 +235,9 @@ def populate_collocations(
     """Resolve and attach narrowed collocation pools for all collocated ``NounSlot``s.
 
     Raises:
-        ValidationIssueError: If collocated templates are built with ``--skip-semantic``
-            (``collocation_table is None``) or if any driver verb slot ends with zero
-            surviving candidate verbs.
+        ValidationIssueError: If collocated templates are built without verb collocation
+            resolution (``collocation_table is None``) or if any driver verb slot ends
+            with zero surviving candidate verbs.
     """
     if not collocated_meta:
         return forms, dict(sorted(vocab_pools.items())), dict(sorted(grammar_pools.items()))
@@ -245,8 +245,8 @@ def populate_collocations(
     if collocation_table is None:
         sample = sorted(collocated_meta.keys())[0]
         raise ValidationIssueError(
-            f"Template {sample[0]!r} slot {sample[1]!r} uses collocates_with, which cannot "
-            "be built with --skip-semantic"
+            f"Template {sample[0]!r} slot {sample[1]!r} uses collocates_with, which requires "
+            "semantic tagging and verb collocation resolution"
         )
 
     noun_traits = [

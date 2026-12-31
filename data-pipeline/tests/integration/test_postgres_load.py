@@ -68,11 +68,11 @@ def test_postgres_staging_load_diff_promote_and_backend_reader() -> None:
     )
     artifact = build_dataset(
         raw_vocab_entries=raw_vocab,
-        templates_dir=PIPELINE_ROOT / "templates/grammar",
+        templates_dir=PIPELINE_ROOT / "tests/fixtures/templates-semantic",
         spec=spec,
         levels=["N5"],
         openjlpt_ref="integration-fixture-v1",
-        tagger=FixtureLookup({"青": ["abstract"], "先生": ["person"]}),
+        tagger=FixtureLookup({"家": ["place"], "青": ["abstract"], "先生": ["person"]}),
         overrides=overrides,
     )
 

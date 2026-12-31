@@ -37,7 +37,9 @@ def test_expand_n1_no_n2_matches_spec_sample_form() -> None:
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     vocab = normalize_vocab(raw_vocab)
     templates_data = json.loads(
-        (REPO_ROOT / "spec/examples/n5-templates.json").read_text(encoding="utf-8")
+        (Path(__file__).resolve().parents[1] / "fixtures/templates-frozen-n5/core.json").read_text(
+            encoding="utf-8"
+        )
     )
     templates = [GrammarTemplate.model_validate(t) for t in templates_data]
     n1_no_n2 = [t for t in templates if t.id == "n1-no-n2"]
@@ -47,15 +49,18 @@ def test_expand_n1_no_n2_matches_spec_sample_form() -> None:
 
     bare_form = next(f for f in forms if f.id == "n1-no-n2#n1=bare|n2=bare")
     assert bare_form.written == "N1(bare)のN2(bare)"
-    assert bare_form.slots[0].vocab_pool_id == "noun[n|pn]"
+    assert bare_form.slots[0].vocab_pool_id == "noun[n|pn,semantic_tags=person|place]"
     assert bare_form.slots[0].quiz == []
     assert bare_form.slots[1].quiz == ["particle"]
-    assert bare_form.slots[2].vocab_pool_id == "noun[n]"
+    assert bare_form.slots[2].vocab_pool_id == "noun[n,semantic_tags=object]"
     assert bare_form.slots[2].quiz == []
     assert bare_form.result.role == "Noun"
     assert bare_form.result.head == "n2"
     assert bare_form.result.bundle_id == "bare"
-    assert bare_form.result.constraints == {"valid_subtypes": ["n"]}
+    assert bare_form.result.constraints == {
+        "semantic_tags": ["object"],
+        "valid_subtypes": ["n"],
+    }
 
 
 def test_expand_v_hou_ga_ii_resolves_fixed_lexeme_and_vary_aliases() -> None:
@@ -63,7 +68,9 @@ def test_expand_v_hou_ga_ii_resolves_fixed_lexeme_and_vary_aliases() -> None:
     raw_vocab = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     vocab = normalize_vocab(raw_vocab)
     templates_data = json.loads(
-        (REPO_ROOT / "spec/examples/n5-templates.json").read_text(encoding="utf-8")
+        (Path(__file__).resolve().parents[1] / "fixtures/templates-frozen-n5/core.json").read_text(
+            encoding="utf-8"
+        )
     )
     templates = [GrammarTemplate.model_validate(t) for t in templates_data]
     v_hou = [t for t in templates if t.id == "v-hou-ga-ii"]

@@ -356,8 +356,8 @@ def test_multi_noun_collocation_and_zero_surviving_verbs_and_skip_semantic_guard
             verb_lookup=FixtureVerbLookup({}),
         )
 
-    # --skip-semantic (tagger=None) fails loudly on collocated template
-    with pytest.raises(ValidationIssueError, match="skip-semantic|semantic"):
+    # Missing semantic/collocation lookup (tagger=None) fails loudly on collocated template
+    with pytest.raises(ValidationIssueError, match="semantic|collocation"):
         build_dataset(
             raw_vocab_entries=raw_vocab,
             templates_dir=templates_dir,
