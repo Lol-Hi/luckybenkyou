@@ -177,7 +177,7 @@ stateDiagram-v2
 
 **Purpose:** Renders the browser quiz experience using React, TanStack Query, and HTML `<ruby>` furigana.
 
-**Key files:** [`web/src/main.tsx`](../../apps/web/src/main.tsx), [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/lib/api.ts`](../../apps/web/src/lib/api.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`web/src/components/QuizRunner.tsx`](../../apps/web/src/components/QuizRunner.tsx), [`web/src/components/FuriganaSentence.tsx`](../../apps/web/src/components/FuriganaSentence.tsx), [`web/src/components/QuizSummary.tsx`](../../apps/web/src/components/QuizSummary.tsx), [`web/src/mocks/handlers.ts`](../../apps/web/src/mocks/handlers.ts)
+**Key files:** [`web/src/main.tsx`](../../apps/web/src/main.tsx), [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/lib/api.ts`](../../apps/web/src/lib/api.ts), [`web/src/components/QuizSetup.tsx`](../../apps/web/src/components/QuizSetup.tsx), [`web/src/components/QuizRunner.tsx`](../../apps/web/src/components/QuizRunner.tsx), [`web/src/components/FuriganaSentence.tsx`](../../apps/web/src/components/FuriganaSentence.tsx), [`web/src/components/RubyText.tsx`](../../apps/web/src/components/RubyText.tsx), [`web/src/components/QuizSummary.tsx`](../../apps/web/src/components/QuizSummary.tsx), [`web/src/mocks/handlers.ts`](../../apps/web/src/mocks/handlers.ts)
 
 ```mermaid
 flowchart TD
@@ -197,7 +197,7 @@ flowchart TD
 - **Optional Browser Mocks (`MSW`):** `web/src/main.tsx` starts Mock Service Worker before mounting React when `VITE_USE_MOCKS=true`, letting the app run and test offline against sample N5 items.
 - **Single-State Screen Switching:** `App.tsx` renders `QuizSetup`, `QuizRunner`, or `QuizSummary` from one `session` state, keeping header controls and a home reset available across screens.
 - **Sketch UI Layer:** `web/src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable SVG controls so visual styling stays separate from quiz logic.
-- **Display vs. Quiz Flow:** `FuriganaSentence.tsx` renders toggleable `<ruby>` reading guides and inline blanks, while `QuizRunner.tsx` and `QuizSummary.tsx` handle option selection, answer feedback, and question review.
+- **Display vs. Quiz Flow:** `FuriganaSentence.tsx` and `RubyText.tsx` render toggleable kanji-only `<ruby>` reading guides and inline blanks, while `QuizRunner.tsx` and `QuizSummary.tsx` handle option selection, answer feedback, and question review.
 
 ### Mobile App (`apps/mobile/`)
 
@@ -237,7 +237,7 @@ flowchart TD
 |---|---|---|
 | **Navigation & reset** | Conditional screen render in `App.tsx` with clickable logo and back-button reset | Native Expo Router stack (`/`, `/quiz`, `/summary`, `/settings`) with back navigation |
 | **Settings placement** | Inline controls in the top-right header and attribution in the page footer | Separate `/settings` modal opened from the top-right button (preferences, connection, attribution) |
-| **Mock / offline data** | Browser `MSW` intercepts HTTP (2 N5 items filtered by quiz type) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
+| **Mock / offline data** | Browser `MSW` intercepts HTTP (5 N5 items filtered by topics and quiz types) | Direct `mockApi.ts` adapter skips HTTP (5 N5 items filtered by level, topics, and quiz types) |
 | **Persisted settings** | In-memory `Show Furigana` switch (defaults on); setup defaults count to 2 | Five preferences saved on device via `AsyncStorage`; setup defaults count to 5 |
 
 ## Testing & Verification
@@ -273,3 +273,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-08` | Add `@luckybenkyou/sketch-kit` tokens, presets, deterministic `roughjs` helpers, brand SVGs, and Excalifont | [`packages/sketch-kit/src/index.ts`](../../packages/sketch-kit/src/index.ts), [`web/public/favicon.svg`](../../apps/web/public/favicon.svg), [`mobile/app.json`](../../apps/mobile/app.json) | #47 |
 | `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |
 | `FE-10` | Adopt `@luckybenkyou/sketch-kit` ruled-notebook UI, `Excalifont`, `react-native-svg` primitives, and stamp-grid summary on mobile | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/src/components/sketch/RuledPaperBackground.tsx`](../../apps/mobile/src/components/sketch/RuledPaperBackground.tsx) | #47 |
+| `FE-11` | Render kanji-aligned `RubySegment` furigana across web blanks, choices, hints, and summary corrections with 5-item MSW mocks | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/RubyText.tsx`](../../apps/web/src/components/RubyText.tsx), [`web/src/mocks/data.ts`](../../apps/web/src/mocks/data.ts) | #56 |

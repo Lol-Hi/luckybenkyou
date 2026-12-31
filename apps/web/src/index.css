@@ -586,6 +586,7 @@ body {
 
 ruby {
   ruby-position: over;
+  ruby-align: center;
 }
 
 rt {
@@ -669,10 +670,6 @@ rt {
 
 .choice-option:disabled {
   cursor: default;
-}
-
-.choice-option__reading {
-  font-size: 0.875rem;
 }
 
 .runner-actions {
