@@ -105,13 +105,19 @@ export interface components {
             ruby?: string;
             blank_id?: string;
         };
+        RubySegment: {
+            text: string;
+            ruby?: string;
+        };
         Choice: {
             surface: string;
             reading: string;
+            segments?: components["schemas"]["RubySegment"][];
         };
         BlankHint: {
             dictionary_form: string;
             dictionary_reading: string;
+            dictionary_segments?: components["schemas"]["RubySegment"][];
             target_label: string;
         };
         Blank: {
@@ -119,6 +125,7 @@ export interface components {
             type: components["schemas"]["QuizType"];
             answer: string;
             answer_kana: string;
+            answer_segments?: components["schemas"]["RubySegment"][];
             choices?: components["schemas"]["Choice"][];
             hint?: components["schemas"]["BlankHint"];
         };
@@ -314,22 +321,47 @@ export interface operations {
                      *               "type": "particle",
                      *               "answer": "を",
                      *               "answer_kana": "を",
+                     *               "answer_segments": [
+                     *                 {
+                     *                   "text": "を"
+                     *                 }
+                     *               ],
                      *               "choices": [
                      *                 {
                      *                   "surface": "を",
-                     *                   "reading": "を"
+                     *                   "reading": "を",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "を"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "が",
-                     *                   "reading": "が"
+                     *                   "reading": "が",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "が"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "に",
-                     *                   "reading": "に"
+                     *                   "reading": "に",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "に"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "で",
-                     *                   "reading": "で"
+                     *                   "reading": "で",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "で"
+                     *                     }
+                     *                   ]
                      *                 }
                      *               ]
                      *             }
@@ -353,27 +385,81 @@ export interface operations {
                      *               "type": "form",
                      *               "answer": "寝た",
                      *               "answer_kana": "ねた",
+                     *               "answer_segments": [
+                     *                 {
+                     *                   "text": "寝",
+                     *                   "ruby": "ね"
+                     *                 },
+                     *                 {
+                     *                   "text": "た"
+                     *                 }
+                     *               ],
                      *               "choices": [
                      *                 {
                      *                   "surface": "寝た",
-                     *                   "reading": "ねた"
+                     *                   "reading": "ねた",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "寝",
+                     *                       "ruby": "ね"
+                     *                     },
+                     *                     {
+                     *                       "text": "た"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "寝る",
-                     *                   "reading": "ねる"
+                     *                   "reading": "ねる",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "寝",
+                     *                       "ruby": "ね"
+                     *                     },
+                     *                     {
+                     *                       "text": "る"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "寝ない",
-                     *                   "reading": "ねない"
+                     *                   "reading": "ねない",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "寝",
+                     *                       "ruby": "ね"
+                     *                     },
+                     *                     {
+                     *                       "text": "ない"
+                     *                     }
+                     *                   ]
                      *                 },
                      *                 {
                      *                   "surface": "寝て",
-                     *                   "reading": "ねて"
+                     *                   "reading": "ねて",
+                     *                   "segments": [
+                     *                     {
+                     *                       "text": "寝",
+                     *                       "ruby": "ね"
+                     *                     },
+                     *                     {
+                     *                       "text": "て"
+                     *                     }
+                     *                   ]
                      *                 }
                      *               ],
                      *               "hint": {
                      *                 "dictionary_form": "寝る",
                      *                 "dictionary_reading": "ねる",
+                     *                 "dictionary_segments": [
+                     *                   {
+                     *                     "text": "寝",
+                     *                     "ruby": "ね"
+                     *                   },
+                     *                   {
+                     *                     "text": "る"
+                     *                   }
+                     *                 ],
                      *                 "target_label": "た-form"
                      *               }
                      *             }

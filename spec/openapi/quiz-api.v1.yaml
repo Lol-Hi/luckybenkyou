@@ -102,15 +102,25 @@ paths:
                         type: particle
                         answer: "を"
                         answer_kana: "を"
+                        answer_segments:
+                          - text: "を"
                         choices:
                           - surface: "を"
                             reading: "を"
+                            segments:
+                              - text: "を"
                           - surface: "が"
                             reading: "が"
+                            segments:
+                              - text: "が"
                           - surface: "に"
                             reading: "に"
+                            segments:
+                              - text: "に"
                           - surface: "で"
                             reading: "で"
+                            segments:
+                              - text: "で"
                   - form_id: "v-hou-ga-ii#v1=ta|ii=pred.nonpast.aff.polite"
                     seed: 42002
                     segments:
@@ -122,18 +132,42 @@ paths:
                         type: form
                         answer: "寝た"
                         answer_kana: "ねた"
+                        answer_segments:
+                          - text: "寝"
+                            ruby: "ね"
+                          - text: "た"
                         choices:
                           - surface: "寝た"
                             reading: "ねた"
+                            segments:
+                              - text: "寝"
+                                ruby: "ね"
+                              - text: "た"
                           - surface: "寝る"
                             reading: "ねる"
+                            segments:
+                              - text: "寝"
+                                ruby: "ね"
+                              - text: "る"
                           - surface: "寝ない"
                             reading: "ねない"
+                            segments:
+                              - text: "寝"
+                                ruby: "ね"
+                              - text: "ない"
                           - surface: "寝て"
                             reading: "ねて"
+                            segments:
+                              - text: "寝"
+                                ruby: "ね"
+                              - text: "て"
                         hint:
                           dictionary_form: "寝る"
                           dictionary_reading: "ねる"
+                          dictionary_segments:
+                            - text: "寝"
+                              ruby: "ね"
+                            - text: "る"
                           target_label: "た-form"
         "400":
           $ref: "#/components/responses/BadRequest"
@@ -287,6 +321,15 @@ components:
         blank_id:
           type: string
 
+    RubySegment:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+        ruby:
+          type: string
+
     Choice:
       type: object
       required: [surface, reading]
@@ -295,6 +338,10 @@ components:
           type: string
         reading:
           type: string
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/RubySegment"
 
     BlankHint:
       type: object
@@ -304,6 +351,10 @@ components:
           type: string
         dictionary_reading:
           type: string
+        dictionary_segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/RubySegment"
         target_label:
           type: string
 
@@ -319,6 +370,10 @@ components:
           type: string
         answer_kana:
           type: string
+        answer_segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/RubySegment"
         choices:
           type: array
           items:

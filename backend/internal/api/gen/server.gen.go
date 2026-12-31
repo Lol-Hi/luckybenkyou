@@ -43,25 +43,28 @@ const (
 
 // Blank defines model for Blank.
 type Blank struct {
-	Answer     string     `json:"answer"`
-	AnswerKana string     `json:"answer_kana"`
-	Choices    *[]Choice  `json:"choices,omitempty"`
-	Hint       *BlankHint `json:"hint,omitempty"`
-	Id         string     `json:"id"`
-	Type       QuizType   `json:"type"`
+	Answer         string         `json:"answer"`
+	AnswerKana     string         `json:"answer_kana"`
+	AnswerSegments *[]RubySegment `json:"answer_segments,omitempty"`
+	Choices        *[]Choice      `json:"choices,omitempty"`
+	Hint           *BlankHint     `json:"hint,omitempty"`
+	Id             string         `json:"id"`
+	Type           QuizType       `json:"type"`
 }
 
 // BlankHint defines model for BlankHint.
 type BlankHint struct {
-	DictionaryForm    string `json:"dictionary_form"`
-	DictionaryReading string `json:"dictionary_reading"`
-	TargetLabel       string `json:"target_label"`
+	DictionaryForm     string         `json:"dictionary_form"`
+	DictionaryReading  string         `json:"dictionary_reading"`
+	DictionarySegments *[]RubySegment `json:"dictionary_segments,omitempty"`
+	TargetLabel        string         `json:"target_label"`
 }
 
 // Choice defines model for Choice.
 type Choice struct {
-	Reading string `json:"reading"`
-	Surface string `json:"surface"`
+	Reading  string         `json:"reading"`
+	Segments *[]RubySegment `json:"segments,omitempty"`
+	Surface  string         `json:"surface"`
 }
 
 // CreateQuizRequest defines model for CreateQuizRequest.
@@ -125,6 +128,12 @@ type QuizMode string
 
 // QuizType defines model for QuizType.
 type QuizType string
+
+// RubySegment defines model for RubySegment.
+type RubySegment struct {
+	Ruby *string `json:"ruby,omitempty"`
+	Text string  `json:"text"`
+}
 
 // Segment defines model for Segment.
 type Segment struct {

@@ -18,3 +18,4 @@
 | [0014](0014-aws-lambda-backend-hosting.md) | Host Go API on AWS Lambda (`ap-southeast-1`) + Function URL for permanent zero-cost hosting | Accepted |
 | [0015](0015-grammar-candidate-pools.md) | Use symmetric `vocab_*` and `grammar_*` candidate pool tables and fields | Accepted |
 | [0016](0016-verb-collocation-pools.md) | Pre-compute cross-slot verb collocation pools in `data-pipeline/` and `content.slot_collocation_pools` | Accepted |
+| [0017](0017-aligned-ruby-segments.md) | Emit optional kanji-aligned `RubySegment` arrays for blanks, choices, and hints from the Go API | Accepted |
