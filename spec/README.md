@@ -26,7 +26,7 @@ Single source of truth for LuckyBenkyou across Python (`data-pipeline/`), Go (`b
 
 `semantic-tags.yaml` defines 16 noun tags grouped into `animacy`, `category`, and `narrow` axes. Offline taggers expand `implies` links so each tagged noun stores its full closure.
 
-`NounSlot.semantic_tags` uses `any_of` matching against noun tags and fails closed on untagged nouns. `check_spec.py` keeps the taxonomy synchronized with both template and vocabulary schemas.
+Every `NounSlot` requires `semantic_tags` or `collocates_with`, and `Noun` `ExplicitResult` requires `semantic_tags`. `NounSlot.semantic_tags` uses `any_of` matching and fails closed on untagged nouns. `check_spec.py` validates example templates, live grammar templates, and strict rejection rules.
 
 ## Validation
 

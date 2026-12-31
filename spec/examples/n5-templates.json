@@ -6,9 +6,9 @@
     "topics": ["copula", "particles"],
     "description": "Topic-marked noun predicate (N1 is N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "form": "bare" },
       { "id": "ha", "role": "Particle", "surface": "は", "reading": "は" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "allow_nesting": false, "forms": ["bare", "nonpast", "past"] }
     ],
     "result": { "follows": "n2" }
   },
@@ -19,9 +19,9 @@
     "topics": ["copula", "particles"],
     "description": "Subject-marked noun predicate (N1 is N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "form": "bare" },
       { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "allow_nesting": false, "forms": ["bare", "nonpast", "past"] }
     ],
     "result": { "follows": "n2" }
   },
@@ -32,9 +32,9 @@
     "topics": ["copula", "particles"],
     "description": "Inclusive topic noun predicate (N1 is also N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "form": "bare" },
       { "id": "mo", "role": "Particle", "surface": "も", "reading": "も" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "allow_nesting": false, "forms": ["bare", "nonpast", "past"] }
     ],
     "result": { "follows": "n2" }
   },
@@ -45,9 +45,9 @@
     "topics": ["particles", "noun-modification"],
     "description": "Noun modification / possession (N1's N2).",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "allow_nesting": false, "form": "bare" },
       { "id": "no", "role": "Particle", "surface": "の", "reading": "の" },
-      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "forms": ["bare", "nonpast", "past"] }
+      { "id": "n2", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["person"], "allow_nesting": false, "forms": ["bare", "nonpast", "past"] }
     ],
     "result": { "follows": "n2" }
   },
@@ -58,9 +58,9 @@
     "topics": ["particles", "transitive-verbs"],
     "description": "Direct object marker を with transitive verb.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "collocates_with": { "slot": "v1", "arg": "object" }, "form": "bare" },
       { "id": "wo", "role": "Particle", "surface": "を", "reading": "を" },
-      { "id": "v1", "role": "Verb", "transitivity": "vt", "form": "plain", "vary": ["tense"] }
+      { "id": "v1", "role": "Verb", "transitivity": "vt", "allow_nesting": false, "form": "plain", "vary": ["tense"] }
     ],
     "result": { "follows": "v1" }
   },
@@ -71,7 +71,7 @@
     "topics": ["adjectives", "particles"],
     "description": "Topic-marked adjective predicate.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["food", "object"], "form": "bare" },
       { "id": "ha", "role": "Particle", "surface": "は", "reading": "は" },
       { "id": "adj1", "role": "Adjective", "form": "plain", "vary": ["tense", "politeness"] }
     ],
@@ -84,7 +84,7 @@
     "topics": ["adjectives", "particles"],
     "description": "Subject-marked adjective predicate.",
     "slots": [
-      { "id": "n1", "role": "Noun", "valid_subtypes": ["n", "pn"], "form": "bare" },
+      { "id": "n1", "role": "Noun", "valid_subtypes": ["n"], "semantic_tags": ["food", "object"], "form": "bare" },
       { "id": "ga", "role": "Particle", "surface": "が", "reading": "が" },
       { "id": "adj1", "role": "Adjective", "form": "plain", "vary": ["tense", "politeness"] }
     ],
