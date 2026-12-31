@@ -224,6 +224,9 @@ func TestCreateQuizEndpointsAndOpenAPIContract(t *testing.T) {
 		t.Fatalf("responses differ for identical seed:\n1: %s\n2: %s", rec1.Body.String(), rec2.Body.String())
 	}
 
+	// Verify RubySegment wire JSON omits empty "ruby" keys and includes segments on answers, choices, and hints.
+	assertQuizRubySegmentsJSON(t, rec1.Body.Bytes())
+
 	// 200 typed mode omits choices
 	typedPayload := `{"level":"N5","mode":"typed","count":1,"seed":7}`
 	reqTyped := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(typedPayload))
@@ -509,4 +512,60 @@ func TestCreateQuizHonorsNestingPolicy(t *testing.T) {
 	req1Check := httptest.NewRequest(http.MethodPost, "/v1/quizzes", strings.NewReader(payload))
 	req1Check.Header.Set("Content-Type", "application/json")
 	validateOpenAPIExchange(t, oapiRouter, req1Check, rec1)
+}
+
+func assertQuizRubySegmentsJSON(t *testing.T, body []byte) {
+	t.Helper()
+	var doc struct {
+		Items []struct {
+			Blanks []struct {
+				Type           string            `json:"type"`
+				AnswerSegments []json.RawMessage `json:"answer_segments"`
+				Choices        []struct {
+					Segments []json.RawMessage `json:"segments"`
+				} `json:"choices"`
+				Hint *struct {
+					DictionarySegments []json.RawMessage `json:"dictionary_segments"`
+				} `json:"hint"`
+			} `json:"blanks"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		t.Fatalf("unmarshal raw quiz json: %v", err)
+	}
+	if len(doc.Items) == 0 {
+		t.Fatal("expected at least 1 quiz item")
+	}
+	assertSegs := func(label string, segs []json.RawMessage) {
+		t.Helper()
+		if len(segs) == 0 {
+			t.Fatalf("%s: expected non-empty segments", label)
+		}
+		for i, raw := range segs {
+			var obj map[string]string
+			if err := json.Unmarshal(raw, &obj); err != nil {
+				t.Fatalf("%s[%d]: unmarshal segment %s: %v", label, i, string(raw), err)
+			}
+			if obj["text"] == "" {
+				t.Fatalf("%s[%d]: empty text in %s", label, i, string(raw))
+			}
+			if ruby, hasRuby := obj["ruby"]; hasRuby && ruby == "" {
+				t.Fatalf("%s[%d]: unexpected empty \"ruby\" key in %s", label, i, string(raw))
+			}
+		}
+	}
+	for i, item := range doc.Items {
+		for j, b := range item.Blanks {
+			assertSegs("answer_segments", b.AnswerSegments)
+			for k, ch := range b.Choices {
+				assertSegs("choices.segments", ch.Segments)
+				_ = k
+			}
+			if b.Hint != nil {
+				assertSegs("hint.dictionary_segments", b.Hint.DictionarySegments)
+			} else if b.Type == "form" {
+				t.Fatalf("item[%d].blanks[%d]: expected hint on form blank", i, j)
+			}
+		}
+	}
 }
