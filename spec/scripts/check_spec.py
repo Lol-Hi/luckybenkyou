@@ -19,6 +19,15 @@ except ImportError:
     jsonschema = None
 
 SPEC_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = SPEC_DIR.parent
+
+
+def _display_path(path: Path) -> str:
+    """Return path relative to REPO_ROOT when possible."""
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
 
 
 def fail(msg: str) -> None:
@@ -31,7 +40,7 @@ def load_yaml(path: Path) -> Any:
         with path.open("r", encoding="utf-8") as f:
             return yaml.safe_load(f)
     except Exception as exc:
-        fail(f"Failed to parse YAML {path.relative_to(SPEC_DIR)}: {exc}")
+        fail(f"Failed to parse YAML {_display_path(path)}: {exc}")
 
 
 def load_json(path: Path) -> Any:
@@ -39,7 +48,7 @@ def load_json(path: Path) -> Any:
         with path.open("r", encoding="utf-8") as f:
             return json.load(f)
     except Exception as exc:
-        fail(f"Failed to parse JSON {path.relative_to(SPEC_DIR)}: {exc}")
+        fail(f"Failed to parse JSON {_display_path(path)}: {exc}")
 
 
 def check_syntax_all() -> None:
@@ -308,12 +317,8 @@ def check_semantic_tags() -> Set[str]:
     return tag_set
 
 
-def check_templates_example(
-    forms_spec: Dict[str, Any],
-    valid_tags: Set[str],
-    supported_classes: Set[str],
-) -> None:
-    schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
+def _load_collocation_args(schema: Dict[str, Any]) -> Set[str]:
+    """Extract and validate CollocationArg enum values from the template schema."""
     colloc_arg_enum = schema.get("$defs", {}).get("CollocationArg", {}).get("enum")
     if (
         not isinstance(colloc_arg_enum, list)
@@ -322,134 +327,336 @@ def check_templates_example(
         or any(not isinstance(a, str) or not a for a in colloc_arg_enum)
     ):
         fail("grammar-template.schema.json $defs.CollocationArg.enum must be a non-empty unique string list")
-    valid_collocation_args = set(colloc_arg_enum)
+    return set(colloc_arg_enum)
 
-    for rel_path in TEMPLATE_EXAMPLE_FILES:
-        templates = load_json(SPEC_DIR / rel_path)
 
-        if jsonschema is not None:
-            jsonschema.validate(instance=templates, schema=schema)
+def _validate_templates_semantic(
+    templates: Any,
+    rel_path: str,
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+    valid_collocation_args: Set[str],
+    seen_ids: Optional[Set[str]] = None,
+) -> int:
+    """Validate template semantic constraints; raise ValueError on contract violations."""
+    if not isinstance(templates, list):
+        raise ValueError(f"Expected JSON array in {rel_path}")
 
-        seen_ids: Set[str] = set()
-        for tmpl in templates:
-            tid = tmpl["id"]
-            if tid in seen_ids:
-                fail(f"Duplicate template id {tid!r} in {rel_path}")
-            seen_ids.add(tid)
+    tracked_ids = seen_ids if seen_ids is not None else set()
+    for tmpl in templates:
+        tid = tmpl["id"]
+        if tid in tracked_ids:
+            raise ValueError(f"Duplicate template id {tid!r} in {rel_path}")
+        tracked_ids.add(tid)
 
-            slot_ids: Set[str] = set()
-            slots_by_id: Dict[str, Dict[str, Any]] = {}
-            for slot in tmpl["slots"]:
-                sid = slot["id"]
-                if sid in slot_ids:
-                    fail(f"Duplicate slot id {sid!r} in template {tid!r}")
-                slot_ids.add(sid)
-                slots_by_id[sid] = slot
+        slot_ids: Set[str] = set()
+        slots_by_id: Dict[str, Dict[str, Any]] = {}
+        for slot in tmpl["slots"]:
+            sid = slot["id"]
+            if sid in slot_ids:
+                raise ValueError(f"Duplicate slot id {sid!r} in template {tid!r}")
+            slot_ids.add(sid)
+            slots_by_id[sid] = slot
 
-                role = slot["role"]
-                if role != "Noun" and "semantic_tags" in slot:
-                    fail(f"Slot {tid}.{sid} ({role}) cannot define semantic_tags")
-                if role != "Noun" and "collocates_with" in slot:
-                    fail(f"Slot {tid}.{sid} ({role}) cannot define collocates_with")
+            role = slot["role"]
+            if role != "Noun" and "semantic_tags" in slot:
+                raise ValueError(f"Slot {tid}.{sid} ({role}) cannot define semantic_tags")
+            if role != "Noun" and "collocates_with" in slot:
+                raise ValueError(f"Slot {tid}.{sid} ({role}) cannot define collocates_with")
 
-                if role in ("Noun", "Verb", "Adjective", "Adverb"):
-                    if ("form" in slot) == ("forms" in slot):
-                        fail(f"Slot {tid}.{sid} must set exactly one of form or forms")
-                    if "allow_nesting" in slot and not isinstance(slot["allow_nesting"], bool):
-                        fail(f"Slot {tid}.{sid} allow_nesting must be boolean")
-                    if role == "Noun" and "semantic_tags" in slot:
+            if role in ("Noun", "Verb", "Adjective", "Adverb"):
+                if ("form" in slot) == ("forms" in slot):
+                    raise ValueError(f"Slot {tid}.{sid} must set exactly one of form or forms")
+                if "allow_nesting" in slot and not isinstance(slot["allow_nesting"], bool):
+                    raise ValueError(f"Slot {tid}.{sid} allow_nesting must be boolean")
+                if role == "Noun":
+                    if "semantic_tags" not in slot and "collocates_with" not in slot:
+                        raise ValueError(
+                            f"NounSlot {tid}.{sid} in {rel_path} must define semantic_tags or collocates_with"
+                        )
+                    if "semantic_tags" in slot:
                         _check_semantic_tags_list(
                             slot["semantic_tags"],
                             valid_tags,
                             f"{tid}.{sid}",
                             allow_empty=False,
                         )
-                    bundles = expand_slot_bundles(forms_spec, role, slot)
-                    if not bundles:
-                        fail(f"Slot {tid}.{sid} expanded to zero bundles")
-                elif role == "Particle":
-                    if "allow_nesting" in slot:
-                        fail(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
-                    if "surface" not in slot:
-                        fail(f"Particle slot {tid}.{sid} missing surface")
-                elif role == "Fixed":
-                    if "allow_nesting" in slot:
-                        fail(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
-                    if "surface" in slot and "lexeme" in slot:
-                        fail(f"Fixed slot {tid}.{sid} cannot have both surface and lexeme")
-                    if "lexeme" in slot:
-                        lex = slot["lexeme"]
-                        if isinstance(lex, str):
-                            if ":" not in lex:
-                                fail(f"Invalid lexeme ref {lex!r} in {tid}.{sid}")
-                            cc = lex.split(":", 1)[1]
-                            if cc.startswith("adj-"):
-                                lex_role = "Adjective"
-                            elif cc.startswith("v"):
-                                lex_role = "Verb"
-                            elif cc.startswith("adv"):
-                                lex_role = "Adverb"
-                            else:
-                                lex_role = "Noun"
+                bundles = expand_slot_bundles(forms_spec, role, slot)
+                if not bundles:
+                    raise ValueError(f"Slot {tid}.{sid} expanded to zero bundles")
+            elif role == "Particle":
+                if "allow_nesting" in slot:
+                    raise ValueError(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
+                if "surface" not in slot:
+                    raise ValueError(f"Particle slot {tid}.{sid} missing surface")
+            elif role == "Fixed":
+                if "allow_nesting" in slot:
+                    raise ValueError(f"Slot {tid}.{sid} ({role}) cannot define allow_nesting")
+                if "surface" in slot and "lexeme" in slot:
+                    raise ValueError(f"Fixed slot {tid}.{sid} cannot have both surface and lexeme")
+                if "lexeme" in slot:
+                    lex = slot["lexeme"]
+                    if isinstance(lex, str):
+                        if ":" not in lex:
+                            raise ValueError(f"Invalid lexeme ref {lex!r} in {tid}.{sid}")
+                        cc = lex.split(":", 1)[1]
+                        if cc.startswith("adj-"):
+                            lex_role = "Adjective"
+                        elif cc.startswith("v"):
+                            lex_role = "Verb"
+                        elif cc.startswith("adv"):
+                            lex_role = "Adverb"
                         else:
-                            cc = lex["conj_class"]
-                            lex_role = lex["role"]
-                        if cc not in supported_classes:
-                            fail(
-                                f"Fixed lexeme {tid}.{sid} uses unsupported conj_class {cc!r}"
-                            )
-                        expand_slot_bundles(forms_spec, lex_role, slot)
-                else:
-                    fail(f"Unknown slot role {role!r} in {tid}.{sid}")
-
-            # Second pass: validate collocates_with regardless of slot order (e.g. SOV).
-            for slot in tmpl["slots"]:
-                if "collocates_with" not in slot:
-                    continue
-                sid = slot["id"]
-                cw = slot["collocates_with"]
-                if not isinstance(cw, dict) or set(cw.keys()) != {"slot", "arg"}:
-                    fail(f"Slot {tid}.{sid} collocates_with must have exact keys {{'slot', 'arg'}}")
-                target_id = cw["slot"]
-                arg = cw["arg"]
-                if not isinstance(arg, str) or arg not in valid_collocation_args:
-                    fail(f"Slot {tid}.{sid} collocates_with.arg {arg!r} not in {sorted(valid_collocation_args)}")
-                if not isinstance(target_id, str) or not target_id:
-                    fail(f"Slot {tid}.{sid} collocates_with.slot must be a non-empty string")
-                if target_id == sid:
-                    fail(f"Slot {tid}.{sid} cannot collocate with itself")
-                target = slots_by_id.get(target_id)
-                if target is None:
-                    fail(f"Slot {tid}.{sid} collocates_with unknown slot {target_id!r}")
-                if target["role"] != "Verb":
-                    fail(f"Slot {tid}.{sid} collocates_with target {target_id!r} must have role 'Verb', got {target['role']!r}")
-                if target.get("allow_nesting") is not False:
-                    fail(f"Slot {tid}.{sid} collocates_with target {target_id!r} must set allow_nesting=false")
-
-            res = tmpl["result"]
-            if "follows" in res:
-                if "semantic_tags" in res:
-                    fail(f"Template {tid} FollowResult cannot define semantic_tags")
-                if res["follows"] not in slot_ids:
-                    fail(
-                        f"Template {tid} result.follows={res['follows']!r} not in slots"
-                    )
-            else:
-                if "semantic_tags" in res:
-                    if res.get("role") != "Noun":
-                        fail(
-                            f"Template {tid} ExplicitResult.semantic_tags requires role == 'Noun'"
+                            lex_role = "Noun"
+                    else:
+                        cc = lex["conj_class"]
+                        lex_role = lex["role"]
+                    if cc not in supported_classes:
+                        raise ValueError(
+                            f"Fixed lexeme {tid}.{sid} uses unsupported conj_class {cc!r}"
                         )
-                    _check_semantic_tags_list(
-                        res["semantic_tags"],
-                        valid_tags,
-                        f"{tid}.result",
-                        allow_empty=False,
-                    )
-                resolve_alias_expr(forms_spec, res["role"], res["form"])
+                    expand_slot_bundles(forms_spec, lex_role, slot)
+            else:
+                raise ValueError(f"Unknown slot role {role!r} in {tid}.{sid}")
 
-        mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
-        print(f"OK: {rel_path} validated ({len(templates)} templates, {mode})")
+        # Second pass: validate collocates_with regardless of slot order (e.g. SOV).
+        for slot in tmpl["slots"]:
+            if "collocates_with" not in slot:
+                continue
+            sid = slot["id"]
+            cw = slot["collocates_with"]
+            if not isinstance(cw, dict) or set(cw.keys()) != {"slot", "arg"}:
+                raise ValueError(f"Slot {tid}.{sid} collocates_with must have exact keys {{'slot', 'arg'}}")
+            target_id = cw["slot"]
+            arg = cw["arg"]
+            if not isinstance(arg, str) or arg not in valid_collocation_args:
+                raise ValueError(
+                    f"Slot {tid}.{sid} collocates_with.arg {arg!r} not in {sorted(valid_collocation_args)}"
+                )
+            if not isinstance(target_id, str) or not target_id:
+                raise ValueError(f"Slot {tid}.{sid} collocates_with.slot must be a non-empty string")
+            if target_id == sid:
+                raise ValueError(f"Slot {tid}.{sid} cannot collocate with itself")
+            target = slots_by_id.get(target_id)
+            if target is None:
+                raise ValueError(f"Slot {tid}.{sid} collocates_with unknown slot {target_id!r}")
+            if target["role"] != "Verb":
+                raise ValueError(
+                    f"Slot {tid}.{sid} collocates_with target {target_id!r} must have role 'Verb', got {target['role']!r}"
+                )
+            if target.get("allow_nesting") is not False:
+                raise ValueError(
+                    f"Slot {tid}.{sid} collocates_with target {target_id!r} must set allow_nesting=false"
+                )
+
+        res = tmpl["result"]
+        if "follows" in res:
+            if "semantic_tags" in res:
+                raise ValueError(f"Template {tid} FollowResult cannot define semantic_tags")
+            if res["follows"] not in slot_ids:
+                raise ValueError(
+                    f"Template {tid} result.follows={res['follows']!r} not in slots"
+                )
+        else:
+            if res.get("role") == "Noun" and "semantic_tags" not in res:
+                raise ValueError(
+                    f"Template {tid} ExplicitResult with role == 'Noun' must define semantic_tags"
+                )
+            if "semantic_tags" in res:
+                if res.get("role") != "Noun":
+                    raise ValueError(
+                        f"Template {tid} ExplicitResult.semantic_tags requires role == 'Noun'"
+                    )
+                _check_semantic_tags_list(
+                    res["semantic_tags"],
+                    valid_tags,
+                    f"{tid}.result",
+                    allow_empty=False,
+                )
+            resolve_alias_expr(forms_spec, res["role"], res["form"])
+
+    return len(templates)
+
+
+def _validate_templates_list(
+    templates: Any,
+    rel_path: str,
+    schema: Dict[str, Any],
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+    valid_collocation_args: Set[str],
+    seen_ids: Optional[Set[str]] = None,
+) -> int:
+    """Validate a template list against JSON Schema and semantic rules."""
+    if jsonschema is not None:
+        jsonschema.validate(instance=templates, schema=schema)
+    try:
+        return _validate_templates_semantic(
+            templates,
+            rel_path,
+            forms_spec,
+            valid_tags,
+            supported_classes,
+            valid_collocation_args,
+            seen_ids=seen_ids,
+        )
+    except ValueError as exc:
+        fail(str(exc))
+    return 0  # unreachable
+
+
+def check_templates_example(
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+) -> None:
+    schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
+    valid_collocation_args = _load_collocation_args(schema)
+    mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
+
+    for rel_path in TEMPLATE_EXAMPLE_FILES:
+        templates = load_json(SPEC_DIR / rel_path)
+        count = _validate_templates_list(
+            templates,
+            rel_path,
+            schema,
+            forms_spec,
+            valid_tags,
+            supported_classes,
+            valid_collocation_args,
+        )
+        print(f"OK: {rel_path} validated ({count} templates, {mode})")
+
+
+def check_live_templates(
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+) -> None:
+    """Validate live grammar templates under data-pipeline/templates/grammar/."""
+    data_pipeline_dir = REPO_ROOT / "data-pipeline"
+    if not data_pipeline_dir.is_dir():
+        return
+
+    grammar_dir = data_pipeline_dir / "templates" / "grammar"
+    if not grammar_dir.is_dir():
+        fail(f"Expected live grammar templates directory at {_display_path(grammar_dir)}")
+
+    files = sorted(grammar_dir.rglob("*.json"))
+    if not files:
+        fail(f"No live grammar template JSON files found under {_display_path(grammar_dir)}")
+
+    schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
+    valid_collocation_args = _load_collocation_args(schema)
+    mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
+    seen_ids: Set[str] = set()
+
+    for path in files:
+        rel_path = _display_path(path)
+        templates = load_json(path)
+        count = _validate_templates_list(
+            templates,
+            rel_path,
+            schema,
+            forms_spec,
+            valid_tags,
+            supported_classes,
+            valid_collocation_args,
+            seen_ids=seen_ids,
+        )
+        print(f"OK: {rel_path} validated ({count} templates, {mode})")
+
+
+def check_strict_template_rejections(
+    forms_spec: Dict[str, Any],
+    valid_tags: Set[str],
+    supported_classes: Set[str],
+) -> None:
+    """Verify JSON Schema and semantic fallback both reject invalid template semantics."""
+    schema = load_json(SPEC_DIR / "schemas/grammar-template.schema.json")
+    valid_collocation_args = _load_collocation_args(schema)
+
+    negative_cases: List[Tuple[str, Dict[str, Any]]] = [
+        (
+            "noun_slot_missing_semantics",
+            {
+                "id": "neg-noun-slot",
+                "written": "N1は",
+                "jlpt_level": "N5",
+                "topics": ["particles"],
+                "description": "Invalid untagged NounSlot.",
+                "slots": [
+                    {"id": "n1", "role": "Noun", "valid_subtypes": ["n"], "form": "bare"},
+                    {"id": "ha", "role": "Particle", "surface": "は", "reading": "は"},
+                ],
+                "result": {"role": "Verb", "form": "plain"},
+            },
+        ),
+        (
+            "noun_result_missing_semantic_tags",
+            {
+                "id": "neg-noun-result",
+                "written": "V1の",
+                "jlpt_level": "N5",
+                "topics": ["particles"],
+                "description": "Invalid Noun ExplicitResult without semantic_tags.",
+                "slots": [
+                    {"id": "v1", "role": "Verb", "transitivity": "vi", "form": "plain"},
+                    {"id": "no", "role": "Particle", "surface": "の", "reading": "の"},
+                ],
+                "result": {"role": "Noun", "form": "bare"},
+            },
+        ),
+        (
+            "non_noun_result_with_semantic_tags",
+            {
+                "id": "neg-verb-result",
+                "written": "N1はV1",
+                "jlpt_level": "N5",
+                "topics": ["particles"],
+                "description": "Invalid Verb ExplicitResult carrying semantic_tags.",
+                "slots": [
+                    {
+                        "id": "n1",
+                        "role": "Noun",
+                        "valid_subtypes": ["n"],
+                        "semantic_tags": ["person"],
+                        "form": "bare",
+                    },
+                    {"id": "ha", "role": "Particle", "surface": "は", "reading": "は"},
+                ],
+                "result": {"role": "Verb", "form": "plain", "semantic_tags": ["person"]},
+            },
+        ),
+    ]
+
+    for case_name, tmpl in negative_cases:
+        if jsonschema is not None:
+            try:
+                jsonschema.validate(instance=[tmpl], schema=schema)
+            except jsonschema.ValidationError:
+                pass
+            else:
+                fail(f"Negative check {case_name!r} unexpectedly passed jsonschema validation")
+
+        try:
+            _validate_templates_semantic(
+                [tmpl],
+                f"<negative:{case_name}>",
+                forms_spec,
+                valid_tags,
+                supported_classes,
+                valid_collocation_args,
+            )
+        except ValueError:
+            pass
+        else:
+            fail(f"Negative check {case_name!r} unexpectedly passed semantic validation")
+
+    mode = "jsonschema + semantic" if jsonschema is not None else "semantic"
+    print(f"OK: strict grammar-template negative checks passed ({len(negative_cases)} cases, {mode})")
 
 
 def check_vocab_example(valid_tags: Set[str], supported_classes: Set[str]) -> None:
@@ -843,6 +1050,8 @@ def main() -> None:
     supported_classes = set(rules_spec["supported_classes"])
     valid_tags = check_semantic_tags()
     check_templates_example(forms_spec, valid_tags, supported_classes)
+    check_live_templates(forms_spec, valid_tags, supported_classes)
+    check_strict_template_rejections(forms_spec, valid_tags, supported_classes)
     check_vocab_example(valid_tags, supported_classes)
     check_filled_example(forms_spec)
     check_examples_coverage()

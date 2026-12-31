@@ -134,6 +134,10 @@
               "uniqueItems": true
             }
           },
+          "anyOf": [
+            { "required": ["semantic_tags"] },
+            { "required": ["collocates_with"] }
+          ],
           "additionalProperties": false
         }
       ]
@@ -356,12 +360,27 @@
           "uniqueItems": true
         }
       },
-      "if": { "required": ["semantic_tags"] },
-      "then": {
-        "properties": {
-          "role": { "const": "Noun" }
+      "allOf": [
+        {
+          "if": { "required": ["semantic_tags"] },
+          "then": {
+            "properties": {
+              "role": { "const": "Noun" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": { "const": "Noun" }
+            },
+            "required": ["role"]
+          },
+          "then": {
+            "required": ["semantic_tags"]
+          }
         }
-      },
+      ],
       "additionalProperties": false
     },
     "GrammarTemplate": {
