@@ -13,12 +13,17 @@ import {
   formatQuizApiError,
   formatTopicLabel,
   getActiveChoices,
+  getBlankAnswerRubySegments,
+  getBlankHintRubySegments,
+  getChoiceRubySegments,
   getCurrentQuizItem,
+  getFilledBlankRubySegments,
   getLastReviewedResult,
   getQuizSummary,
   getResultBlankHint,
   nextQuestion,
   normalizeAnswer,
+  resolveRubySegments,
   segmentsToPlainText,
   segmentsToReading,
   submitAnswer,
@@ -366,5 +371,186 @@ describe("formatQuizApiError", () => {
     expect(formatQuizApiError(new TypeError("Failed to fetch"), "startQuiz")).toBe(
       "Couldn't reach the quiz service. Check your connection and try again.",
     );
+  });
+});
+
+describe("resolveRubySegments", () => {
+  it.each([
+    {
+      name: "okurigana verb",
+      input: {
+        text: "寝た",
+        reading: "ねた",
+        segments: [{ text: "寝", ruby: "ね" }, { text: "た" }],
+      },
+      expected: [{ text: "寝", ruby: "ね" }, { text: "た" }],
+    },
+    {
+      name: "compound i-adjective",
+      input: {
+        text: "面白くない",
+        reading: "おもしろくない",
+        segments: [{ text: "面白", ruby: "おもしろ" }, { text: "くない" }],
+      },
+      expected: [{ text: "面白", ruby: "おもしろ" }, { text: "くない" }],
+    },
+    {
+      name: "kana prefix",
+      input: {
+        text: "お風呂",
+        reading: "おふろ",
+        segments: [{ text: "お" }, { text: "風呂", ruby: "ふろ" }],
+      },
+      expected: [{ text: "お" }, { text: "風呂", ruby: "ふろ" }],
+    },
+    {
+      name: "mixed kanji-kana-kanji compound",
+      input: {
+        text: "食べ物",
+        reading: "たべもの",
+        segments: [
+          { text: "食", ruby: "た" },
+          { text: "べ" },
+          { text: "物", ruby: "もの" },
+        ],
+      },
+      expected: [
+        { text: "食", ruby: "た" },
+        { text: "べ" },
+        { text: "物", ruby: "もの" },
+      ],
+    },
+    {
+      name: "pure kana",
+      input: {
+        text: "じゃありません",
+        reading: "じゃありません",
+        segments: [{ text: "じゃありません" }],
+      },
+      expected: [{ text: "じゃありません" }],
+    },
+    {
+      name: "legacy backend with omitted segments",
+      input: {
+        text: "寝る",
+        reading: "ねる",
+      },
+      expected: [{ text: "寝る", ruby: "ねる" }],
+    },
+    {
+      name: "empty segments array falls back to flat reading",
+      input: {
+        text: "寝る",
+        reading: "ねる",
+        segments: [],
+      },
+      expected: [{ text: "寝る", ruby: "ねる" }],
+    },
+    {
+      name: "mismatched concatenation falls back to flat reading",
+      input: {
+        text: "寝た",
+        reading: "ねた",
+        segments: [{ text: "食", ruby: "た" }, { text: "べた" }],
+      },
+      expected: [{ text: "寝た", ruby: "ねた" }],
+    },
+    {
+      name: "ruby-less alignment-failure segments with distinct reading fall back",
+      input: {
+        text: "特殊語",
+        reading: "とくしゅご",
+        segments: [{ text: "特殊語" }],
+      },
+      expected: [{ text: "特殊語", ruby: "とくしゅご" }],
+    },
+    {
+      name: "whitespace-only ruby is stripped and falls back when reading differs",
+      input: {
+        text: "寝た",
+        reading: "ねた",
+        segments: [{ text: "寝", ruby: "   " }, { text: "た" }],
+      },
+      expected: [{ text: "寝た", ruby: "ねた" }],
+    },
+    {
+      name: "whitespace-only reading produces plain text",
+      input: {
+        text: "寝た",
+        reading: "   ",
+      },
+      expected: [{ text: "寝た" }],
+    },
+    {
+      name: "empty text returns empty array",
+      input: {
+        text: "",
+        reading: "ねた",
+      },
+      expected: [],
+    },
+  ])("$name", ({ input, expected }) => {
+    expect(resolveRubySegments(input)).toEqual(expected);
+  });
+});
+
+describe("ruby lookup helpers", () => {
+  const segmentedBlank: Blank = {
+    id: "b1",
+    type: "form",
+    answer: "面白かった",
+    answer_kana: "おもしろかった",
+    answer_segments: [{ text: "面白", ruby: "おもしろ" }, { text: "かった" }],
+    choices: [
+      {
+        surface: "面白かった",
+        reading: "おもしろかった",
+        segments: [{ text: "面白", ruby: "おもしろ" }, { text: "かった" }],
+      },
+      {
+        surface: "面白くない",
+        reading: "おもしろくない",
+        segments: [{ text: "面白", ruby: "おもしろ" }, { text: "くない" }],
+      },
+    ],
+    hint: {
+      dictionary_form: "面白い",
+      dictionary_reading: "おもしろい",
+      dictionary_segments: [{ text: "面白", ruby: "おもしろ" }, { text: "い" }],
+      target_label: "past affirmative",
+    },
+  };
+
+  it("resolves blank answer, choice, filled text, and hint segments", () => {
+    expect(getBlankAnswerRubySegments(segmentedBlank)).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "かった" },
+    ]);
+    const distractor = segmentedBlank.choices?.[1];
+    if (!distractor) {
+      throw new Error("Expected distractor choice");
+    }
+    expect(getChoiceRubySegments(distractor)).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "くない" },
+    ]);
+    expect(getFilledBlankRubySegments(segmentedBlank, "面白かった")).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "かった" },
+    ]);
+    expect(getFilledBlankRubySegments(segmentedBlank, "面白くない")).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "くない" },
+    ]);
+    expect(getFilledBlankRubySegments(segmentedBlank, "自由入力")).toEqual([
+      { text: "自由入力" },
+    ]);
+    if (!segmentedBlank.hint) {
+      throw new Error("Expected hint");
+    }
+    expect(getBlankHintRubySegments(segmentedBlank.hint)).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "い" },
+    ]);
   });
 });

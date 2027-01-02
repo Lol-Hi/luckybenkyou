@@ -8,11 +8,11 @@ import type {
 import { MAX_QUIZ_COUNT, MIN_QUIZ_COUNT } from "@luckybenkyou/quiz-core";
 import { http, HttpResponse } from "msw";
 import {
+  MOCK_CATALOG,
   MOCK_DATASET_VERSION,
   MOCK_HEALTH,
   MOCK_META,
   MOCK_QUIZ,
-  MOCK_QUIZ_ITEMS,
 } from "./data.js";
 
 const DEFAULT_MOCK_COUNT = 2;
@@ -43,6 +43,7 @@ function parseCreateQuizBody(raw: unknown): Partial<CreateQuizRequest> | null {
   const parsed: {
     count?: number;
     mode?: Quiz["mode"];
+    topics?: string[];
     quiz_types?: QuizType[];
     seed?: number;
   } = {};
@@ -52,6 +53,11 @@ function parseCreateQuizBody(raw: unknown): Partial<CreateQuizRequest> | null {
   }
   if ("mode" in raw && isQuizMode(raw.mode)) {
     parsed.mode = raw.mode;
+  }
+  if ("topics" in raw && Array.isArray(raw.topics)) {
+    parsed.topics = raw.topics.filter(
+      (topic): topic is string => typeof topic === "string",
+    );
   }
   if ("quiz_types" in raw && Array.isArray(raw.quiz_types)) {
     parsed.quiz_types = raw.quiz_types.filter(isQuizType);
@@ -63,8 +69,13 @@ function parseCreateQuizBody(raw: unknown): Partial<CreateQuizRequest> | null {
   return parsed;
 }
 
-function adaptItemForMode(item: QuizItem, mode: Quiz["mode"], index: number): QuizItem {
-  if (mode === "multiple_choice" && index < MOCK_QUIZ_ITEMS.length) {
+function adaptItemForMode(
+  item: QuizItem,
+  mode: Quiz["mode"],
+  index: number,
+  filteredLength: number,
+): QuizItem {
+  if (mode === "multiple_choice" && index < filteredLength) {
     return item;
   }
 
@@ -126,13 +137,25 @@ export const handlers = [
       });
     }
 
+    const allowedTopics = body.topics;
     const allowedTypes = body.quiz_types;
-    const filtered =
-      allowedTypes && allowedTypes.length > 0
-        ? MOCK_QUIZ_ITEMS.filter((item) =>
-            item.blanks.some((blank) => allowedTypes.includes(blank.type)),
-          )
-        : [...MOCK_QUIZ_ITEMS];
+    const filtered = MOCK_CATALOG.filter((entry) => {
+      if (
+        allowedTopics &&
+        allowedTopics.length > 0 &&
+        !allowedTopics.includes(entry.topic)
+      ) {
+        return false;
+      }
+      if (
+        allowedTypes &&
+        allowedTypes.length > 0 &&
+        !entry.item.blanks.some((blank) => allowedTypes.includes(blank.type))
+      ) {
+        return false;
+      }
+      return true;
+    }).map((entry) => entry.item);
 
     if (filtered.length === 0) {
       return problemResponse(404, {
@@ -154,7 +177,7 @@ export const handlers = [
           detail: "Unable to select a mock quiz item.",
         });
       }
-      items.push(adaptItemForMode(baseItem, mode, index));
+      items.push(adaptItemForMode(baseItem, mode, index, filtered.length));
     }
 
     const seed = body.seed ?? DEFAULT_MOCK_SEED;
@@ -163,6 +186,7 @@ export const handlers = [
         seed === DEFAULT_MOCK_SEED &&
         mode === "multiple_choice" &&
         count === DEFAULT_MOCK_COUNT &&
+        !allowedTopics?.length &&
         !allowedTypes?.length
           ? MOCK_QUIZ.id
           : `quiz_${seed}_${MOCK_DATASET_VERSION}`,

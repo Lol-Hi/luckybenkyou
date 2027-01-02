@@ -90,15 +90,26 @@ describe("LuckyBenkyou Web App", () => {
     // Question 2: wrong answer shows ミス stamp and keeps chosen wrong answer in blank
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
     expect(screen.getByText("た-form")).toBeInTheDocument();
-    const neruOption = screen.getByRole("button", { name: /寝る/ });
-    expect(neruOption.querySelector("ruby rt")).toHaveTextContent("ねる");
+    expect(document.querySelector(".runner-hint ruby rt")).toHaveTextContent(
+      "ね",
+    );
+    const neruOption = screen.getByRole("button", { name: "寝る" });
+    expect(
+      Array.from(neruOption.querySelectorAll("ruby rt")).map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(["ね"]);
+    expect(neruOption.querySelector("ruby")?.firstChild?.textContent).toBe("寝");
 
     await user.click(neruOption);
     await user.click(screen.getByRole("button", { name: "Check" }));
     expect(screen.getByRole("status")).toHaveTextContent("ミス");
     expect(document.querySelector(".sketch-blank--wrong")).toHaveTextContent(
-      /寝る/,
+      /寝\(ね\)る/,
     );
+    expect(
+      document.querySelector(".sketch-blank--wrong ruby rt"),
+    ).toHaveTextContent("ね");
 
     await user.click(screen.getByRole("button", { name: "View Summary" }));
 
@@ -126,11 +137,14 @@ describe("LuckyBenkyou Web App", () => {
     expect(q2Stamp).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Question 2 of 2")).toBeInTheDocument();
     const correction = document.querySelector(".summary-review-card__correction");
-    expect(correction).toHaveTextContent(/Correct answer: 寝た/);
-    expect(correction?.querySelector("ruby rt")).toHaveTextContent("ねた");
+    expect(correction).toHaveTextContent(/Correct answer: 寝\(ね\)た/);
+    expect(correction?.querySelector("ruby rt")).toHaveTextContent("ね");
     expect(
       document.querySelector(".summary-review-card .sketch-blank--wrong ruby rt"),
-    ).toHaveTextContent("ねる");
+    ).toHaveTextContent("ね");
+    expect(
+      document.querySelector(".summary-review-card__hint ruby rt"),
+    ).toHaveTextContent("ね");
 
     // Hovering q1 does not unpin q2
     await user.hover(q1Stamp);
@@ -207,5 +221,101 @@ describe("LuckyBenkyou Web App", () => {
     expect(slider).toHaveAttribute("aria-valuenow", "15");
     expect(plusBtn).toBeDisabled();
     expect(minusBtn).toBeEnabled();
+  });
+
+  it("renders compound kanji-only furigana in the 5-item mock quiz", async () => {
+    const user = userEvent.setup();
+    renderApp();
+
+    await screen.findByRole("button", { name: "Start" });
+    const plusBtn = screen.getByRole("button", {
+      name: "Increase quiz length",
+    });
+    for (let i = 2; i < 5; i += 1) {
+      await user.click(plusBtn);
+    }
+    await user.click(screen.getByRole("button", { name: "Start" }));
+
+    // Advance Q1 -> Q2 -> Q3 -> Q4 -> Q5
+    await user.click(screen.getByRole("button", { name: "を" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(screen.getByRole("button", { name: "Next Question" }));
+
+    await user.click(screen.getByRole("button", { name: "寝た" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(screen.getByRole("button", { name: "Next Question" }));
+
+    await user.click(screen.getByRole("button", { name: "じゃありません" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(screen.getByRole("button", { name: "Next Question" }));
+
+    await user.click(screen.getByRole("button", { name: "で" }));
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    await user.click(screen.getByRole("button", { name: "Next Question" }));
+
+    expect(screen.getByText("Question 5 of 5")).toBeInTheDocument();
+    const omoshirokunaiOption = screen.getByRole("button", {
+      name: "面白くない",
+    });
+    expect(
+      Array.from(omoshirokunaiOption.querySelectorAll("ruby rt")).map(
+        (el) => el.textContent,
+      ),
+    ).toEqual(["おもしろ"]);
+    expect(
+      omoshirokunaiOption.querySelector("ruby")?.firstChild?.textContent,
+    ).toBe("面白");
+  });
+
+  it("falls back to flat readings when backend omits segment arrays", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.post(/\/v1\/quizzes$/, () =>
+        HttpResponse.json({
+          id: "quiz_legacy_1",
+          dataset_version: "2026-12-01T03:00:00Z_legacy",
+          mode: "multiple_choice",
+          items: [
+            {
+              form_id: "v-hou-ga-ii#v1=ta|ii=pred.nonpast.aff.polite",
+              seed: 42002,
+              segments: [{ text: "____", blank_id: "b1" }, { text: "ほうがいいです" }],
+              blanks: [
+                {
+                  id: "b1",
+                  type: "form",
+                  answer: "寝た",
+                  answer_kana: "ねた",
+                  choices: [
+                    { surface: "寝た", reading: "ねた" },
+                    { surface: "寝る", reading: "ねる" },
+                  ],
+                  hint: {
+                    dictionary_form: "寝る",
+                    dictionary_reading: "ねる",
+                    target_label: "た-form",
+                  },
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+
+    renderApp();
+    await user.click(await screen.findByRole("button", { name: "Start" }));
+
+    const neruOption = await screen.findByRole("button", { name: "寝る" });
+    expect(neruOption.querySelector("ruby rt")).toHaveTextContent("ねる");
+    expect(document.querySelector(".runner-hint ruby rt")).toHaveTextContent(
+      "ねる",
+    );
+
+    await user.click(neruOption);
+    await user.click(screen.getByRole("button", { name: "Check" }));
+    expect(
+      document.querySelector(".sketch-blank--wrong ruby rt"),
+    ).toHaveTextContent("ねる");
   });
 });

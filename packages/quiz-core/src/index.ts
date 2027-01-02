@@ -6,6 +6,7 @@ import type {
   QuizItem,
   QuizMode,
   QuizType,
+  RubySegment,
   Segment,
 } from "@luckybenkyou/api-client";
 
@@ -190,6 +191,147 @@ export function segmentsToReading(
       return segment.ruby ?? segment.text;
     })
     .join("");
+}
+
+/** Input for resolving ruby segments (readings above kanji) with flat-reading fallback. */
+export interface ResolveRubySegmentsInput {
+  /** Canonical surface text to display. */
+  readonly text: string;
+  /** Optional flat kana reading used as fallback when split segments are unavailable. */
+  readonly reading?: string;
+  /** Optional backend-provided ruby segments placing readings above kanji only. */
+  readonly segments?: readonly RubySegment[];
+}
+
+function normalizeRubySegments(
+  segments?: readonly RubySegment[],
+): readonly RubySegment[] {
+  if (!segments || segments.length === 0) {
+    return [];
+  }
+
+  const normalized: RubySegment[] = [];
+  for (const segment of segments) {
+    if (segment.text.length === 0) {
+      continue;
+    }
+    const trimmedRuby = segment.ruby?.trim() ?? "";
+    normalized.push(
+      trimmedRuby.length > 0
+        ? { text: segment.text, ruby: trimmedRuby }
+        : { text: segment.text },
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Resolves ruby segments (placing readings above kanji only) for a Japanese surface string,
+ * falling back to a flat whole-word reading when segments are absent, malformed, or lost
+ * all ruby annotations on an alignment failure.
+ *
+ * @param input - Surface text, optional flat reading, and optional aligned segments.
+ * @returns Ordered {@link RubySegment} runs whose concatenated `text` equals `input.text`.
+ */
+export function resolveRubySegments({
+  text,
+  reading,
+  segments,
+}: ResolveRubySegmentsInput): readonly RubySegment[] {
+  if (text.length === 0) {
+    return [];
+  }
+
+  const trimmedReading = reading?.trim() ?? "";
+  const normalized = normalizeRubySegments(segments);
+
+  if (
+    normalized.length > 0 &&
+    normalized.map((segment) => segment.text).join("") === text
+  ) {
+    const hasAnyRuby = normalized.some((segment) => Boolean(segment.ruby));
+    if (hasAnyRuby || trimmedReading.length === 0 || trimmedReading === text) {
+      return normalized;
+    }
+  }
+
+  if (trimmedReading.length > 0 && trimmedReading !== text) {
+    return [{ text, ruby: trimmedReading }];
+  }
+
+  return [{ text }];
+}
+
+/**
+ * Resolves ruby segments placing readings above kanji only for a blank's canonical answer.
+ *
+ * @param blank - Target blank containing `answer`, `answer_kana`, and optional `answer_segments`.
+ * @returns Ordered {@link RubySegment} runs for the canonical answer.
+ */
+export function getBlankAnswerRubySegments(
+  blank: Blank,
+): readonly RubySegment[] {
+  return resolveRubySegments({
+    text: blank.answer,
+    reading: blank.answer_kana,
+    segments: blank.answer_segments,
+  });
+}
+
+/**
+ * Resolves ruby segments placing readings above kanji only for a multiple-choice option.
+ *
+ * @param choice - Choice option containing `surface`, `reading`, and optional `segments`.
+ * @returns Ordered {@link RubySegment} runs for the choice surface.
+ */
+export function getChoiceRubySegments(
+  choice: Choice,
+): readonly RubySegment[] {
+  return resolveRubySegments({
+    text: choice.surface,
+    reading: choice.reading,
+    segments: choice.segments,
+  });
+}
+
+/**
+ * Resolves ruby segments placing readings above kanji only for text placed inside a blank slot,
+ * matching against the canonical answer first, then choices, then plain text.
+ *
+ * @param blank - Target blank containing answer and optional choice metadata.
+ * @param filledText - Surface text displayed inside the blank slot.
+ * @returns Ordered {@link RubySegment} runs for `filledText`.
+ */
+export function getFilledBlankRubySegments(
+  blank: Blank,
+  filledText: string,
+): readonly RubySegment[] {
+  if (filledText === blank.answer) {
+    return getBlankAnswerRubySegments(blank);
+  }
+  const matchingChoice = blank.choices?.find(
+    (choice) => choice.surface === filledText,
+  );
+  if (matchingChoice) {
+    return getChoiceRubySegments(matchingChoice);
+  }
+  return resolveRubySegments({ text: filledText });
+}
+
+/**
+ * Resolves ruby segments placing readings above kanji only for a grammar hint's dictionary form.
+ *
+ * @param hint - Grammar hint containing `dictionary_form`, `dictionary_reading`, and optional `dictionary_segments`.
+ * @returns Ordered {@link RubySegment} runs for `hint.dictionary_form`.
+ */
+export function getBlankHintRubySegments(
+  hint: BlankHint,
+): readonly RubySegment[] {
+  return resolveRubySegments({
+    text: hint.dictionary_form,
+    reading: hint.dictionary_reading,
+    segments: hint.dictionary_segments,
+  });
 }
 
 /**

@@ -17,4 +17,4 @@ pnpm --filter @luckybenkyou/api-client build
 ## Exports
 
 - `createQuizApiClient(baseUrl?, options?)`: Returns `{ getHealth, getMeta, createQuiz }` and throws `QuizApiError` on `ProblemDetails` or HTTP errors.
-- Type aliases from `src/gen/schema.d.ts`: `JLPTLevel`, `QuizType`, `QuizMode`, `HealthResponse`, `MetaResponse`, `CreateQuizRequest`, `Quiz`, `QuizItem`, `Segment`, `Blank`, `Choice`, `BlankHint`, `ProblemDetails`.
+- Type aliases from `src/gen/schema.d.ts`: `JLPTLevel`, `QuizType`, `QuizMode`, `HealthResponse`, `MetaResponse`, `CreateQuizRequest`, `Quiz`, `QuizItem`, `Segment`, `RubySegment`, `Blank`, `Choice`, `BlankHint`, `ProblemDetails`.

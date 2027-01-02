@@ -75,20 +75,28 @@ test.describe("LuckyBenkyou Quiz E2E", () => {
     await expect(page.getByRole("status")).toContainText("正解!");
     await page.getByRole("button", { name: "Next Question" }).click();
 
-    // Question 2: option furigana above word, zero vertical shift on Check, chosen wrong answer in blank
+    // Question 2: option furigana above kanji only, zero vertical shift on Check, chosen wrong answer in blank
     await expect(page.getByText("Question 2 of 2")).toBeVisible();
     await expect(page.getByText("た-form")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /寝る/ }).locator("ruby rt"),
-    ).toHaveText("ねる");
+      page.getByRole("button", { name: "寝る" }).locator("ruby rt"),
+    ).toHaveText("ね");
 
     const promptHeading = page.getByText("Pick the correct option");
     const yBefore = (await promptHeading.boundingBox())?.y ?? 0;
 
-    await page.getByRole("button", { name: /寝る/ }).click();
+    await page.getByRole("button", { name: "寝る" }).click();
     await page.getByRole("button", { name: "Check" }).click();
     await expect(page.getByRole("status")).toContainText("ミス");
-    await expect(page.locator(".sketch-blank--wrong")).toContainText("寝る");
+    await expect(page.locator(".sketch-blank--wrong ruby rt")).toHaveText("ね");
+    const wrongBlankBaseText = await page
+      .locator(".sketch-blank--wrong")
+      .evaluate((el) => {
+        const clone = el.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll("rt, rp").forEach((node) => node.remove());
+        return clone.textContent?.trim() ?? "";
+      });
+    expect(wrongBlankBaseText).toBe("寝る");
 
     const yAfter = (await promptHeading.boundingBox())?.y ?? 0;
     expect(Math.abs(yAfter - yBefore)).toBeLessThanOrEqual(1);
@@ -113,10 +121,10 @@ test.describe("LuckyBenkyou Quiz E2E", () => {
     await expect(q2Stamp).toHaveClass(/sketch-stamp-btn--selected/);
     await expect(
       page.locator(".summary-review-card .sketch-blank--wrong ruby rt"),
-    ).toHaveText("ねる");
+    ).toHaveText("ね");
     await expect(
       page.locator(".summary-review-card__correction ruby rt"),
-    ).toHaveText("ねた");
+    ).toHaveText("ね");
 
     await page.getByRole("button", { name: "New Quiz!" }).click();
     await expect(page.getByRole("button", { name: "Start" })).toBeVisible();

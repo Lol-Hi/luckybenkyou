@@ -1,5 +1,9 @@
 import {
+  getBlankAnswerRubySegments,
+  getBlankHintRubySegments,
+  getFilledBlankRubySegments,
   getResultBlankHint,
+  resolveRubySegments,
   type QuizItemResult,
   type QuizSummary as QuizSummaryData,
 } from "@luckybenkyou/quiz-core";
@@ -10,6 +14,7 @@ import {
 } from "@luckybenkyou/sketch-kit";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FuriganaSentence } from "./FuriganaSentence.js";
+import { RubyText } from "./RubyText.js";
 import { SketchButton } from "./sketch/SketchButton.js";
 import { SketchStamp } from "./sketch/SketchStamp.js";
 import { SketchSvgBox } from "./sketch/SketchSvgBox.js";
@@ -61,9 +66,19 @@ function SummaryReviewCard({
   }, [result.isCorrect, cardSize.width, cardSize.height]);
 
   const activeHint = getResultBlankHint(result);
-  const userAnswerReading = result.item.blanks
-    .find((b) => b.id === result.blankId)
-    ?.choices?.find((c) => c.surface === result.userAnswer)?.reading;
+  const activeBlank = result.item.blanks.find((b) => b.id === result.blankId);
+  const userAnswerReading = activeBlank?.choices?.find(
+    (c) => c.surface === result.userAnswer,
+  )?.reading;
+  const filledText = result.isCorrect
+    ? result.expectedAnswer
+    : result.userAnswer;
+  const answerSegments = activeBlank
+    ? getBlankAnswerRubySegments(activeBlank)
+    : resolveRubySegments({
+        text: result.expectedAnswer,
+        reading: result.expectedKana,
+      });
 
   return (
     <div
@@ -92,11 +107,15 @@ function SummaryReviewCard({
               ? {
                   text: result.expectedAnswer,
                   reading: result.expectedKana,
+                  segments: answerSegments,
                   state: "correct",
                 }
               : {
                   text: result.userAnswer,
                   reading: userAnswerReading,
+                  segments: activeBlank
+                    ? getFilledBlankRubySegments(activeBlank, filledText)
+                    : undefined,
                   state: "wrong",
                 },
           }}
@@ -105,18 +124,11 @@ function SummaryReviewCard({
         {!result.isCorrect && (
           <p className="summary-review-card__correction" lang="ja">
             Correct answer:{" "}
-            {showFurigana && result.expectedKana !== result.expectedAnswer ? (
-              <ruby>
-                {result.expectedAnswer}
-                <rp>(</rp>
-                <rt style={{ color: SKETCH_COLORS.greenFillLight }}>
-                  {result.expectedKana}
-                </rt>
-                <rp>)</rp>
-              </ruby>
-            ) : (
-              result.expectedAnswer
-            )}
+            <RubyText
+              segments={answerSegments}
+              showFurigana={showFurigana}
+              rubyColor={SKETCH_COLORS.greenFillLight}
+            />
           </p>
         )}
 
@@ -124,16 +136,10 @@ function SummaryReviewCard({
           <p className="summary-review-card__hint">
             Target:{" "}
             <span lang="ja">
-              {showFurigana ? (
-                <ruby>
-                  {activeHint.dictionary_form}
-                  <rp>(</rp>
-                  <rt>{activeHint.dictionary_reading}</rt>
-                  <rp>)</rp>
-                </ruby>
-              ) : (
-                activeHint.dictionary_form
-              )}
+              <RubyText
+                segments={getBlankHintRubySegments(activeHint)}
+                showFurigana={showFurigana}
+              />
             </span>{" "}
             → {activeHint.target_label}
           </p>

@@ -15,6 +15,6 @@ pnpm --filter @luckybenkyou/quiz-core build
 
 - **Domain constants & labels:** `MIN_QUIZ_COUNT`, `MAX_QUIZ_COUNT`, `TOPIC_LABELS`, `QUIZ_TYPE_LABELS`, `QUIZ_MODE_LABELS`, `OPENJLPT_ATTRIBUTION`, and `formatTopicLabel(topic)`.
 - **Answer grading:** `normalizeAnswer(input)` and `checkAnswer(input, blank)` apply NFKC normalization and accept `answer` or `answer_kana`.
-- **Furigana helpers:** `segmentsToPlainText(segments, filledBlanks?)` and `segmentsToReading(segments, filledReadings?)`.
+- **Furigana helpers:** `segmentsToPlainText`, `segmentsToReading`, and `resolveRubySegments` with blank, choice, and hint segment selectors.
 - **Session state:** `createQuizSession`, `getCurrentQuizItem`, `submitAnswer`, `nextQuestion`, and `getQuizSummary` (plus `QuizSessionState`, `QuizSessionStatus`, `QuizItemResult`, `QuizSummary`).
 - **Session view-model selectors:** `getLastReviewedResult`, `getActiveChoices`, `buildReviewedBlankFill`, and `getResultBlankHint` (plus `BlankFill`).

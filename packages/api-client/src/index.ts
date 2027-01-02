@@ -19,6 +19,8 @@ export type Quiz = components["schemas"]["Quiz"];
 export type QuizItem = components["schemas"]["QuizItem"];
 /** Sentence token representing plain text, ruby-annotated text, or a blank slot. */
 export type Segment = components["schemas"]["Segment"];
+/** Single text run with an optional furigana reading above kanji. */
+export type RubySegment = components["schemas"]["RubySegment"];
 /** Selectable answer option with surface form and kana reading. */
 export type Choice = components["schemas"]["Choice"];
 /** Grammar hint showing the dictionary form and target conjugation label. */

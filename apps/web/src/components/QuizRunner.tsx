@@ -1,7 +1,10 @@
 import type { Choice } from "@luckybenkyou/api-client";
 import {
   getActiveChoices,
+  getBlankHintRubySegments,
+  getChoiceRubySegments,
   getCurrentQuizItem,
+  getFilledBlankRubySegments,
   getLastReviewedResult,
   type QuizSessionState,
   type QuizSessionStatus,
@@ -18,6 +21,7 @@ import {
   FuriganaSentence,
   type SketchBlankFill,
 } from "./FuriganaSentence.js";
+import { RubyText } from "./RubyText.js";
 import { SketchButton } from "./sketch/SketchButton.js";
 import { SketchIconButton } from "./sketch/SketchIconButton.js";
 import { SketchProgressBar } from "./sketch/SketchProgressBar.js";
@@ -125,8 +129,14 @@ function QuestionOption({
     choice.surface,
   ]);
 
-  const hasDistinctReading =
-    showFurigana && choice.reading !== choice.surface;
+  let reviewSuffix = "";
+  if (status === "reviewed") {
+    if (isCorrectChoice) {
+      reviewSuffix = " (Correct answer)";
+    } else if (isSelected) {
+      reviewSuffix = " (Your choice, incorrect)";
+    }
+  }
 
   return (
     <button
@@ -136,6 +146,7 @@ function QuestionOption({
       className="choice-option"
       style={{ color: preset.textColor }}
       disabled={status !== "answering"}
+      aria-label={`${choice.surface}${reviewSuffix}`}
       aria-pressed={isSelected}
       onClick={() => onSelect(choice.surface)}
       onMouseEnter={() => {
@@ -150,22 +161,11 @@ function QuestionOption({
         height={size.height}
         paths={underlinePaths}
       />
-      {hasDistinctReading ? (
-        <ruby>
-          {choice.surface}
-          <rp>(</rp>
-          <rt style={{ color: preset.furiganaColor }}>{choice.reading}</rt>
-          <rp>)</rp>
-        </ruby>
-      ) : (
-        <span>{choice.surface}</span>
-      )}
-      {status === "reviewed" && isCorrectChoice && (
-        <span className="visually-hidden"> (Correct answer)</span>
-      )}
-      {status === "reviewed" && isSelected && !isCorrectChoice && (
-        <span className="visually-hidden"> (Your choice, incorrect)</span>
-      )}
+      <RubyText
+        segments={getChoiceRubySegments(choice)}
+        showFurigana={showFurigana}
+        rubyColor={preset.furiganaColor}
+      />
     </button>
   );
 }
@@ -233,6 +233,7 @@ export function QuizRunner({
       [blankId]: {
         text: reviewedText,
         reading: reviewedReading,
+        segments: getFilledBlankRubySegments(blank, reviewedText),
         state: lastResult.isCorrect ? "correct" : "wrong",
       },
     };
@@ -241,6 +242,7 @@ export function QuizRunner({
       [blankId]: {
         text: selectedSurface,
         reading: selectedChoiceObj?.reading,
+        segments: getFilledBlankRubySegments(blank, selectedSurface),
         state: "filled",
       },
     };
@@ -306,16 +308,10 @@ export function QuizRunner({
           <p className="runner-hint" aria-label="Grammar hint">
             Hint:{" "}
             <span lang="ja">
-              {showFurigana ? (
-                <ruby>
-                  {blank.hint.dictionary_form}
-                  <rp>(</rp>
-                  <rt>{blank.hint.dictionary_reading}</rt>
-                  <rp>)</rp>
-                </ruby>
-              ) : (
-                blank.hint.dictionary_form
-              )}
+              <RubyText
+                segments={getBlankHintRubySegments(blank.hint)}
+                showFurigana={showFurigana}
+              />
             </span>{" "}
             <span aria-hidden="true">→</span>{" "}
             <span>{blank.hint.target_label}</span>

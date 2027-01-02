@@ -1,4 +1,8 @@
-import type { Segment } from "@luckybenkyou/api-client";
+import type {
+  RubySegment as RubySegmentData,
+  Segment,
+} from "@luckybenkyou/api-client";
+import { resolveRubySegments } from "@luckybenkyou/quiz-core";
 import {
   SKETCH_SEEDS,
   generateSketchUnderline,
@@ -7,6 +11,8 @@ import {
   type SketchQuestionBlankState,
 } from "@luckybenkyou/sketch-kit";
 import { useMemo } from "react";
+import { RubySegment } from "./RubySegment.js";
+import { RubyText } from "./RubyText.js";
 import { SketchSvgBox } from "./sketch/SketchSvgBox.js";
 import { useElementSize } from "./sketch/useElementSize.js";
 
@@ -14,8 +20,10 @@ import { useElementSize } from "./sketch/useElementSize.js";
 export interface SketchBlankFill {
   /** Surface text displayed inside the blank slot. */
   readonly text: string;
-  /** Optional kana reading rendered as furigana when `showFurigana` is enabled. */
+  /** Optional kana reading rendered as furigana fallback when `segments` is absent. */
   readonly reading?: string;
+  /** Optional ruby segments placing readings above kanji when `showFurigana` is enabled. */
+  readonly segments?: readonly RubySegmentData[];
   /** Visual blank state (`empty`, `filled`, `correct`, or `wrong`). */
   readonly state: SketchQuestionBlankState;
 }
@@ -77,8 +85,11 @@ function InlineSketchBlank({
     );
   }
 
-  const showRuby =
-    showFurigana && fill.reading !== undefined && fill.reading !== fill.text;
+  const runs = resolveRubySegments({
+    text: fill.text,
+    reading: fill.reading,
+    segments: fill.segments,
+  });
 
   return (
     <span
@@ -86,16 +97,11 @@ function InlineSketchBlank({
       className={`sketch-blank sketch-blank--${state}`}
       style={{ color: preset.textColor }}
     >
-      {showRuby ? (
-        <ruby>
-          {fill.text}
-          <rp>(</rp>
-          <rt style={{ color: preset.furiganaColor }}>{fill.reading}</rt>
-          <rp>)</rp>
-        </ruby>
-      ) : (
-        fill.text
-      )}
+      <RubyText
+        segments={runs}
+        showFurigana={showFurigana}
+        rubyColor={preset.furiganaColor}
+      />
       <SketchSvgBox
         width={size.width}
         height={size.height}
@@ -131,18 +137,13 @@ export function FuriganaSentence({
           );
         }
 
-        if (segment.ruby && showFurigana) {
-          return (
-            <ruby key={`${segment.text}-${index}`}>
-              {segment.text}
-              <rp>(</rp>
-              <rt>{segment.ruby}</rt>
-              <rp>)</rp>
-            </ruby>
-          );
-        }
-
-        return <span key={`${segment.text}-${index}`}>{segment.text}</span>;
+        return (
+          <RubySegment
+            key={`${segment.text}-${index}`}
+            segment={segment}
+            showFurigana={showFurigana}
+          />
+        );
       })}
     </p>
   );
