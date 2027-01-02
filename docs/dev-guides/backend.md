@@ -355,6 +355,10 @@ classDiagram
         +Surface: string
         +Reading: string
     }
+    class RubySegment {
+        +Text: string
+        +Ruby: string
+    }
 
 
     GeneratedItem --> BlankedItem : Blank()
@@ -362,8 +366,11 @@ classDiagram
     BlankedItem "1" o--> "1" BlankSpec : Blanks
     BlankSpec "1" o--> "0..1" BlankHint : Hint
     BlankSpec "1" o--> "*" Choice : Choices
+    BlankSpec "1" o--> "*" RubySegment : AnswerSegments
+    BlankHint "1" o--> "*" RubySegment : DictionarySegments
+    Choice "1" o--> "*" RubySegment : Segments
 ```
-*Stage output transition from `GeneratedItem` to `BlankedItem`.*
+*Stage output transition from `GeneratedItem` to `BlankedItem` with `RubySegment` arrays placing readings above kanji.*
 *Note: `FilledSlot` fields on `GeneratedItem` are omitted; `BlankHint` is populated only for `form` blanks and `Choices` only in `multiple_choice` mode.*
 
 ## Testing & Verification
@@ -402,3 +409,4 @@ For exact run commands, see [Testing & Verification in README.md](../../backend/
 | `BE-08` | Load symmetric `VocabPool` and `GrammarPool` tables with cached `(vocabPoolID, bundleID)` validation | [`internal/content/snapshot.go`](../../backend/internal/content/snapshot.go), [`internal/content/validate.go`](../../backend/internal/content/validate.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go) | #44 |
 | `BE-09` | Enforce per-item nesting budget (`MAX_NESTED_SLOTS`), ancestor-template cycle blocking, and `NestingPolicy` | [`internal/generator/generator.go`](../../backend/internal/generator/generator.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go), [`internal/config/config.go`](../../backend/internal/config/config.go), [`internal/api/server.go`](../../backend/internal/api/server.go) | #46 |
 | `BE-10` | Load `slot_collocation_pools`, enforce five snapshot invariants, and fill collocated slots driver-first ([diagram](#quiz-generator)) | [`internal/content/collocations.go`](../../backend/internal/content/collocations.go), [`internal/content/loader.go`](../../backend/internal/content/loader.go), [`internal/generator/fill.go`](../../backend/internal/generator/fill.go), [`internal/generator/budget.go`](../../backend/internal/generator/budget.go) | #65 |
+| `BE-11` | Emit `RubySegment` arrays placing readings only above kanji on blank answers, choices, and dictionary hints ([diagram](#blanker)) | [`internal/blanker/blanker.go`](../../backend/internal/blanker/blanker.go), [`internal/api/server.go`](../../backend/internal/api/server.go) | #56 |

@@ -28,6 +28,12 @@ const (
 	blankerSeedSalt   = int64(0x517cc1b727220a95)
 )
 
+// RubySegment represents a display run of text with an optional furigana reading.
+type RubySegment struct {
+	Text string
+	Ruby string
+}
+
 // Segment represents a display segment in a blanked quiz sentence.
 type Segment struct {
 	Text    string
@@ -37,25 +43,28 @@ type Segment struct {
 
 // Choice represents a single multiple-choice option.
 type Choice struct {
-	Surface string
-	Reading string
+	Surface  string
+	Reading  string
+	Segments []RubySegment
 }
 
 // BlankHint provides dictionary and target-form context for form blanks.
 type BlankHint struct {
-	DictionaryForm    string
-	DictionaryReading string
-	TargetLabel       string
+	DictionaryForm     string
+	DictionaryReading  string
+	DictionarySegments []RubySegment
+	TargetLabel        string
 }
 
 // BlankSpec represents a single blanked slot in a [BlankedItem], including answer, optional hint, and choices.
 type BlankSpec struct {
-	ID         string
-	Type       string
-	Answer     string
-	AnswerKana string
-	Choices    []Choice
-	Hint       *BlankHint
+	ID             string
+	Type           string
+	Answer         string
+	AnswerKana     string
+	AnswerSegments []RubySegment
+	Choices        []Choice
+	Hint           *BlankHint
 }
 
 // BlankedItem holds the blanked sentence segments and its single blank metadata.
@@ -96,10 +105,11 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 
 	segments := buildSegments(item.Slots, chosen.slotIdx)
 	blank := BlankSpec{
-		ID:         blankID,
-		Type:       chosen.quizType,
-		Answer:     slot.Surface,
-		AnswerKana: slot.Reading,
+		ID:             blankID,
+		Type:           chosen.quizType,
+		Answer:         slot.Surface,
+		AnswerKana:     slot.Reading,
+		AnswerSegments: slotRubySegments(slot),
 	}
 
 	if chosen.quizType == QuizTypeForm {
@@ -107,9 +117,10 @@ func Blank(snap *content.Snapshot, item generator.GeneratedItem, quizTypes []str
 			return BlankedItem{}, fmt.Errorf("form blank on slot %q missing dictionary lexeme or bundle", slot.Slot.SlotID)
 		}
 		blank.Hint = &BlankHint{
-			DictionaryForm:    slot.DictWord,
-			DictionaryReading: slot.DictReading,
-			TargetLabel:       conjugation.HintLabel(slot.ConjRole, slot.Slot.Bundle, slot.Slot.Alias),
+			DictionaryForm:     slot.DictWord,
+			DictionaryReading:  slot.DictReading,
+			DictionarySegments: toRubySegments(conjugation.SplitFurigana(slot.DictWord, slot.DictReading)),
+			TargetLabel:        conjugation.HintLabel(slot.ConjRole, slot.Slot.Bundle, slot.Slot.Alias),
 		}
 	}
 
@@ -180,8 +191,9 @@ func buildSegments(slots []generator.FilledSlot, blankIdx int) []Segment {
 // excluding the correct answer and any slot-level excluded distractors.
 func buildParticleChoices(snap *content.Snapshot, slot generator.FilledSlot, rng *rand.Rand) []Choice {
 	correct := Choice{
-		Surface: slot.Surface,
-		Reading: slot.Reading,
+		Surface:  slot.Surface,
+		Reading:  slot.Reading,
+		Segments: slotRubySegments(slot),
 	}
 
 	excluded := make(map[string]struct{}, 1+len(slot.Slot.ExcludedDistractors))
@@ -198,8 +210,9 @@ func buildParticleChoices(snap *content.Snapshot, slot generator.FilledSlot, rng
 			}
 			excluded[p.Surface] = struct{}{}
 			pool = append(pool, Choice{
-				Surface: p.Surface,
-				Reading: p.Reading,
+				Surface:  p.Surface,
+				Reading:  p.Reading,
+				Segments: toRubySegments(conjugation.SplitFurigana(p.Surface, p.Reading)),
 			})
 		}
 	}
@@ -220,8 +233,9 @@ func buildParticleChoices(snap *content.Snapshot, slot generator.FilledSlot, rng
 // the blanked lexeme across distinct candidate bundles for its role and class.
 func buildFormChoices(slot generator.FilledSlot, rng *rand.Rand) []Choice {
 	correct := Choice{
-		Surface: slot.Surface,
-		Reading: slot.Reading,
+		Surface:  slot.Surface,
+		Reading:  slot.Reading,
+		Segments: slotRubySegments(slot),
 	}
 
 	seen := map[string]struct{}{
@@ -245,8 +259,9 @@ func buildFormChoices(slot generator.FilledSlot, rng *rand.Rand) []Choice {
 		}
 		seen[res.Surface] = struct{}{}
 		distractors = append(distractors, Choice{
-			Surface: res.Surface,
-			Reading: res.Reading,
+			Surface:  res.Surface,
+			Reading:  res.Reading,
+			Segments: toRubySegments(res.Segments),
 		})
 		if len(distractors) == maxMultipleChoice-1 {
 			break
@@ -326,6 +341,30 @@ func appendTeBundles(out []conjugation.Bundle, voice string) []conjugation.Bundl
 			Polarity: pol,
 			Voice:    voice,
 		})
+	}
+	return out
+}
+
+func slotRubySegments(slot generator.FilledSlot) []RubySegment {
+	if segs := toRubySegments(slot.Segments); len(segs) > 0 {
+		return segs
+	}
+	return toRubySegments(conjugation.SplitFurigana(slot.Surface, slot.Reading))
+}
+
+func toRubySegments(segs []conjugation.Segment) []RubySegment {
+	out := make([]RubySegment, 0, len(segs))
+	for _, seg := range segs {
+		if seg.Text == "" {
+			continue
+		}
+		out = append(out, RubySegment{
+			Text: seg.Text,
+			Ruby: seg.Ruby,
+		})
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

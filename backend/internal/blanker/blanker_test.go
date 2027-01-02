@@ -3,6 +3,7 @@ package blanker
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -105,6 +106,10 @@ func TestBlank(t *testing.T) {
 			if b.Type != QuizTypeParticle || b.Answer != "は" || b.AnswerKana != "は" {
 				t.Fatalf("unexpected blank %+v", b)
 			}
+			wantAnsSegs := []RubySegment{{Text: "は"}}
+			if !reflect.DeepEqual(b.AnswerSegments, wantAnsSegs) {
+				t.Fatalf("AnswerSegments = %+v, want %+v", b.AnswerSegments, wantAnsSegs)
+			}
 			if b.Hint != nil {
 				t.Errorf("expected nil Hint for particle blank, got %+v", b.Hint)
 			}
@@ -135,6 +140,10 @@ func TestBlank(t *testing.T) {
 					t.Fatalf("duplicate choice surface %q in %+v", ch.Surface, b.Choices)
 				}
 				seen[ch.Surface] = true
+				wantChoiceSegs := []RubySegment{{Text: ch.Surface}}
+				if !reflect.DeepEqual(ch.Segments, wantChoiceSegs) {
+					t.Fatalf("particle choice %q Segments = %+v, want %+v", ch.Surface, ch.Segments, wantChoiceSegs)
+				}
 				if ch.Surface == b.Answer {
 					foundAnswer = true
 				}
@@ -163,12 +172,20 @@ func TestBlank(t *testing.T) {
 			if b.Answer != "会った" || b.AnswerKana != "あった" {
 				t.Fatalf("Answer = %q (%q), want 会った (あった)", b.Answer, b.AnswerKana)
 			}
+			wantAnsSegs := []RubySegment{{Text: "会", Ruby: "あ"}, {Text: "った"}}
+			if !reflect.DeepEqual(b.AnswerSegments, wantAnsSegs) {
+				t.Fatalf("AnswerSegments = %+v, want %+v", b.AnswerSegments, wantAnsSegs)
+			}
 			if b.Hint == nil {
 				t.Fatal("Hint is nil for form blank")
 			}
 			wantLabel := conjugation.HintLabel(content.RoleVerb, verbForm.Slots[0].Bundle, verbForm.Slots[0].Alias)
 			if b.Hint.DictionaryForm != "会う" || b.Hint.DictionaryReading != "あう" || b.Hint.TargetLabel != wantLabel {
 				t.Errorf("unexpected Hint %+v, want 会う/あう/%s", b.Hint, wantLabel)
+			}
+			wantHintSegs := []RubySegment{{Text: "会", Ruby: "あ"}, {Text: "う"}}
+			if !reflect.DeepEqual(b.Hint.DictionarySegments, wantHintSegs) {
+				t.Fatalf("Hint.DictionarySegments = %+v, want %+v", b.Hint.DictionarySegments, wantHintSegs)
 			}
 			if len(b.Choices) != 4 {
 				t.Fatalf("len(Choices) = %d, want 4", len(b.Choices))
@@ -180,6 +197,7 @@ func TestBlank(t *testing.T) {
 					t.Fatalf("duplicate choice surface %q", ch.Surface)
 				}
 				seen[ch.Surface] = true
+				assertRubySegmentsConcat(t, ch.Segments, ch.Surface)
 				surfaces = append(surfaces, ch.Surface)
 			}
 			if !slices.Contains(surfaces, b.Answer) {
@@ -204,6 +222,12 @@ func TestBlank(t *testing.T) {
 		}
 		if a.Blanks[0].Hint == nil {
 			t.Errorf("expected Hint to remain populated in typed mode")
+		}
+		if !reflect.DeepEqual(a.Blanks[0].AnswerSegments, []RubySegment{{Text: "会", Ruby: "あ"}, {Text: "った"}}) {
+			t.Errorf("typed mode AnswerSegments = %+v", a.Blanks[0].AnswerSegments)
+		}
+		if a.Blanks[0].Hint != nil && !reflect.DeepEqual(a.Blanks[0].Hint.DictionarySegments, []RubySegment{{Text: "会", Ruby: "あ"}, {Text: "う"}}) {
+			t.Errorf("typed mode Hint.DictionarySegments = %+v", a.Blanks[0].Hint.DictionarySegments)
 		}
 
 		b1, err := Blank(snap, item, nil, ModeMultipleChoice)
@@ -307,6 +331,11 @@ func TestBlankCollocatedItem(t *testing.T) {
 	if blankedForm.Blanks[0].Answer != "はきます" || blankedForm.Blanks[0].Hint == nil || blankedForm.Blanks[0].Hint.DictionaryForm != "はく" {
 		t.Fatalf("unexpected form blank: %+v", blankedForm.Blanks[0])
 	}
+	assertRubySegmentsConcat(t, blankedForm.Blanks[0].AnswerSegments, blankedForm.Blanks[0].Answer)
+	assertRubySegmentsConcat(t, blankedForm.Blanks[0].Hint.DictionarySegments, blankedForm.Blanks[0].Hint.DictionaryForm)
+	for _, ch := range blankedForm.Blanks[0].Choices {
+		assertRubySegmentsConcat(t, ch.Segments, ch.Surface)
+	}
 
 	blankedParticle, err := Blank(snap, items[0], []string{QuizTypeParticle}, ModeTyped)
 	if err != nil {
@@ -314,5 +343,146 @@ func TestBlankCollocatedItem(t *testing.T) {
 	}
 	if blankedParticle.Blanks[0].Answer != "を" {
 		t.Fatalf("unexpected particle blank: %+v", blankedParticle.Blanks[0])
+	}
+	if !reflect.DeepEqual(blankedParticle.Blanks[0].AnswerSegments, []RubySegment{{Text: "を"}}) {
+		t.Fatalf("unexpected particle AnswerSegments: %+v", blankedParticle.Blanks[0].AnswerSegments)
+	}
+}
+
+func assertRubySegmentsConcat(t *testing.T, segs []RubySegment, wantSurface string) {
+	t.Helper()
+	if len(segs) == 0 {
+		t.Fatalf("expected non-empty RubySegments for %q", wantSurface)
+	}
+	var b strings.Builder
+	for _, seg := range segs {
+		b.WriteString(seg.Text)
+	}
+	if b.String() != wantSurface {
+		t.Fatalf("joined RubySegments = %q, want %q (segs=%+v)", b.String(), wantSurface, segs)
+	}
+}
+
+func TestBlankRubySegments(t *testing.T) {
+	raw := content.RawData{
+		Version: store.ContentDatasetVersion{ID: "ruby-v1", Status: "live"},
+		Vocab: []store.ListVocabByVersionRow{
+			{DatasetVersion: "ruby-v1", ID: "omoshiroi", Word: "面白い", Reading: "おもしろい", Role: "Adjective", ConjClass: "adj-i", JlptLevel: "N5"},
+			{DatasetVersion: "ruby-v1", ID: "ofuro", Word: "お風呂", Reading: "おふろ", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
+			{DatasetVersion: "ruby-v1", ID: "tabemono", Word: "食べ物", Reading: "たべもの", Role: "Noun", ConjClass: "n", JlptLevel: "N5"},
+		},
+		Templates: []store.ContentGrammarTemplate{
+			{DatasetVersion: "ruby-v1", ID: "adj-neg", Written: "Aくない", JlptLevel: "N5", Topics: []string{"adj"}, Description: "Neg"},
+			{DatasetVersion: "ruby-v1", ID: "adj-past", Written: "Aかった", JlptLevel: "N5", Topics: []string{"adj"}, Description: "Past"},
+			{DatasetVersion: "ruby-v1", ID: "n-desu", Written: "Nです", JlptLevel: "N5", Topics: []string{"noun"}, Description: "Copula"},
+		},
+		Forms: []store.ContentGrammarForm{
+			{DatasetVersion: "ruby-v1", ID: "adj-neg#1", TemplateID: "adj-neg", Written: "A(neg)", ResultRole: "Adjective"},
+			{DatasetVersion: "ruby-v1", ID: "adj-past#1", TemplateID: "adj-past", Written: "A(past)", ResultRole: "Adjective"},
+			{DatasetVersion: "ruby-v1", ID: "n-desu#ofuro", TemplateID: "n-desu", Written: "N(bare)", ResultRole: "Noun"},
+			{DatasetVersion: "ruby-v1", ID: "n-desu#tabemono", TemplateID: "n-desu", Written: "N(bare)", ResultRole: "Noun"},
+		},
+		VocabPools: []store.ContentVocabCandidatePool{
+			{DatasetVersion: "ruby-v1", ID: "adj[i]", Role: "Adjective"},
+			{DatasetVersion: "ruby-v1", ID: "noun[ofuro]", Role: "Noun"},
+			{DatasetVersion: "ruby-v1", ID: "noun[tabemono]", Role: "Noun"},
+		},
+		VocabPoolMembers: []store.ContentVocabPoolMember{
+			{DatasetVersion: "ruby-v1", VocabPoolID: "adj[i]", VocabID: "omoshiroi"},
+			{DatasetVersion: "ruby-v1", VocabPoolID: "noun[ofuro]", VocabID: "ofuro"},
+			{DatasetVersion: "ruby-v1", VocabPoolID: "noun[tabemono]", VocabID: "tabemono"},
+		},
+		Slots: []store.ContentGrammarSlot{
+			{DatasetVersion: "ruby-v1", FormID: "adj-neg#1", Position: 0, SlotID: "a1", Role: "Adjective", VocabPoolID: pgtype.Text{String: "adj[i]", Valid: true}, Alias: pgtype.Text{String: "neg", Valid: true}, BundleID: pgtype.Text{String: "pred.nonpast.neg.plain", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "ruby-v1", FormID: "adj-past#1", Position: 0, SlotID: "a1", Role: "Adjective", VocabPoolID: pgtype.Text{String: "adj[i]", Valid: true}, Alias: pgtype.Text{String: "past", Valid: true}, BundleID: pgtype.Text{String: "pred.past.aff.plain", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "ruby-v1", FormID: "n-desu#ofuro", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[ofuro]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{"form"}},
+			{DatasetVersion: "ruby-v1", FormID: "n-desu#tabemono", Position: 0, SlotID: "n1", Role: "Noun", VocabPoolID: pgtype.Text{String: "noun[tabemono]", Valid: true}, BundleID: pgtype.Text{String: "bare", Valid: true}, QuizTypes: []string{"form"}},
+		},
+	}
+	snap, err := content.BuildSnapshot(raw)
+	if err != nil {
+		t.Fatalf("BuildSnapshot failed: %v", err)
+	}
+
+	cases := []struct {
+		name         string
+		formID       string
+		wantSurface  string
+		wantSegments []RubySegment
+		wantDictSegs []RubySegment
+	}{
+		{
+			name:         "compound i-adjective negative",
+			formID:       "adj-neg#1",
+			wantSurface:  "面白くない",
+			wantSegments: []RubySegment{{Text: "面白", Ruby: "おもしろ"}, {Text: "くない"}},
+			wantDictSegs: []RubySegment{{Text: "面白", Ruby: "おもしろ"}, {Text: "い"}},
+		},
+		{
+			name:         "compound i-adjective past",
+			formID:       "adj-past#1",
+			wantSurface:  "面白かった",
+			wantSegments: []RubySegment{{Text: "面白", Ruby: "おもしろ"}, {Text: "かった"}},
+			wantDictSegs: []RubySegment{{Text: "面白", Ruby: "おもしろ"}, {Text: "い"}},
+		},
+		{
+			name:         "kana prefix noun",
+			formID:       "n-desu#ofuro",
+			wantSurface:  "お風呂",
+			wantSegments: []RubySegment{{Text: "お"}, {Text: "風呂", Ruby: "ふろ"}},
+			wantDictSegs: []RubySegment{{Text: "お"}, {Text: "風呂", Ruby: "ふろ"}},
+		},
+		{
+			name:         "mixed kanji-kana compound noun",
+			formID:       "n-desu#tabemono",
+			wantSurface:  "食べ物",
+			wantSegments: []RubySegment{{Text: "食", Ruby: "た"}, {Text: "べ"}, {Text: "物", Ruby: "もの"}},
+			wantDictSegs: []RubySegment{{Text: "食", Ruby: "た"}, {Text: "べ"}, {Text: "物", Ruby: "もの"}},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			form := snap.FormsByID[tc.formID]
+			filled, err := generator.FillForm(snap, form, 7, generator.NestingLimits{MaxDepth: 1, MaxNestedSlots: 1})
+			if err != nil {
+				t.Fatalf("FillForm failed: %v", err)
+			}
+			item := generator.GeneratedItem{Form: form, Seed: 7, Slots: filled}
+
+			mc, err := Blank(snap, item, []string{QuizTypeForm}, ModeMultipleChoice)
+			if err != nil {
+				t.Fatalf("Blank(mc) failed: %v", err)
+			}
+			b := mc.Blanks[0]
+			if b.Answer != tc.wantSurface {
+				t.Fatalf("Answer = %q, want %q", b.Answer, tc.wantSurface)
+			}
+			if !reflect.DeepEqual(b.AnswerSegments, tc.wantSegments) {
+				t.Fatalf("AnswerSegments = %+v, want %+v", b.AnswerSegments, tc.wantSegments)
+			}
+			assertRubySegmentsConcat(t, b.AnswerSegments, b.Answer)
+			if b.Hint == nil || !reflect.DeepEqual(b.Hint.DictionarySegments, tc.wantDictSegs) {
+				t.Fatalf("Hint.DictionarySegments = %+v, want %+v", b.Hint, tc.wantDictSegs)
+			}
+			assertRubySegmentsConcat(t, b.Hint.DictionarySegments, b.Hint.DictionaryForm)
+			for _, ch := range b.Choices {
+				assertRubySegmentsConcat(t, ch.Segments, ch.Surface)
+			}
+
+			typed, err := Blank(snap, item, []string{QuizTypeForm}, ModeTyped)
+			if err != nil {
+				t.Fatalf("Blank(typed) failed: %v", err)
+			}
+			if typed.Blanks[0].Choices != nil {
+				t.Fatalf("typed Choices = %+v, want nil", typed.Blanks[0].Choices)
+			}
+			if !reflect.DeepEqual(typed.Blanks[0].AnswerSegments, tc.wantSegments) {
+				t.Fatalf("typed AnswerSegments = %+v, want %+v", typed.Blanks[0].AnswerSegments, tc.wantSegments)
+			}
+			if !reflect.DeepEqual(typed.Blanks[0].Hint.DictionarySegments, tc.wantDictSegs) {
+				t.Fatalf("typed DictionarySegments = %+v, want %+v", typed.Blanks[0].Hint.DictionarySegments, tc.wantDictSegs)
+			}
+		})
 	}
 }

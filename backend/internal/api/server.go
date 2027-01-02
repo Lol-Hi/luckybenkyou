@@ -342,27 +342,47 @@ func toAPIQuizItem(item blanker.BlankedItem) gen.QuizItem {
 // toAPIBlank converts a [blanker.BlankSpec] into the generated [gen.Blank] response shape.
 func toAPIBlank(b blanker.BlankSpec) gen.Blank {
 	apiBlank := gen.Blank{
-		Id:         b.ID,
-		Type:       gen.QuizType(b.Type),
-		Answer:     b.Answer,
-		AnswerKana: b.AnswerKana,
+		Id:             b.ID,
+		Type:           gen.QuizType(b.Type),
+		Answer:         b.Answer,
+		AnswerKana:     b.AnswerKana,
+		AnswerSegments: toAPIRubySegments(b.AnswerSegments),
 	}
 	if b.Hint != nil {
 		apiBlank.Hint = &gen.BlankHint{
-			DictionaryForm:    b.Hint.DictionaryForm,
-			DictionaryReading: b.Hint.DictionaryReading,
-			TargetLabel:       b.Hint.TargetLabel,
+			DictionaryForm:     b.Hint.DictionaryForm,
+			DictionaryReading:  b.Hint.DictionaryReading,
+			DictionarySegments: toAPIRubySegments(b.Hint.DictionarySegments),
+			TargetLabel:        b.Hint.TargetLabel,
 		}
 	}
 	if b.Choices != nil {
 		choices := make([]gen.Choice, 0, len(b.Choices))
 		for _, ch := range b.Choices {
 			choices = append(choices, gen.Choice{
-				Surface: ch.Surface,
-				Reading: ch.Reading,
+				Surface:  ch.Surface,
+				Reading:  ch.Reading,
+				Segments: toAPIRubySegments(ch.Segments),
 			})
 		}
 		apiBlank.Choices = &choices
 	}
 	return apiBlank
+}
+
+// toAPIRubySegments converts blanker ruby segments to an optional OpenAPI slice pointer.
+func toAPIRubySegments(segs []blanker.RubySegment) *[]gen.RubySegment {
+	if len(segs) == 0 {
+		return nil
+	}
+	out := make([]gen.RubySegment, 0, len(segs))
+	for _, seg := range segs {
+		apiSeg := gen.RubySegment{Text: seg.Text}
+		if seg.Ruby != "" {
+			ruby := seg.Ruby
+			apiSeg.Ruby = &ruby
+		}
+		out = append(out, apiSeg)
+	}
+	return &out
 }
