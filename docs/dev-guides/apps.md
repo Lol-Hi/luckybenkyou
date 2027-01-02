@@ -203,7 +203,7 @@ flowchart TD
 
 **Purpose:** Delivers the native iOS and Android quiz app using Expo Router, persisted device settings, and Flexbox furigana layout.
 
-**Key files:** [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx), [`mobile/app/quiz.tsx`](../../apps/mobile/app/quiz.tsx), [`mobile/app/summary.tsx`](../../apps/mobile/app/summary.tsx), [`mobile/app/settings.tsx`](../../apps/mobile/app/settings.tsx), [`mobile/src/lib/quizStore.ts`](../../apps/mobile/src/lib/quizStore.ts), [`mobile/src/lib/settings.ts`](../../apps/mobile/src/lib/settings.ts), [`mobile/src/lib/settingsContext.tsx`](../../apps/mobile/src/lib/settingsContext.tsx), [`mobile/src/lib/mockApi.ts`](../../apps/mobile/src/lib/mockApi.ts), [`mobile/src/lib/furigana.ts`](../../apps/mobile/src/lib/furigana.ts), [`mobile/src/components/FuriganaSentence.tsx`](../../apps/mobile/src/components/FuriganaSentence.tsx)
+**Key files:** [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/app/index.tsx`](../../apps/mobile/app/index.tsx), [`mobile/app/quiz.tsx`](../../apps/mobile/app/quiz.tsx), [`mobile/app/summary.tsx`](../../apps/mobile/app/summary.tsx), [`mobile/app/settings.tsx`](../../apps/mobile/app/settings.tsx), [`mobile/src/lib/quizStore.ts`](../../apps/mobile/src/lib/quizStore.ts), [`mobile/src/lib/settings.ts`](../../apps/mobile/src/lib/settings.ts), [`mobile/src/lib/settingsContext.tsx`](../../apps/mobile/src/lib/settingsContext.tsx), [`mobile/src/lib/mockApi.ts`](../../apps/mobile/src/lib/mockApi.ts), [`mobile/src/lib/furigana.ts`](../../apps/mobile/src/lib/furigana.ts), [`mobile/src/components/FuriganaSentence.tsx`](../../apps/mobile/src/components/FuriganaSentence.tsx), [`mobile/src/components/RubySegment.tsx`](../../apps/mobile/src/components/RubySegment.tsx), [`mobile/src/components/RubyText.tsx`](../../apps/mobile/src/components/RubyText.tsx)
 
 ```mermaid
 flowchart TD
@@ -229,7 +229,7 @@ flowchart TD
 - **Sketch UI Layer:** `src/components/sketch/` wraps `@luckybenkyou/sketch-kit` into reusable `react-native-svg` controls so visual styling stays separate from quiz logic.
 - **Device-Persisted Settings:** `SettingsProvider` saves learner preferences to `AsyncStorage` in order so rapid updates never overwrite each other.
 - **Built-In Offline Demo Mode:** Because phones lack browser service workers, `mockApi.ts` serves local N5 sample items directly when offline demo mode is enabled.
-- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `buildFuriganaTokens()` splits text into tokens so `FuriganaSentence.tsx` aligns kanji, readings, and inline blanks in a wrapping Flexbox row.
+- **Flexbox Furigana Layout:** Because React Native lacks HTML `<ruby>`, `furigana.ts`, `RubyText.tsx`, and `RubySegment.tsx` pair with `FuriganaSentence.tsx` to place readings only above kanji across sentences, blanks, choices, hints, and corrections.
 
 ### Web vs. Mobile Differences
 
@@ -274,3 +274,4 @@ For exact workspace commands, see [Setup in README.md](../../apps/README.md#loca
 | `FE-09` | Adopt hand-drawn ruled-notebook Web UI with `sketch-kit` primitives, `Show Furigana` switch, and stamp summary | [`web/src/App.tsx`](../../apps/web/src/App.tsx), [`web/src/components/sketch/SketchButton.tsx`](../../apps/web/src/components/sketch/SketchButton.tsx) | #47 |
 | `FE-10` | Adopt `@luckybenkyou/sketch-kit` ruled-notebook UI, `Excalifont`, `react-native-svg` primitives, and stamp-grid summary on mobile | [`mobile/app/_layout.tsx`](../../apps/mobile/app/_layout.tsx), [`mobile/src/components/sketch/RuledPaperBackground.tsx`](../../apps/mobile/src/components/sketch/RuledPaperBackground.tsx) | #47 |
 | `FE-11` | Render furigana only above kanji across web blanks, choices, hints, and summary corrections with 5-item MSW mocks | [`packages/quiz-core/src/index.ts`](../../packages/quiz-core/src/index.ts), [`web/src/components/RubyText.tsx`](../../apps/web/src/components/RubyText.tsx), [`web/src/mocks/data.ts`](../../apps/web/src/mocks/data.ts) | #56 |
+| `FE-12` | Render furigana only above kanji across mobile blanks, choices, hints, and summary corrections with offline demo segments | [`mobile/src/lib/furigana.ts`](../../apps/mobile/src/lib/furigana.ts), [`mobile/src/components/RubyText.tsx`](../../apps/mobile/src/components/RubyText.tsx), [`mobile/src/lib/mockApi.ts`](../../apps/mobile/src/lib/mockApi.ts) | #56 |

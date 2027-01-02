@@ -1,6 +1,10 @@
 import {
+  getBlankAnswerRubySegments,
+  getBlankHintRubySegments,
+  getFilledBlankRubySegments,
   getQuizSummary,
   getResultBlankHint,
+  resolveRubySegments,
   type QuizItemResult,
 } from "@luckybenkyou/quiz-core";
 import {
@@ -14,6 +18,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { FuriganaSentence } from "../src/components/FuriganaSentence";
+import { RubyText } from "../src/components/RubyText";
 import { RuledPaperBackground } from "../src/components/sketch/RuledPaperBackground";
 import { SketchButton } from "../src/components/sketch/SketchButton";
 import { SketchStamp } from "../src/components/sketch/SketchStamp";
@@ -34,9 +39,19 @@ function PinnedReviewCard({
   readonly showFurigana: boolean;
 }) {
   const blankHint = getResultBlankHint(result);
-  const userAnswerReading = result.item.blanks
-    .find((b) => b.id === result.blankId)
-    ?.choices?.find((c) => c.surface === result.userAnswer)?.reading;
+  const activeBlank = result.item.blanks.find((b) => b.id === result.blankId);
+  const userAnswerReading = activeBlank?.choices?.find(
+    (c) => c.surface === result.userAnswer,
+  )?.reading;
+  const filledText = result.isCorrect
+    ? result.expectedAnswer
+    : result.userAnswer;
+  const answerSegments = activeBlank
+    ? getBlankAnswerRubySegments(activeBlank)
+    : resolveRubySegments({
+        text: result.expectedAnswer,
+        reading: result.expectedKana,
+      });
   const stroke = result.isCorrect
     ? SKETCH_COLORS.greenStroke
     : SKETCH_COLORS.redStroke;
@@ -80,10 +95,15 @@ function PinnedReviewCard({
         fontSize={20}
         filledBlanks={{
           [result.blankId]: {
-            text: result.isCorrect ? result.expectedAnswer : result.userAnswer,
+            text: filledText,
             reading: result.isCorrect
               ? result.expectedKana
               : userAnswerReading,
+            segments: result.isCorrect
+              ? answerSegments
+              : activeBlank
+                ? getFilledBlankRubySegments(activeBlank, filledText)
+                : undefined,
             state: result.isCorrect ? "correct" : "incorrect",
           },
         }}
@@ -91,6 +111,8 @@ function PinnedReviewCard({
 
       {!result.isCorrect && (
         <View
+          accessible
+          accessibilityLabel={`Correct answer: ${result.expectedAnswer}`}
           style={{
             flexDirection: "row",
             flexWrap: "wrap",
@@ -102,41 +124,31 @@ function PinnedReviewCard({
             style={{
               fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
               fontSize: 16,
+              lineHeight: 22,
               color: SKETCH_COLORS.greenStroke,
             }}
           >
             Correct answer:
           </Text>
-          <View style={{ alignItems: "center" }}>
-            {showFurigana &&
-              result.expectedKana !== result.expectedAnswer && (
-                <Text
-                  style={{
-                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                    fontSize: 10,
-                    lineHeight: 12,
-                    color: SKETCH_COLORS.greenFillLight,
-                  }}
-                >
-                  {result.expectedKana}
-                </Text>
-              )}
-            <Text
-              selectable
-              style={{
-                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                fontSize: 16,
-                color: SKETCH_COLORS.greenStroke,
-              }}
-            >
-              {result.expectedAnswer}
-            </Text>
-          </View>
+          {/* Split ruby columns cannot share a single native Text selection range in React Native. */}
+          <RubyText
+            segments={answerSegments}
+            showFurigana={showFurigana}
+            fontSize={16}
+            lineHeight={22}
+            rubyFontSize={10}
+            rubyLineHeight={12}
+            rubyRowHeight={13}
+            textColor={SKETCH_COLORS.greenStroke}
+            rubyColor={SKETCH_COLORS.greenFillLight}
+          />
         </View>
       )}
 
       {blankHint && (
         <View
+          accessible
+          accessibilityLabel={`${blankHint.dictionary_form} to ${blankHint.target_label}`}
           style={{
             flexDirection: "row",
             flexWrap: "wrap",
@@ -144,36 +156,22 @@ function PinnedReviewCard({
             gap: 6,
           }}
         >
-          <View style={{ alignItems: "center" }}>
-            {showFurigana &&
-              blankHint.dictionary_reading !== blankHint.dictionary_form && (
-                <Text
-                  style={{
-                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                    fontSize: 10,
-                    lineHeight: 12,
-                    color: SKETCH_COLORS.furiganaBlue,
-                  }}
-                >
-                  {blankHint.dictionary_reading}
-                </Text>
-              )}
-            <Text
-              selectable
-              style={{
-                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                fontSize: 14,
-                color: SKETCH_COLORS.ink,
-              }}
-            >
-              {blankHint.dictionary_form}
-            </Text>
-          </View>
+          <RubyText
+            segments={getBlankHintRubySegments(blankHint)}
+            showFurigana={showFurigana}
+            fontSize={14}
+            lineHeight={19}
+            rubyFontSize={10}
+            rubyLineHeight={12}
+            rubyRowHeight={13}
+            textColor={SKETCH_COLORS.ink}
+            rubyColor={SKETCH_COLORS.furiganaBlue}
+          />
           <Text
-            selectable
             style={{
               fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
               fontSize: 14,
+              lineHeight: 19,
               color: SKETCH_COLORS.ink,
             }}
           >
