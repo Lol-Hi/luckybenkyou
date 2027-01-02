@@ -1,10 +1,10 @@
-import type { RubySegment } from "@luckybenkyou/api-client";
-import { Fragment } from "react";
+import type { RubySegment as RubySegmentData } from "@luckybenkyou/api-client";
+import { RubySegment } from "./RubySegment.js";
 
 /** Props for {@link RubyText}. */
 interface RubyTextProps {
   /** Ordered kanji and kana display runs to render. */
-  readonly segments: readonly RubySegment[];
+  readonly segments: readonly RubySegmentData[];
   /** Whether `<ruby><rt>` furigana annotations are shown; defaults to `true`. */
   readonly showFurigana?: boolean;
   /** Optional inline color override applied to `<rt>` annotations. */
@@ -29,24 +29,14 @@ export function RubyText({
 
   return (
     <span>
-      {segments.map((segment, index) => {
-        if (segment.ruby) {
-          return (
-            <ruby key={`${segment.text}-${index}`}>
-              {segment.text}
-              <rp>(</rp>
-              <rt style={rubyColor ? { color: rubyColor } : undefined}>
-                {segment.ruby}
-              </rt>
-              <rp>)</rp>
-            </ruby>
-          );
-        }
-
-        return (
-          <Fragment key={`${segment.text}-${index}`}>{segment.text}</Fragment>
-        );
-      })}
+      {segments.map((segment, index) => (
+        <RubySegment
+          key={`${segment.text}-${index}`}
+          segment={segment}
+          showFurigana={showFurigana}
+          rubyColor={rubyColor}
+        />
+      ))}
     </span>
   );
 }

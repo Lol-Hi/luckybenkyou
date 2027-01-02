@@ -1,4 +1,7 @@
-import type { RubySegment, Segment } from "@luckybenkyou/api-client";
+import type {
+  RubySegment as RubySegmentData,
+  Segment,
+} from "@luckybenkyou/api-client";
 import { resolveRubySegments } from "@luckybenkyou/quiz-core";
 import {
   SKETCH_SEEDS,
@@ -8,6 +11,7 @@ import {
   type SketchQuestionBlankState,
 } from "@luckybenkyou/sketch-kit";
 import { useMemo } from "react";
+import { RubySegment } from "./RubySegment.js";
 import { RubyText } from "./RubyText.js";
 import { SketchSvgBox } from "./sketch/SketchSvgBox.js";
 import { useElementSize } from "./sketch/useElementSize.js";
@@ -19,7 +23,7 @@ export interface SketchBlankFill {
   /** Optional kana reading rendered as furigana fallback when `segments` is absent. */
   readonly reading?: string;
   /** Optional ruby segments placing readings above kanji when `showFurigana` is enabled. */
-  readonly segments?: readonly RubySegment[];
+  readonly segments?: readonly RubySegmentData[];
   /** Visual blank state (`empty`, `filled`, `correct`, or `wrong`). */
   readonly state: SketchQuestionBlankState;
 }
@@ -133,18 +137,13 @@ export function FuriganaSentence({
           );
         }
 
-        if (segment.ruby && showFurigana) {
-          return (
-            <ruby key={`${segment.text}-${index}`}>
-              {segment.text}
-              <rp>(</rp>
-              <rt>{segment.ruby}</rt>
-              <rp>)</rp>
-            </ruby>
-          );
-        }
-
-        return <span key={`${segment.text}-${index}`}>{segment.text}</span>;
+        return (
+          <RubySegment
+            key={`${segment.text}-${index}`}
+            segment={segment}
+            showFurigana={showFurigana}
+          />
+        );
       })}
     </p>
   );
