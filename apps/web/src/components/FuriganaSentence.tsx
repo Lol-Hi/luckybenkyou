@@ -18,7 +18,7 @@ export interface SketchBlankFill {
   readonly text: string;
   /** Optional kana reading rendered as furigana fallback when `segments` is absent. */
   readonly reading?: string;
-  /** Optional kanji-aligned segments rendered as furigana when `showFurigana` is enabled. */
+  /** Optional ruby segments placing readings above kanji when `showFurigana` is enabled. */
   readonly segments?: readonly RubySegment[];
   /** Visual blank state (`empty`, `filled`, `correct`, or `wrong`). */
   readonly state: SketchQuestionBlankState;

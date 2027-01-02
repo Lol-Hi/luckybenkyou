@@ -193,13 +193,13 @@ export function segmentsToReading(
     .join("");
 }
 
-/** Input for resolving kanji-aligned ruby segments with flat-reading fallback. */
+/** Input for resolving ruby segments (readings above kanji) with flat-reading fallback. */
 export interface ResolveRubySegmentsInput {
   /** Canonical surface text to display. */
   readonly text: string;
-  /** Optional flat kana reading used as fallback when aligned segments are unavailable. */
+  /** Optional flat kana reading used as fallback when split segments are unavailable. */
   readonly reading?: string;
-  /** Optional backend-provided kanji-aligned ruby segments. */
+  /** Optional backend-provided ruby segments placing readings above kanji only. */
   readonly segments?: readonly RubySegment[];
 }
 
@@ -226,8 +226,8 @@ function normalizeRubySegments(
 }
 
 /**
- * Resolves kanji-aligned ruby segments for a Japanese surface string, falling back
- * to a flat whole-word reading when aligned segments are absent, malformed, or lost
+ * Resolves ruby segments (placing readings above kanji only) for a Japanese surface string,
+ * falling back to a flat whole-word reading when segments are absent, malformed, or lost
  * all ruby annotations on an alignment failure.
  *
  * @param input - Surface text, optional flat reading, and optional aligned segments.
@@ -263,7 +263,7 @@ export function resolveRubySegments({
 }
 
 /**
- * Resolves kanji-aligned ruby segments for a blank's canonical answer.
+ * Resolves ruby segments placing readings above kanji only for a blank's canonical answer.
  *
  * @param blank - Target blank containing `answer`, `answer_kana`, and optional `answer_segments`.
  * @returns Ordered {@link RubySegment} runs for the canonical answer.
@@ -279,7 +279,7 @@ export function getBlankAnswerRubySegments(
 }
 
 /**
- * Resolves kanji-aligned ruby segments for a multiple-choice option.
+ * Resolves ruby segments placing readings above kanji only for a multiple-choice option.
  *
  * @param choice - Choice option containing `surface`, `reading`, and optional `segments`.
  * @returns Ordered {@link RubySegment} runs for the choice surface.
@@ -295,7 +295,7 @@ export function getChoiceRubySegments(
 }
 
 /**
- * Resolves kanji-aligned ruby segments for text placed inside a blank slot,
+ * Resolves ruby segments placing readings above kanji only for text placed inside a blank slot,
  * matching against the canonical answer first, then choices, then plain text.
  *
  * @param blank - Target blank containing answer and optional choice metadata.
@@ -319,7 +319,7 @@ export function getFilledBlankRubySegments(
 }
 
 /**
- * Resolves kanji-aligned ruby segments for a grammar hint's dictionary form.
+ * Resolves ruby segments placing readings above kanji only for a grammar hint's dictionary form.
  *
  * @param hint - Grammar hint containing `dictionary_form`, `dictionary_reading`, and optional `dictionary_segments`.
  * @returns Ordered {@link RubySegment} runs for `hint.dictionary_form`.
