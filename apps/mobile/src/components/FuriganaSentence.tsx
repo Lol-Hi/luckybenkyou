@@ -1,14 +1,14 @@
 import type { Segment } from "@luckybenkyou/api-client";
+import { resolveRubySegments } from "@luckybenkyou/quiz-core";
 import {
   SKETCH_COLORS,
-  SKETCH_TYPOGRAPHY,
   generateSketchUnderline,
   hashSeed,
   resolveQuestionBlankPreset,
   type SketchQuestionBlankState,
 } from "@luckybenkyou/sketch-kit";
 import { useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import {
   buildFuriganaTokens,
@@ -17,6 +17,13 @@ import {
   type FuriganaBlankFill,
   type FuriganaToken,
 } from "../lib/furigana";
+import { RubySegment } from "./RubySegment";
+import {
+  DEFAULT_RUBY_FONT_SIZE,
+  DEFAULT_RUBY_LINE_HEIGHT,
+  DEFAULT_RUBY_ROW_HEIGHT,
+  RubyText,
+} from "./RubyText";
 
 /** Props for `FuriganaSentence`. */
 interface FuriganaSentenceProps {
@@ -29,8 +36,6 @@ interface FuriganaSentenceProps {
   /** Base font size in points for sentence text (defaults to `22`). */
   readonly fontSize?: number;
 }
-
-const RUBY_ROW_HEIGHT = 15;
 
 function toSketchBlankState(state: BlankDisplayState): SketchQuestionBlankState {
   switch (state) {
@@ -75,11 +80,13 @@ function InlineBlankToken({
         })
       : [];
 
-  const hasDistinctReading =
-    showFurigana &&
-    !isEmpty &&
-    Boolean(token.reading) &&
-    token.reading !== token.text;
+  const resolvedSegments = isEmpty
+    ? [{ text: "　　" }]
+    : resolveRubySegments({
+        text: token.text,
+        reading: token.reading,
+        segments: token.segments,
+      });
 
   return (
     <View
@@ -89,29 +96,6 @@ function InlineBlankToken({
         marginHorizontal: 4,
       }}
     >
-      {showFurigana && (
-        <View
-          style={{
-            height: RUBY_ROW_HEIGHT,
-            justifyContent: "flex-end",
-            alignItems: "center",
-          }}
-        >
-          {hasDistinctReading && (
-            <Text
-              style={{
-                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                fontSize: 11,
-                lineHeight: 14,
-                color: preset.furiganaColor,
-                textAlign: "center",
-              }}
-            >
-              {token.reading}
-            </Text>
-          )}
-        </View>
-      )}
       <View
         onLayout={(event) => {
           const nextWidth = Math.round(event.nativeEvent.layout.width);
@@ -125,16 +109,18 @@ function InlineBlankToken({
           alignItems: "center",
         }}
       >
-        <Text
-          style={{
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize,
-            lineHeight,
-            color: isEmpty ? SKETCH_COLORS.transparent : preset.textColor,
-          }}
-        >
-          {isEmpty ? "　　" : token.text}
-        </Text>
+        <RubyText
+          segments={resolvedSegments}
+          showFurigana={showFurigana}
+          alwaysReserveRubyRow={showFurigana}
+          wrap={false}
+          fontSize={fontSize}
+          lineHeight={lineHeight}
+          textColor={isEmpty ? SKETCH_COLORS.transparent : preset.textColor}
+          rubyColor={
+            isEmpty ? SKETCH_COLORS.transparent : preset.furiganaColor
+          }
+        />
 
         {blankWidth > 0 && (
           <Svg
@@ -188,65 +174,34 @@ function FuriganaTokenView({
 
     case "ruby":
       return (
-        <View
-          style={{
-            alignItems: "center",
-            justifyContent: "flex-end",
-            marginHorizontal: 1,
-          }}
-        >
-          <View
-            style={{
-              height: RUBY_ROW_HEIGHT,
-              justifyContent: "flex-end",
-              alignItems: "center",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                fontSize: 11,
-                lineHeight: 14,
-                color: SKETCH_COLORS.furiganaBlue,
-                textAlign: "center",
-              }}
-            >
-              {token.ruby}
-            </Text>
-          </View>
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize,
-              lineHeight,
-              color: SKETCH_COLORS.ink,
-            }}
-          >
-            {token.text}
-          </Text>
-        </View>
+        <RubySegment
+          text={token.ruby ? token.text : token.text}
+          ruby={token.ruby}
+          reserveRubyRow
+          fontSize={fontSize}
+          lineHeight={lineHeight}
+          rubyFontSize={DEFAULT_RUBY_FONT_SIZE}
+          rubyLineHeight={DEFAULT_RUBY_LINE_HEIGHT}
+          rubyRowHeight={DEFAULT_RUBY_ROW_HEIGHT}
+          textColor={SKETCH_COLORS.ink}
+          rubyColor={SKETCH_COLORS.furiganaBlue}
+          marginHorizontal={1}
+        />
       );
 
     case "text":
       return (
-        <View
-          style={{
-            alignItems: "center",
-            justifyContent: "flex-end",
-          }}
-        >
-          {showFurigana && <View style={{ height: RUBY_ROW_HEIGHT }} />}
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize,
-              lineHeight,
-              color: SKETCH_COLORS.ink,
-            }}
-          >
-            {token.text}
-          </Text>
-        </View>
+        <RubySegment
+          text={token.text}
+          reserveRubyRow={showFurigana}
+          fontSize={fontSize}
+          lineHeight={lineHeight}
+          rubyFontSize={DEFAULT_RUBY_FONT_SIZE}
+          rubyLineHeight={DEFAULT_RUBY_LINE_HEIGHT}
+          rubyRowHeight={DEFAULT_RUBY_ROW_HEIGHT}
+          textColor={SKETCH_COLORS.ink}
+          rubyColor={SKETCH_COLORS.furiganaBlue}
+        />
       );
   }
 }

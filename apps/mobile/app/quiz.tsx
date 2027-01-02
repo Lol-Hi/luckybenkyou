@@ -1,7 +1,10 @@
 import type { Blank, Choice } from "@luckybenkyou/api-client";
 import {
   getActiveChoices,
+  getBlankHintRubySegments,
+  getChoiceRubySegments,
   getCurrentQuizItem,
+  getFilledBlankRubySegments,
   getLastReviewedResult,
   type QuizItemResult,
 } from "@luckybenkyou/quiz-core";
@@ -18,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { FuriganaSentence } from "../src/components/FuriganaSentence";
+import { RubyText } from "../src/components/RubyText";
 import type { FuriganaBlankFill } from "../src/lib/furigana";
 import { RuledPaperBackground } from "../src/components/sketch/RuledPaperBackground";
 import { SketchButton } from "../src/components/sketch/SketchButton";
@@ -86,28 +90,17 @@ function QuestionOption({
           paddingBottom: 6,
         }}
       >
-        {showFurigana && choice.reading !== choice.surface && (
-          <Text
-            style={{
-              fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-              fontSize: 12,
-              lineHeight: 15,
-              color: preset.furiganaColor,
-              textAlign: "center",
-            }}
-          >
-            {choice.reading}
-          </Text>
-        )}
-        <Text
-          style={{
-            fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-            fontSize: 22,
-            color: preset.textColor,
-          }}
-        >
-          {choice.surface}
-        </Text>
+        <RubyText
+          segments={getChoiceRubySegments(choice)}
+          showFurigana={showFurigana}
+          fontSize={22}
+          lineHeight={28}
+          rubyFontSize={12}
+          rubyLineHeight={15}
+          rubyRowHeight={16}
+          textColor={preset.textColor}
+          rubyColor={preset.furiganaColor}
+        />
 
         {underlinePaths.length > 0 && contentWidth > 0 && (
           <Svg
@@ -244,14 +237,19 @@ export default function QuizScreen() {
           ?.reading
     : undefined;
 
+  const reviewedText = lastResult
+    ? lastResult.isCorrect
+      ? lastResult.expectedAnswer
+      : lastResult.userAnswer
+    : undefined;
+
   const filledBlanks: Readonly<Record<string, FuriganaBlankFill>> | undefined =
-    lastResult
+    lastResult && reviewedText !== undefined
       ? {
           [blank.id]: {
-            text: lastResult.isCorrect
-              ? lastResult.expectedAnswer
-              : lastResult.userAnswer,
+            text: reviewedText,
             reading: reviewedReading,
+            segments: getFilledBlankRubySegments(blank, reviewedText),
             state: lastResult.isCorrect ? "correct" : "incorrect",
           },
         }
@@ -260,6 +258,7 @@ export default function QuizScreen() {
             [blank.id]: {
               text: pendingChoice,
               reading: pendingChoiceObj?.reading,
+              segments: getFilledBlankRubySegments(blank, pendingChoice),
               state: "neutral",
             },
           }
@@ -365,6 +364,8 @@ export default function QuizScreen() {
 
           {blank.hint && (
             <View
+              accessible
+              accessibilityLabel={`${blank.hint.dictionary_form} to ${blank.hint.target_label}`}
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
@@ -373,35 +374,22 @@ export default function QuizScreen() {
                 minHeight: SKETCH_TYPOGRAPHY.ruledLinePitchMobile,
               }}
             >
-              <View style={{ alignItems: "center" }}>
-                {settings.showFurigana &&
-                  blank.hint.dictionary_reading !==
-                    blank.hint.dictionary_form && (
-                    <Text
-                      style={{
-                        fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                        fontSize: 10,
-                        lineHeight: 12,
-                        color: SKETCH_COLORS.furiganaBlue,
-                      }}
-                    >
-                      {blank.hint.dictionary_reading}
-                    </Text>
-                  )}
-                <Text
-                  style={{
-                    fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
-                    fontSize: 15,
-                    color: SKETCH_COLORS.ink,
-                  }}
-                >
-                  {blank.hint.dictionary_form}
-                </Text>
-              </View>
+              <RubyText
+                segments={getBlankHintRubySegments(blank.hint)}
+                showFurigana={settings.showFurigana}
+                fontSize={15}
+                lineHeight={20}
+                rubyFontSize={10}
+                rubyLineHeight={12}
+                rubyRowHeight={13}
+                textColor={SKETCH_COLORS.ink}
+                rubyColor={SKETCH_COLORS.furiganaBlue}
+              />
               <Text
                 style={{
                   fontFamily: SKETCH_TYPOGRAPHY.fontFamilyMobile,
                   fontSize: 15,
+                  lineHeight: 20,
                   color: SKETCH_COLORS.purpleStroke,
                 }}
               >

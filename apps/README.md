@@ -50,7 +50,6 @@ The web app deploys to Vercel via [`.github/workflows/deploy-web.yml`](../.githu
 
 ### Next
 - Support upcoming backend user login, progress tracking, and new quiz types (`Vocabulary`, `Kanji`).
-- Emit kanji-aligned furigana segments for blanks, choices, and hints (#56).
 
 ### Later
 - Re-introduce typed answer mode and expand the Expo mobile app (`apps/mobile/`) for store release.

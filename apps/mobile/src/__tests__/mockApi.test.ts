@@ -110,4 +110,51 @@ describe("mockApi and quiz-core integration", () => {
     expect(summary.correct).toBe(1);
     expect(summary.accuracyPercent).toBe(50);
   });
+
+  it("provides ruby segments matching each surface across all 5 mock items", () => {
+    const quiz = createMockQuiz({
+      level: "N5",
+      mode: "multiple_choice",
+      count: 5,
+    });
+
+    for (const item of quiz.items) {
+      const blank = expectDefined(item.blanks[0], `${item.form_id}.blanks[0]`);
+      const answerSegs = expectDefined(
+        blank.answer_segments,
+        `${item.form_id}.answer_segments`,
+      );
+      expect(answerSegs.map((s) => s.text).join("")).toBe(blank.answer);
+
+      for (const choice of blank.choices ?? []) {
+        const choiceSegs = expectDefined(
+          choice.segments,
+          `${choice.surface}.segments`,
+        );
+        expect(choiceSegs.map((s) => s.text).join("")).toBe(choice.surface);
+      }
+
+      if (blank.hint) {
+        const hintSegs = expectDefined(
+          blank.hint.dictionary_segments,
+          `${item.form_id}.hint.dictionary_segments`,
+        );
+        expect(hintSegs.map((s) => s.text).join("")).toBe(
+          blank.hint.dictionary_form,
+        );
+      }
+    }
+
+    const adjectiveBlank = expectDefined(
+      quiz.items[4]?.blanks[0],
+      "adjective blank",
+    );
+    const omoshirokunai = adjectiveBlank.choices?.find(
+      (c) => c.surface === "面白くない",
+    );
+    expect(omoshirokunai?.segments).toEqual([
+      { text: "面白", ruby: "おもしろ" },
+      { text: "くない" },
+    ]);
+  });
 });

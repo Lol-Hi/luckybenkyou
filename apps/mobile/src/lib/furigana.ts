@@ -1,4 +1,4 @@
-import type { Segment } from "@luckybenkyou/api-client";
+import type { RubySegment, Segment } from "@luckybenkyou/api-client";
 import { segmentsToPlainText, type BlankFill } from "@luckybenkyou/quiz-core";
 
 /**
@@ -7,11 +7,14 @@ import { segmentsToPlainText, type BlankFill } from "@luckybenkyou/quiz-core";
 export type BlankDisplayState = "empty" | "correct" | "incorrect" | "neutral";
 
 /**
- * Extended blank fill payload carrying an optional kana reading for ruby
- * annotations above filled blanks.
+ * Extended blank fill payload carrying an optional kana reading and ruby segments
+ * for annotations above filled blanks.
  */
 export interface FuriganaBlankFill extends BlankFill {
+  /** Optional flat kana reading used as fallback when `segments` is absent. */
   readonly reading?: string;
+  /** Optional ruby segments placing readings above kanji only. */
+  readonly segments?: readonly RubySegment[];
 }
 
 /**
@@ -35,6 +38,7 @@ export type FuriganaToken =
       readonly blankId: string;
       readonly text: string;
       readonly reading?: string;
+      readonly segments?: readonly RubySegment[];
       readonly state: BlankDisplayState;
     };
 
@@ -61,12 +65,20 @@ export function resolveBlankDisplay(
 ): {
   readonly text: string;
   readonly reading?: string;
+  readonly segments?: readonly RubySegment[];
   readonly state: BlankDisplayState;
 } {
   if (segment.blank_id && filledBlanks && segment.blank_id in filledBlanks) {
     const fill = filledBlanks[segment.blank_id];
     if (fill) {
-      return { text: fill.text, reading: fill.reading, state: fill.state };
+      return fill.segments !== undefined
+        ? {
+            text: fill.text,
+            reading: fill.reading,
+            segments: fill.segments,
+            state: fill.state,
+          }
+        : { text: fill.text, reading: fill.reading, state: fill.state };
     }
   }
   return {
@@ -102,6 +114,9 @@ export function buildFuriganaTokens(
         blankId: segment.blank_id,
         text: resolved.text,
         reading: resolved.reading,
+        ...(resolved.segments !== undefined
+          ? { segments: resolved.segments }
+          : {}),
         state: resolved.state,
       });
       return;
@@ -151,4 +166,67 @@ export function formatFuriganaAccessibilityLabel(
     blankStrings[segment.blank_id] = fill ? fill.text : "blank";
   }
   return segmentsToPlainText(segments, blankStrings);
+}
+
+/** Single renderable run inside native `RubyText`. */
+interface RubyDisplayRun {
+  /** Stable React key for this run. */
+  readonly key: string;
+  /** Base surface characters for this run. */
+  readonly text: string;
+  /** Optional furigana reading displayed above `text`. */
+  readonly ruby?: string;
+}
+
+/** Layout payload computed for multi-run native furigana rendering. */
+interface RubyDisplayLayout {
+  /** Ordered base-text and optional ruby runs. */
+  readonly runs: readonly RubyDisplayRun[];
+  /** True when `showFurigana` is enabled and at least one run has a ruby reading. */
+  readonly hasRuby: boolean;
+  /** Concatenated plain surface string for accessibility labels. */
+  readonly accessibilityLabel: string;
+}
+
+/**
+ * Converts ruby segments into normalized display runs for native Flexbox layout,
+ * stripping ruby readings when `showFurigana` is disabled and computing whether
+ * any run requires a top ruby row.
+ *
+ * @param segments - Ordered ruby segments to display.
+ * @param showFurigana - Whether furigana readings are visible (defaults to `true`).
+ * @returns Normalized runs, ruby presence flag, and plain accessibility label.
+ */
+export function buildRubyDisplayLayout(
+  segments: readonly RubySegment[],
+  showFurigana = true,
+): RubyDisplayLayout {
+  const runs: RubyDisplayRun[] = [];
+  let hasRuby = false;
+
+  segments.forEach((segment, index) => {
+    if (segment.text.length === 0) {
+      return;
+    }
+    const trimmedRuby = showFurigana ? (segment.ruby?.trim() ?? "") : "";
+    if (trimmedRuby.length > 0) {
+      hasRuby = true;
+      runs.push({
+        key: `run-${index}-${segment.text}`,
+        text: segment.text,
+        ruby: trimmedRuby,
+      });
+      return;
+    }
+    runs.push({
+      key: `run-${index}-${segment.text}`,
+      text: segment.text,
+    });
+  });
+
+  return {
+    runs,
+    hasRuby,
+    accessibilityLabel: runs.map((run) => run.text).join(""),
+  };
 }
